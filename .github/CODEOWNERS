@@ -1,0 +1,55 @@
+# CODEOWNERS — autorité par chemin. La DERNIÈRE règle correspondante gagne.
+#
+# TODO ÉQUIPE : remplacez @membre-a / @membre-b / @membre-c par les identifiants
+# GitHub réels (ou des équipes @org/equipe-x).
+#
+# Les chemins sensibles listent DEUX propriétaires et les contrats TROIS. Pour que
+# cela IMPOSE réellement 2 approbations, activez en protection de branche :
+#   - « Require a pull request before merging »
+#   - « Require review from Code Owners »
+#   - « Required approvals » = 2
+# (CODEOWNERS seul ne compte qu'une revue de propriétaire ; voir docs/security/.)
+
+# --- Défaut : toute l'équipe ---
+*                              @membre-a @membre-b @membre-c
+
+# --- Contrats partagés — TROIS propriétaires (A + B + C) ---
+/contracts/                    @membre-a @membre-b @membre-c
+
+# --- Membre A : plateforme, confiance, collecte ---
+/services/api/                 @membre-a
+/migrations/a/                 @membre-a
+/infra/                        @membre-a
+/tools/trace/                  @membre-a
+/docs/security/                @membre-a
+/docs/traceability/            @membre-a
+/.github/workflows/            @membre-a
+
+# --- Membre B : IA, pipeline de confidentialité, évaluation ---
+/services/analysis/            @membre-b
+/packages/er/                  @membre-b
+/packages/persona/             @membre-b
+/packages/risk/                @membre-b
+/packages/simulation_engine/   @membre-b
+/migrations/b/                 @membre-b
+/eval/                         @membre-b
+/docs/evaluation/              @membre-b
+
+# --- Membre C : produit, sensibilisation, conformité ---
+/apps/                         @membre-c
+/services/letters/             @membre-c
+/packages/ui/                  @membre-c
+/packages/api-client/          @membre-c
+/migrations/c/                 @membre-c
+/docs/ethics/                  @membre-c
+/docs/dpia/                    @membre-c
+/docs/legal/                   @membre-c
+/docs/register/                @membre-c
+
+# --- Chemins sensibles — DEUX propriétaires (A + B) → double revue ---
+/services/guardian/            @membre-a @membre-b
+/packages/masking/             @membre-a @membre-b
+/packages/llm_gateway/         @membre-a @membre-b
+
+# --- Fixtures partagées (B + A) ---
+/fixtures/                     @membre-a @membre-b

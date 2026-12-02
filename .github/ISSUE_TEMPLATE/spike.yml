@@ -1,0 +1,61 @@
+name: "🔬 Spike (exploration)"
+description: "Exploration limitée dans le temps pour lever une incertitude."
+title: "[SPIKE] "
+labels: ["spike"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: "Question à trancher"
+      description: "Quelle incertitude ce spike doit-il lever ?"
+    validations:
+      required: true
+  - type: input
+    id: timebox
+    attributes:
+      label: "Timebox"
+      placeholder: "ex. 1 j max"
+    validations:
+      required: true
+  - type: textarea
+    id: deliverable
+    attributes:
+      label: "Livrable attendu"
+      description: "Note de décision, prototype jetable, recommandation, éventuel ADR."
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: "Propriétaire"
+      options: ["A — Plateforme / collecte", "B — IA / pipeline / évaluation", "C — Produit / conformité"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Priorité (MoSCoW)"
+      options: ["M — Must", "S — Should", "C — Could"]
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Module"
+      options: ["api", "guardian", "analysis", "letters", "masking", "llm_gateway", "er", "persona", "risk", "simulation_engine", "ui", "api-client", "web", "extension", "contracts", "infra", "eval", "docs", "migrations", "autre"]
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: "Estimation"
+      placeholder: "ex. 1 j"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Critères d'acceptation"
+      value: "- [ ] Question tranchée (oui/non/conditions)\n- [ ] Livrable produit et partagé\n- [ ] Suite décidée (issue(s) ou ADR créé·e·s)"
+    validations:
+      required: true

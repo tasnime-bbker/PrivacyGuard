@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question ou discussion ouverte
+    url: https://github.com/membre-a/privacyguard-ai/discussions
+    about: "Pour les questions ouvertes, utilisez les Discussions (remplacez l'URL par le dépôt réel)."

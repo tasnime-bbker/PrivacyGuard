@@ -1,0 +1,85 @@
+# ------------------------------------------------------------------ #
+# Secrets & environnement — NE JAMAIS committer (voir .env.example)
+# ------------------------------------------------------------------ #
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+infra/vault/data/
+infra/vault/*.hcl.local
+
+# ------------------------------------------------------------------ #
+# Sécurité PrivacyGuard — données personnelles JAMAIS versionnées
+# Table de correspondance du masquage + captures brutes (en clair)
+# ------------------------------------------------------------------ #
+*.mapping
+*mapping*.json
+*mapping*.csv
+masking-map/
+raw-captures/
+*.raw
+captures/
+pii/
+# fixtures contenant de VRAIES données (seules les synthétiques sont suivies)
+fixtures/real/
+fixtures/**/*.real.*
+
+# ------------------------------------------------------------------ #
+# Modèles Ollama / LLM locaux (volumineux, hors dépôt)
+# ------------------------------------------------------------------ #
+.ollama/
+ollama/
+models/
+*.gguf
+*.bin
+*.safetensors
+
+# ------------------------------------------------------------------ #
+# Python
+# ------------------------------------------------------------------ #
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+
+# ------------------------------------------------------------------ #
+# Node / Next.js
+# ------------------------------------------------------------------ #
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ------------------------------------------------------------------ #
+# Divers
+# ------------------------------------------------------------------ #
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+*.swp

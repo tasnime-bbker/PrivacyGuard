@@ -1,0 +1,62 @@
+name: "📋 Requirement (exigence)"
+description: "Nouvelle exigence fonctionnelle FR-xxx."
+title: "[FR] "
+labels: ["requirement"]
+body:
+  - type: input
+    id: fr-id
+    attributes:
+      label: "Identifiant d'exigence"
+      placeholder: "FR-S13"
+    validations:
+      required: true
+  - type: textarea
+    id: user-story
+    attributes:
+      label: "User story / besoin"
+      description: "En tant que …, je veux …, afin de …"
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: "Propriétaire"
+      options: ["A — Plateforme / collecte", "B — IA / pipeline / évaluation", "C — Produit / conformité"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Priorité (MoSCoW)"
+      options: ["M — Must", "S — Should", "C — Could"]
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Module"
+      options: ["api", "guardian", "analysis", "letters", "masking", "llm_gateway", "er", "persona", "risk", "simulation_engine", "ui", "api-client", "web", "extension", "contracts", "infra", "eval", "docs", "migrations", "autre"]
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: "Estimation"
+      placeholder: "ex. 2 j, 5 points"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Critères d'acceptation"
+      description: "Liste vérifiable (Given/When/Then si utile)."
+      value: "- [ ] \n- [ ] \n- [ ] "
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: "Impact données personnelles / RGPD"
+      description: "Données traitées ? Base légale ? DPIA nécessaire ? Sinon, indiquer « aucun »."
+    validations:
+      required: true

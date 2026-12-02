@@ -1,0 +1,46 @@
+# Infrastructure locale PrivacyGuard (squelette). Propriétaire : Membre A.
+# Démarrage : docker compose -f infra/docker-compose.yml up -d
+#
+# Seules les dépendances d'infrastructure (db, redis, ollama) sont actives. Les services
+# applicatifs (api, web, …) restent commentés tant que leurs Dockerfile n'existent pas.
+name: privacyguard
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-privacyguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
+      POSTGRES_DB: ${POSTGRES_DB:-privacyguard}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+#  api:
+#    build: ../services/api
+#    env_file: ../.env
+#    depends_on: [db, redis, ollama]
+#    ports: ["8000:8000"]
+#
+#  web:
+#    build: ../apps/web
+#    env_file: ../.env
+#    depends_on: [api]
+#    ports: ["3000:3000"]
+
+volumes:
+  pgdata:
+  ollama:

@@ -1,0 +1,63 @@
+name: "🔗 Contract change (changement de contrat)"
+description: "Modifier un contrat partagé (contracts/) — nécessite 3 approbations (A+B+C)."
+title: "[CONTRACT] "
+labels: ["contract-change"]
+body:
+  - type: markdown
+    attributes:
+      value: "⚠️ Toute modification de `contracts/` exige **3 approbations** (A + B + C)."
+  - type: dropdown
+    id: contract-kind
+    attributes:
+      label: "Contrat concerné"
+      options: ["openapi", "jsonschema", "protocols"]
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: "Changement proposé"
+    validations:
+      required: true
+  - type: dropdown
+    id: breaking
+    attributes:
+      label: "Rupture de compatibilité ?"
+      options: ["Non (rétro-compatible)", "Oui (breaking)"]
+    validations:
+      required: true
+  - type: textarea
+    id: consumers
+    attributes:
+      label: "Consommateurs impactés & migration"
+      description: "Services/apps concernés, plan de migration, versionnage."
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: "Propriétaire (porteur)"
+      options: ["A — Plateforme / collecte", "B — IA / pipeline / évaluation", "C — Produit / conformité"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Priorité (MoSCoW)"
+      options: ["M — Must", "S — Should", "C — Could"]
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: "Estimation"
+      placeholder: "ex. 1 j"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Critères d'acceptation"
+      value: "- [ ] Contrat mis à jour dans contracts/\n- [ ] 3 approbations (A+B+C)\n- [ ] Consommateurs mis à jour ou plan de migration validé"
+    validations:
+      required: true

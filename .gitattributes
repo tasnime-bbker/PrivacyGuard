@@ -1,0 +1,7 @@
+# Normalisation des fins de ligne : LF partout pour une CI reproductible.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.gguf binary
+*.safetensors binary
+*.bin binary

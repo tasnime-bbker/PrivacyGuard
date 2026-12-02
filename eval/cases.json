@@ -1,0 +1,122 @@
+[
+  {
+    "id": "fr-01",
+    "lang": "fr",
+    "expected_category": "contact",
+    "text": "Annuaire Pages Jaunes - Sahar B., 12 rue des Oliviers, Tunis. Telephone : +216 20 123 456. Email : sahar.b.test@exemple.tn"
+  },
+  {
+    "id": "fr-02",
+    "lang": "fr",
+    "expected_category": "old_account",
+    "text": "Profil inactif sur forum-etudiants.example : pseudo sahar_fst, inscrit en 2017, derniere connexion 2019. 42 messages publies."
+  },
+  {
+    "id": "fr-03",
+    "lang": "fr",
+    "expected_category": "leaked_password",
+    "text": "Fuite de donnees du site boutique-exemple.fr (2021) : adresse sahar.b.test@exemple.tn presente dans le dump avec mot de passe hache en MD5."
+  },
+  {
+    "id": "fr-04",
+    "lang": "fr",
+    "expected_category": "identity",
+    "text": "Trombinoscope de la promotion 2024 : Sahar B., etudiante en genie logiciel, mentionnee avec son etablissement et sa ville de naissance."
+  },
+  {
+    "id": "fr-05",
+    "lang": "fr",
+    "expected_category": "photo",
+    "text": "Album photo public d'une association sportive : cliche de groupe legende avec le prenom et le nom de famille de chaque participante."
+  },
+  {
+    "id": "fr-06",
+    "lang": "fr",
+    "expected_category": "contact",
+    "text": "Fichier PDF d'un compte rendu de reunion publie en ligne, contenant la liste des participants avec leurs adresses electroniques professionnelles."
+  },
+  {
+    "id": "fr-07",
+    "lang": "fr",
+    "expected_category": "other",
+    "text": "Article de presse locale sur un concours de robotique. Aucun nom de participant n'est cite, seulement le nom de l'etablissement."
+  },
+  {
+    "id": "ar-01",
+    "lang": "ar",
+    "expected_category": "contact",
+    "text": "دليل الهاتف: سحر ب.، شارع الحبيب بورقيبة، تونس. الهاتف: 456 123 20 216+. البريد الإلكتروني: sahar.b.test@exemple.tn"
+  },
+  {
+    "id": "ar-02",
+    "lang": "ar",
+    "expected_category": "old_account",
+    "text": "حساب قديم على منتدى طلابي باسم المستخدم sahar_fst، تم إنشاؤه سنة 2017 وآخر نشاط سنة 2019."
+  },
+  {
+    "id": "ar-03",
+    "lang": "ar",
+    "expected_category": "identity",
+    "text": "قائمة الناجحين في المناظرة: الاسم الكامل، تاريخ الميلاد، والمؤسسة التعليمية منشورة في ملف عمومي."
+  },
+  {
+    "id": "ar-04",
+    "lang": "ar",
+    "expected_category": "photo",
+    "text": "صفحة عمومية على شبكة اجتماعية تحتوي على صورة جماعية مع ذكر أسماء كل الأشخاص الظاهرين فيها."
+  },
+  {
+    "id": "ar-05",
+    "lang": "ar",
+    "expected_category": "leaked_password",
+    "text": "تسريب بيانات موقع تجاري سنة 2021: البريد الإلكتروني موجود في الملف المسرب مع كلمة مرور مشفرة بطريقة ضعيفة."
+  },
+  {
+    "id": "ar-06",
+    "lang": "ar",
+    "expected_category": "other",
+    "text": "مقال إخباري عن مسابقة جامعية، لا يذكر أي اسم شخصي، فقط اسم الجامعة والتاريخ."
+  },
+  {
+    "id": "en-01",
+    "lang": "en",
+    "expected_category": "contact",
+    "text": "Business directory listing: Sahar B., consultant, phone +216 20 123 456, email sahar.b.test@exemple.tn, office address in Tunis."
+  },
+  {
+    "id": "en-02",
+    "lang": "en",
+    "expected_category": "leaked_password",
+    "text": "Have I Been Pwned style record: the address sahar.b.test@exemple.tn appears in the 2019 breach of an online shop, exposed fields include password hash."
+  },
+  {
+    "id": "en-03",
+    "lang": "en",
+    "expected_category": "old_account",
+    "text": "Abandoned account found on a photo sharing site, handle sahar_fst, created 2016, profile still public, no activity since 2018."
+  },
+  {
+    "id": "en-04",
+    "lang": "en",
+    "expected_category": "identity",
+    "text": "Public conference attendee list with full name, employer and job title for every registered participant."
+  },
+  {
+    "id": "en-05",
+    "lang": "en",
+    "expected_category": "photo",
+    "text": "Public gallery page showing a tagged group photograph, each face labelled with the person's full name."
+  },
+  {
+    "id": "en-06",
+    "lang": "en",
+    "expected_category": "other",
+    "text": "Blog post about a university robotics contest. No participant is named, only the institution and the date of the event."
+  },
+  {
+    "id": "mix-01",
+    "lang": "ar",
+    "expected_category": "contact",
+    "text": "صفحة اتصال باللغتين: Contact / اتصل بنا — sahar.b.test@exemple.tn — +216 20 123 456"
+  }
+]
