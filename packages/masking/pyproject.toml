@@ -1,9 +1,9 @@
-# Masquage/pseudonymisation des PII (chemin sensible A+B).
-# Proprietaire : Membre B. Configuration outillage uniquement (squelette).
+# Remplace les donnees personnelles par des jetons REVERSIBLES avant tout envoi a un modele. La table de correspondance vit en memoire et n'est JAMAIS persistee ni versionnee. Chemin sensible. Proprietaires : A, B (2 approbations).
+# Proprietaire : Membres A, B (chemin sensible — 2 approbations). Configuration outillage uniquement (squelette).
 [project]
 name = "pg-masking"
 version = "0.0.0"
-description = "Masquage/pseudonymisation des PII (chemin sensible A+B)."
+description = "Remplace les donnees personnelles par des jetons REVERSIBLES avant tout envoi a un modele. La table de correspondance vit en memoire et n'est JAMAIS persistee ni versionnee. Chemin sensible. Proprietaires : A, B (2 approbations)."
 requires-python = ">=3.11"
 
 [tool.ruff]
@@ -11,7 +11,6 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-# Sous-ensemble volontairement sobre : erreurs reelles + tri des imports, sans regles d'espacement.
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]

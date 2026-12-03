@@ -19,12 +19,12 @@ Pile technique : **FastAPI** (Python 3.11), **Next.js**, **Supabase** (PostgreSQ
 
 | Membre | Rôle | Périmètre principal |
 |--------|------|---------------------|
-| **A** | Plateforme, confiance et collecte | `services/api`, `services/guardian`, `infra/`, `tools/trace`, `migrations/a`, `docs/security`, `docs/traceability`, `.github/workflows` |
-| **B** (moi) | IA, pipeline de confidentialité et évaluation | `services/analysis`, `packages/{er,persona,risk,simulation_engine}`, `eval/`, `migrations/b`, `docs/evaluation` |
-| **C** | Produit, sensibilisation et conformité | `apps/`, `services/letters`, `packages/{ui,api-client}`, `migrations/c`, `docs/{ethics,dpia,legal,register}` |
+| **A** | Plateforme, confiance et collecte | `services/{api,collector,connectors,safe_inspect,remediation}`, `services/guardian` (avec B), `infra/`, `tools/trace`, `migrations/a`, `docs/security`, `docs/traceability`, `.github/` |
+| **B** (moi) | IA, pipeline de confidentialité et évaluation | `services/analysis`, `packages/{er,persona,risk,simulation_engine}`, `eval/`, `fixtures/`, `migrations/b`, `docs/evaluation` |
+| **C** | Produit, sensibilisation et conformité | `apps/`, `services/{letters,reports,form_analyzer,tutor,simulation_delivery}`, `packages/{ui,api-client}`, `migrations/c`, `docs/{ethics,dpia,legal,register}` |
 
-**Chemins partagés (double revue A + B) :** `services/guardian/`, `packages/masking/`,
-`packages/llm_gateway/`. **Contrats (triple revue A + B + C) :** `contracts/`.
+**Chemins partagés (double revue A + B) :** `services/guardian/` (contrôleur de politique),
+`packages/masking/`, `packages/llm_gateway/`. **Contrats (triple revue A + B + C) :** `contracts/`.
 L'autorité par chemin est définie dans [`.github/CODEOWNERS`](.github/CODEOWNERS) et chaque
 dossier porte un `README.md` d'une ligne précisant son but et son propriétaire.
 
@@ -113,11 +113,13 @@ privacyguard-ai/
 ├─ .github/        workflows, modèles d'issues/PR, CODEOWNERS, dependabot
 ├─ contracts/      openapi, jsonschema, protocols  (partagé — 2 approbations)
 ├─ apps/           web (Next.js), extension (MV3)                         (C)
-├─ services/       api (A), guardian (A·B), analysis (B), letters (C)
+├─ services/       12 services à plat :
+│                  api·collector·connectors·safe_inspect·remediation (A), guardian (A·B),
+│                  analysis (B), letters·reports·form_analyzer·tutor·simulation_delivery (C)
 ├─ packages/       masking·llm_gateway (A·B), er·persona·risk·simulation_engine (B), ui·api-client (C)
 ├─ migrations/     a (A), b (B), c (C)  — Alembic
 ├─ eval/           datasets, metrics, reports                            (B)
-├─ fixtures/       personas/pages/.eml synthétiques                      (B·A)
+├─ fixtures/       personas/pages/.eml synthétiques                      (B)
 ├─ infra/          docker-compose, vault, ci                             (A)
 ├─ tools/trace/    scripts de traçabilité                                (A)
 └─ docs/           spec, adr, architecture, journal (tous) ; ethics, dpia,
@@ -130,12 +132,14 @@ privacyguard-ai/
 Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — déclenché sur `push`
 vers `main` et sur chaque `pull_request` :
 
-- **ruff** (lint) sur chaque projet Python ;
-- **pytest** avec seuil de couverture (configuré dans chaque `pyproject.toml`) ;
+- **ruff** (lint) + **pytest** avec seuil de couverture — uniquement sur les **projets Python
+  dont les fichiers changent** (matrice dynamique via `dorny/paths-filter`, pour économiser
+  le quota gratuit de minutes) ;
 - **Semgrep** (SAST) ;
 - **gitleaks** (secrets) ;
-- **fixtures-pii** (garde-fou données réelles dans `fixtures/`) ;
-- **dependency-review** (sur les PR).
+- **fixtures-pii** (garde-fou données réelles dans `fixtures/`).
+
+> Pas de `dependency-review` : il exige GitHub Advanced Security (payant sur dépôt privé).
 
 Conçu pour **passer au vert sur un dépôt vide** (le seuil de couverture est provisoirement
 à 0 % — à relever dès que du code réel existe).

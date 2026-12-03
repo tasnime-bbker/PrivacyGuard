@@ -1,1 +1,1 @@
-Configuration GitHub : workflows CI, modeles d'issues/PR, CODEOWNERS, Dependabot. Proprietaires : A, B, C.
+Configuration GitHub : workflows CI, modeles d'issues/PR, CODEOWNERS, Dependabot. Proprietaire : A.

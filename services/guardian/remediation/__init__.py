@@ -1,1 +1,0 @@
-"""remediation — Remediation (squelette PrivacyGuard)."""

@@ -1,9 +1,9 @@
-# Guardian : collecte polie et inspection sure (chemin sensible A+B).
-# Proprietaire : Membre A. Configuration outillage uniquement (squelette).
+# Guardian : controleur de politique. Verifie que chaque identifiant appartient a l'utilisateur, applique les listes blanches d'actions et de domaines, limite le debit, bloque hors perimetre. Il ne collecte rien. Chemin sensible. Proprietaires : A, B (2 approbations).
+# Proprietaire : Membres A, B (chemin sensible — 2 approbations). Configuration outillage uniquement (squelette).
 [project]
 name = "pg-guardian"
 version = "0.0.0"
-description = "Guardian : collecte polie et inspection sure (chemin sensible A+B)."
+description = "Guardian : controleur de politique. Verifie que chaque identifiant appartient a l'utilisateur, applique les listes blanches d'actions et de domaines, limite le debit, bloque hors perimetre. Il ne collecte rien. Chemin sensible. Proprietaires : A, B (2 approbations)."
 requires-python = ">=3.11"
 
 [tool.ruff]
@@ -11,7 +11,6 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-# Sous-ensemble volontairement sobre : erreurs reelles + tri des imports, sans regles d'espacement.
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]

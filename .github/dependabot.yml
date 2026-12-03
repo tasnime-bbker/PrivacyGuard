@@ -15,10 +15,34 @@ updates:
     directory: "/services/guardian"
     schedule: { interval: "weekly" }
   - package-ecosystem: "pip"
+    directory: "/services/collector"
+    schedule: { interval: "weekly" }
+  - package-ecosystem: "pip"
+    directory: "/services/connectors"
+    schedule: { interval: "weekly" }
+  - package-ecosystem: "pip"
+    directory: "/services/safe_inspect"
+    schedule: { interval: "weekly" }
+  - package-ecosystem: "pip"
+    directory: "/services/remediation"
+    schedule: { interval: "weekly" }
+  - package-ecosystem: "pip"
     directory: "/services/analysis"
     schedule: { interval: "weekly" }
   - package-ecosystem: "pip"
     directory: "/services/letters"
+    schedule: { interval: "weekly" }
+  - package-ecosystem: "pip"
+    directory: "/services/reports"
+    schedule: { interval: "weekly" }
+  - package-ecosystem: "pip"
+    directory: "/services/form_analyzer"
+    schedule: { interval: "weekly" }
+  - package-ecosystem: "pip"
+    directory: "/services/tutor"
+    schedule: { interval: "weekly" }
+  - package-ecosystem: "pip"
+    directory: "/services/simulation_delivery"
     schedule: { interval: "weekly" }
 
   # --- Packages Python ---

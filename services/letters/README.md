@@ -1,1 +1,1 @@
-Generation de courriers, rapports et parcours de sensibilisation. Proprietaire : C.
+Generation de courriers (reclamations, demandes d'effacement RGPD) a partir de gabarits. Proprietaire : C.

@@ -1,11 +1,11 @@
-"""Classification de sensibilite (squelette).
+"""Classification des trouvailles (squelette).
 
 Proprietaire : Membre B. Signatures et docstrings uniquement — aucune logique metier.
 """
 
 
 def classify(text: str) -> dict[str, float]:
-    """Classe le texte par categorie de donnees personnelles.
+    """Classe une trouvaille par categorie de donnees personnelles exposees.
 
     Critere d'acceptation : voir l'exigence FR-xxx liee a ce module.
     """

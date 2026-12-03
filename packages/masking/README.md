@@ -1,1 +1,1 @@
-Masquage/pseudonymisation des PII (Presidio, spaCy). Chemin sensible. Proprietaires : A, B (2 approbations).
+Remplace les donnees personnelles par des jetons REVERSIBLES avant tout envoi a un modele. La table de correspondance vit en memoire et n'est JAMAIS persistee ni versionnee. Chemin sensible. Proprietaires : A, B (2 approbations).

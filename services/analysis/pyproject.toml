@@ -1,9 +1,9 @@
-# Pipeline de confidentialite : classification et detection de fraude.
+# Pipeline de bout en bout : classification des trouvailles et analyse de fraude des messages suspects. Proprietaire : B.
 # Proprietaire : Membre B. Configuration outillage uniquement (squelette).
 [project]
 name = "pg-analysis"
 version = "0.0.0"
-description = "Pipeline de confidentialite : classification et detection de fraude."
+description = "Pipeline de bout en bout : classification des trouvailles et analyse de fraude des messages suspects. Proprietaire : B."
 requires-python = ">=3.11"
 
 [tool.ruff]
@@ -11,7 +11,6 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-# Sous-ensemble volontairement sobre : erreurs reelles + tri des imports, sans regles d'espacement.
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]

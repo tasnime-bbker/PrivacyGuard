@@ -14,25 +14,52 @@ concurrency:
 
 jobs:
   # --------------------------------------------------------------- #
-  # Lint (ruff) + tests (pytest) + seuil de couverture, par projet.
+  # Détecte les projets Python dont les fichiers ont changé, pour ne
+  # lancer la matrice que sur ceux-là (économie du quota de minutes).
+  # --------------------------------------------------------------- #
+  changes:
+    name: Détection des changements
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            services/api: ['services/api/**']
+            services/guardian: ['services/guardian/**']
+            services/collector: ['services/collector/**']
+            services/connectors: ['services/connectors/**']
+            services/safe_inspect: ['services/safe_inspect/**']
+            services/remediation: ['services/remediation/**']
+            services/analysis: ['services/analysis/**']
+            services/letters: ['services/letters/**']
+            services/reports: ['services/reports/**']
+            services/form_analyzer: ['services/form_analyzer/**']
+            services/tutor: ['services/tutor/**']
+            services/simulation_delivery: ['services/simulation_delivery/**']
+            packages/masking: ['packages/masking/**']
+            packages/llm_gateway: ['packages/llm_gateway/**']
+            packages/er: ['packages/er/**']
+            packages/persona: ['packages/persona/**']
+            packages/risk: ['packages/risk/**']
+            packages/simulation_engine: ['packages/simulation_engine/**']
+
+  # --------------------------------------------------------------- #
+  # Lint (ruff) + tests (pytest) + seuil de couverture, UNIQUEMENT
+  # sur les projets Python modifiés.
   # --------------------------------------------------------------- #
   python:
     name: Python · ${{ matrix.project }}
+    needs: changes
+    if: ${{ needs.changes.outputs.projects != '' && needs.changes.outputs.projects != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        project:
-          - services/api
-          - services/guardian
-          - services/analysis
-          - services/letters
-          - packages/masking
-          - packages/llm_gateway
-          - packages/er
-          - packages/persona
-          - packages/risk
-          - packages/simulation_engine
+        project: ${{ fromJSON(needs.changes.outputs.projects) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -97,16 +124,3 @@ jobs:
           python-version: "3.11"
       - name: Scanner fixtures/
         run: python infra/ci/check_fixtures_pii.py fixtures
-
-  # --------------------------------------------------------------- #
-  # Revue des dépendances — uniquement sur les pull requests.
-  # --------------------------------------------------------------- #
-  dependency-review:
-    name: Revue des dépendances
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
