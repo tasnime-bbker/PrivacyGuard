@@ -25,3 +25,56 @@
     [RATE ] IBAN_CODE        "TN59 1000 6035 1835 9847 8831" -> rien detecte
 
 === ar-01  (langue ar, moteur en) ===
+    Ï│Ï¡Ï▒ Ï¿┘ê┘éÏºÏ▒Ï│ - Ïº┘ä┘çÏºÏ¬┘ü: +216 20 123 456 - Ïº┘äÏ¿Ï▒┘èÏ»: sahar.b.test@exemple.tn
+    [RATE ] PERSON           "Ï│Ï¡Ï▒ Ï¿┘ê┘éÏºÏ▒Ï│" -> vu comme ORGANIZATION
+    [OK   ] PHONE_NUMBER     "+216 20 123 456"  (score 0.40)
+    [OK   ] EMAIL_ADDRESS    "sahar.b.test@exemple.tn"  (score 1.00)
+
+=== ar-02  (langue ar, moteur en) ===
+    ÏºÏ¬ÏÁ┘ä Ï¿┘è Ï╣┘ä┘ë Ïº┘äÏ▒┘é┘à 20 123 456 Ïú┘ê Ï▓Ï▒ ┘à┘âÏ¬Ï¿┘è ┘ü┘è Ï¬┘ê┘åÏ│ Ïº┘äÏ╣ÏºÏÁ┘àÏ®.
+    [RATE ] PHONE_NUMBER     "20 123 456" -> rien detecte
+    [RATE ] LOCATION         "Ï¬┘ê┘åÏ│" -> rien detecte
+
+=== en-01  (langue en, moteur en) ===
+    Contact Sahar Bougares at +216 20 123 456 or sahar.b.test@exemple.tn, based in Tunis.
+    [OK   ] PERSON           "Sahar Bougares"  (score 0.85)
+    [OK   ] PHONE_NUMBER     "+216 20 123 456"  (score 0.40)
+    [OK   ] EMAIL_ADDRESS    "sahar.b.test@exemple.tn"  (score 1.00)
+    [RATE ] LOCATION         "Tunis" -> vu comme NRP
+
+=== mix-01  (langue fr, moteur fr) ===
+    Arabizi sur Instagram : sa7ar b9ares, tel 20123456, 7ayet tounsiya.
+    [RATE ] PERSON           "sa7ar b9ares" -> rien detecte
+    [RATE ] PHONE_NUMBER     "20123456" -> rien detecte
+
+======================================================================
+RAPPEL PAR TYPE D'ENTITE
+======================================================================
+  EMAIL_ADDRESS      3/3   100.0 %
+  HANDLE             0/1     0.0 %
+  IBAN_CODE          0/1     0.0 %
+  LOCATION           3/5    60.0 %
+  PERSON             1/4    25.0 %
+  PHONE_NUMBER       3/6    50.0 %
+
+RAPPEL PAR LANGUE
+======================================================================
+  ar                 2/5    40.0 %
+  en                 3/4    75.0 %
+  fr                 5/11    45.5 %
+
+======================================================================
+CE QUE TU DEVRAS ECRIRE TOI-MEME
+======================================================================
+  fr-01 (fr) PERSON : "Sahar Bougares" -> vu comme LOCATION
+  fr-03 (fr) PHONE_NUMBER : "20 123 456" -> rien detecte
+  fr-04 (fr) HANDLE : "sahar_fst" -> vu comme LOCATION
+  fr-05 (fr) IBAN_CODE : "TN59 1000 6035 1835 9847 8831" -> rien detecte
+  ar-01 (ar) PERSON : "Ï│Ï¡Ï▒ Ï¿┘ê┘éÏºÏ▒Ï│" -> vu comme ORGANIZATION
+  ar-02 (ar) PHONE_NUMBER : "20 123 456" -> rien detecte
+  ar-02 (ar) LOCATION : "Ï¬┘ê┘åÏ│" -> rien detecte
+  en-01 (en) LOCATION : "Tunis" -> vu comme NRP
+  mix-01 (fr) PERSON : "sa7ar b9ares" -> rien detecte
+  mix-01 (fr) PHONE_NUMBER : "20123456" -> rien detecte
+
+TOTAL : 10/20 entites detectees (50.0 %) sans aucun recogniseur personnalise.
