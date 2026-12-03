@@ -49,6 +49,12 @@ SUBSTITUTIONS_ARABIZI = {"ح": "7", "ق": "9", "ع": "3"}
 # séparément sur chacune.
 FORMS = ("standard", "translitteree", "arabizi")
 
+# Types à MASQUER (une fuite si le masquage les manque) par opposition aux
+# attributs qui servent à l'Entity Resolution (distinguer les homonymes) et
+# restent donc visibles. Une ville (LOCATION) ou un employeur/établissement (ORG)
+# n'identifie personne à lui seul : a_masquer=false. Décision à rediscuter.
+TYPES_A_MASQUER = {"PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER", "HANDLE", "IBAN_CODE"}
+
 # Un nom est décrit par un squelette latin où {7}=ح, {9}=ق, {3}=ع.
 _MARKER_LATIN = {"{7}": "h", "{9}": "g", "{3}": ""}
 _MARKER_LATIN_ALT = {"{7}": "h", "{9}": "q", "{3}": ""}
@@ -343,6 +349,7 @@ def render(template: str, plain: dict[str, str],
             "start": start,
             "end": len(text),
             "form": slot["form"],
+            "a_masquer": slot["type"] in TYPES_A_MASQUER,
         })
         cursor = match.end()
     text += filled[cursor:]
@@ -437,6 +444,7 @@ def _stats(seed: int, identities: list[dict[str, object]],
     by_genre: dict[str, int] = {}
     by_form: dict[str, int] = {form: 0 for form in FORMS}
     planted_total = 0
+    planted_a_masquer = 0
     for _, truth in records:
         by_concern[truth["concerns"]] += 1
         by_lang[truth["lang"]] = by_lang.get(truth["lang"], 0) + 1
@@ -445,6 +453,8 @@ def _stats(seed: int, identities: list[dict[str, object]],
             planted_total += 1
             if item["form"] in by_form:
                 by_form[item["form"]] += 1
+            if item["a_masquer"]:
+                planted_a_masquer += 1
     return {
         "seed": seed,
         "captures": len(records),
@@ -454,6 +464,7 @@ def _stats(seed: int, identities: list[dict[str, object]],
         "by_lang": by_lang,
         "by_genre": by_genre,
         "planted_entities": planted_total,
+        "planted_a_masquer": planted_a_masquer,
         "planted_by_form": by_form,
         "arabizi_substitutions": SUBSTITUTIONS_ARABIZI,
         "truth_schema": {
@@ -461,9 +472,9 @@ def _stats(seed: int, identities: list[dict[str, object]],
             "user_id": "str",
             "subject_identity_id": "str",
             "concerns": "user | homonym",
-            "lang": "fr | ar | en",
+            "lang": "fr | ar | en | …",
             "genre": "annuaire | social_profile | forum | breach | press",
-            "planted": "[{type, value, start, end, form}]",
+            "planted": "[{type, value, start, end, form, a_masquer}]",
         },
     }
 

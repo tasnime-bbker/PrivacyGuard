@@ -13,14 +13,17 @@ from __future__ import annotations
 import hashlib
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Literal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .pii import contains_cleartext_pii
 
-# Langues du projet. Literal plutôt qu'enum : la valeur sérialisée reste "fr".
-Lang = Literal["fr", "ar", "en"]
+# Une capture peut être enregistrée dans N'IMPORTE QUELLE langue (code ISO 639-1
+# à deux lettres minuscules) : une page en italien doit être stockée puis marquée
+# non traitée, pas rejetée. SUPPORTED_LANGS liste celles que le pipeline traite.
+SUPPORTED_LANGS = ("fr", "ar", "en")
+Lang = Annotated[str, Field(pattern=r"^[a-z]{2}$")]
 
 # Empreinte SHA-256 en hexadécimal minuscule (64 caractères).
 HEX64 = r"^[0-9a-f]{64}$"
@@ -143,6 +146,11 @@ class RawCapture(BaseModel):
         if self.retention_until < self.fetched_at:
             raise ValueError("retention_until doit être postérieur ou égal à fetched_at")
         return self
+
+    @property
+    def is_supported(self) -> bool:
+        """Vrai si la langue de la capture fait partie des langues traitées."""
+        return self.lang in SUPPORTED_LANGS
 
 
 class Finding(BaseModel):

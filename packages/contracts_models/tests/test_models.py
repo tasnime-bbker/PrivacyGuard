@@ -58,11 +58,22 @@ def test_roundtrip_verified_identifier(verified_identifier: VerifiedIdentifier) 
 
 
 # --- Rejet des valeurs hors énumération -------------------------------------
-def test_reject_unknown_lang(source: CaptureSource) -> None:
+@pytest.mark.parametrize("bad", ["fra", "f", "FR", "e1", "fr-FR", ""])
+def test_reject_malformed_lang(source: CaptureSource, bad: str) -> None:
     kwargs = _capture_kwargs(source)
-    kwargs["lang"] = "de"
+    kwargs["lang"] = bad
     with pytest.raises(ValidationError):
         RawCapture(**kwargs)
+
+
+def test_lang_accepts_any_two_letters_but_flags_support(source: CaptureSource) -> None:
+    kwargs = _capture_kwargs(source)
+    kwargs["lang"] = "it"  # bien formé mais non traité -> accepté, is_supported=False
+    capture = RawCapture(**kwargs)
+    assert capture.lang == "it"
+    assert capture.is_supported is False
+    kwargs["lang"] = "ar"
+    assert RawCapture(**kwargs).is_supported is True
 
 
 def test_reject_unknown_category(source: CaptureSource) -> None:

@@ -64,11 +64,7 @@
       "type": "string"
     },
     "lang": {
-      "enum": [
-        "fr",
-        "ar",
-        "en"
-      ],
+      "pattern": "^[a-z]{2}$",
       "title": "Lang",
       "type": "string"
     },

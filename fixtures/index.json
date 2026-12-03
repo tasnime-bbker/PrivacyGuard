@@ -23,6 +23,7 @@
   "captures": 220,
   "identities": 6,
   "labeled_pairs": 220,
+  "planted_a_masquer": 484,
   "planted_by_form": {
     "arabizi": 96,
     "standard": 454,
@@ -34,8 +35,8 @@
     "capture_id": "str",
     "concerns": "user | homonym",
     "genre": "annuaire | social_profile | forum | breach | press",
-    "lang": "fr | ar | en",
-    "planted": "[{type, value, start, end, form}]",
+    "lang": "fr | ar | en | …",
+    "planted": "[{type, value, start, end, form, a_masquer}]",
     "subject_identity_id": "str",
     "user_id": "str"
   }

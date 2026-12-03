@@ -1,6 +1,7 @@
 """Contrats de données PrivacyGuard (pydantic v2). Propriétaire : Membre B."""
 
 from .models import (
+    SUPPORTED_LANGS,
     CaptureMode,
     CaptureSource,
     ErScore,
@@ -29,6 +30,7 @@ __all__ = [
     "MaskedDocument",
     "RawCapture",
     "Severity",
+    "SUPPORTED_LANGS",
     "VerifiedIdentifier",
     "sha256_hex",
     "contains_cleartext_pii",

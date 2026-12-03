@@ -80,6 +80,20 @@ def test_ground_truth_positions_match(tmp_path: Path) -> None:
             assert item["form"] in gen.FORMS
 
 
+def test_a_masquer_flag_matches_type(tmp_path: Path) -> None:
+    gen.generate(42, tmp_path, 40)
+    to_mask = {"PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER", "HANDLE", "IBAN_CODE"}
+    truths = sorted((tmp_path / "captures").glob("*.truth.json"))
+    assert truths
+    seen_true = seen_false = False
+    for truth_path in truths:
+        for item in _load(truth_path)["planted"]:
+            assert item["a_masquer"] == (item["type"] in to_mask)
+            seen_true |= item["a_masquer"]
+            seen_false |= not item["a_masquer"]
+    assert seen_true and seen_false  # les deux cas sont réellement présents
+
+
 # --- Homonymes et volume -----------------------------------------------------
 def test_min_labeled_pairs_and_both_classes(tmp_path: Path) -> None:
     stats = gen.generate(42, tmp_path, 220)

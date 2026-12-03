@@ -75,16 +75,35 @@ automatique du rappel, y compris séparément par forme.
   "user_id": "user_0001",
   "subject_identity_id": "user_0004",
   "concerns": "user | homonym",
-  "lang": "fr | ar | en",
+  "lang": "fr | ar | en | …",
   "genre": "annuaire | social_profile | forum | breach | press",
   "planted": [
-    { "type": "PERSON", "value": "Sahar Bouqares", "start": 16, "end": 30, "form": "translitteree" }
+    { "type": "PERSON", "value": "Sahar Bouqares", "start": 16, "end": 30,
+      "form": "translitteree", "a_masquer": true }
   ]
 }
 ```
 
-Types : `PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `LOCATION`, `ORG`, `HANDLE`.
+Types : `PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `HANDLE`, `IBAN_CODE`, `LOCATION`, `ORG`.
 Invariant : `raw_text[start:end] == value` (vérifié par les tests).
+
+### `a_masquer` — à masquer ou signal d'Entity Resolution
+
+Chaque donnée plantée porte un booléen **`a_masquer`** qui sépare deux rôles :
+
+| `a_masquer` | Types | Rôle |
+|---|---|---|
+| `true` | `PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `HANDLE`, `IBAN_CODE` | Identifie une personne ⇒ **doit être masqué**. Un manquement est une fuite. |
+| `false` | `ORG`, `LOCATION` | Attribut qui **sert à distinguer les homonymes** (Entity Resolution), reste visible. |
+
+Sans ce champ, le script de rappel du masquage compterait chaque `ORG`/`LOCATION`
+non masqué comme un échec et afficherait un rappel faussement bas ; il ne doit
+évaluer le rappel que sur les données `a_masquer=true`.
+
+**Décision à rediscuter — `LOCATION` (ville seule).** Une ville n'identifie
+personne à elle seule et sert ici de signal d'ER : elle est donc `a_masquer=false`.
+Ce choix est délibéré et pourra être revu (une ville peu peuplée combinée à
+d'autres attributs peut redevenir identifiante).
 
 ### Homonymes
 
@@ -111,8 +130,15 @@ PII reste vert sur les données générées.
 
 ## Limites
 
-- Un seul nom partagé (« Sahar Bougares ») : les homonymes testent la
-  désambiguïsation sur ce nom, pas la variété onomastique.
+- **Format `+216` absent.** Le format international `+216 …` est de loin le plus
+  courant dans la réalité, mais le garde-fou `check_fixtures_pii.py` (propriété A)
+  refuse tout numéro préfixé `+`. L'international est donc testé via `00216` ; tant
+  que le garde-fou n'autorise pas un bloc de numéros synthétiques réservé, la
+  mesure de rappel garde un angle mort sur la forme `+`. (Demande ouverte à A.)
+- **Un seul nom partagé** (« Sahar Bougares ») : les homonymes testent la
+  désambiguïsation sur ce nom, pas la variété onomastique. Limite acceptable cette
+  semaine ; elle sera levée en **semaine 6**, à la construction du jeu d'Entity
+  Resolution.
 - Enrobage par gabarits (crédible mais non rédigé à la main cas par cas).
 - Mesure d'exploration destinée à outiller le rappel du masquage ; les seuils de
   conformité (98 % e-mails/téléphones, 90 % noms) seront mesurés en semaine 13 sur
