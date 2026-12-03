@@ -1,0 +1,27 @@
+﻿Chargement des modeles spaCy...
+
+=== fr-01  (langue fr, moteur fr) ===
+    Contactez Sahar Bougares au +216 20 123 456 ou par courriel a sahar.b.test@exemple.tn
+    [RATE ] PERSON           "Sahar Bougares" -> vu comme LOCATION
+    [OK   ] PHONE_NUMBER     "+216 20 123 456"  (score 0.40)
+    [OK   ] EMAIL_ADDRESS    "sahar.b.test@exemple.tn"  (score 1.00)
+
+=== fr-02  (langue fr, moteur fr) ===
+    Elle reside au 12 rue des Oliviers, 2080 Ariana, en Tunisie, et travaille a Tunis.
+    [OK   ] LOCATION         "Ariana"  (score 0.85)
+    [OK   ] LOCATION         "Tunisie"  (score 0.85)
+    [OK   ] LOCATION         "Tunis"  (score 0.85)
+
+=== fr-03  (langue fr, moteur fr) ===
+    Mon numero tunisien est le 20 123 456, appelez avant 18h.
+    [RATE ] PHONE_NUMBER     "20 123 456" -> rien detecte
+
+=== fr-04  (langue fr, moteur fr) ===
+    Son pseudo sur le forum est sahar_fst, inscrite depuis 2017.
+    [RATE ] HANDLE           "sahar_fst" -> vu comme LOCATION
+
+=== fr-05  (langue fr, moteur fr) ===
+    Compte bancaire TN59 1000 6035 1835 9847 8831 ouvert a Ariana.
+    [RATE ] IBAN_CODE        "TN59 1000 6035 1835 9847 8831" -> rien detecte
+
+=== ar-01  (langue ar, moteur en) ===
