@@ -1,0 +1,109 @@
+{
+  "city": {
+    "ar": "نابل",
+    "latin": "Nabeul"
+  },
+  "emails": [
+    "s.bougares.nabeul@example.org"
+  ],
+  "employer": "Institut Carthage",
+  "handles": [
+    "sbg_nabeul"
+  ],
+  "id": "user_0006",
+  "name": {
+    "ar": "سحر بوقارس",
+    "arabizi": [
+      "sa7ar bou9ares"
+    ],
+    "latin": [
+      "Sahar Bougares",
+      "Sahar Bouqares"
+    ]
+  },
+  "phone": {
+    "formats": {
+      "intl_compact": "0021624550022",
+      "intl_spaced": "00216 24 550 022",
+      "national_compact": "24550022",
+      "national_dotted": "24.550.022",
+      "national_spaced": "24 550 022"
+    },
+    "national": "24550022"
+  },
+  "role": "homonym",
+  "school": "ISET Sousse",
+  "slug": "sahar-nabeul",
+  "verified_identifiers": [
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "سحر بوقارس",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "Sahar Bougares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "Sahar Bouqares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "sa7ar bou9ares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "email",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "s.bougares.nabeul@example.org",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "phone",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "24 550 022",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "city",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "Nabeul",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "employer",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "Institut Carthage",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "school",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "ISET Sousse",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "handle",
+      "method": "synthetic",
+      "user_id": "user_0006",
+      "value": "sbg_nabeul",
+      "verified_at": "2025-12-01T12:00:00Z"
+    }
+  ]
+}

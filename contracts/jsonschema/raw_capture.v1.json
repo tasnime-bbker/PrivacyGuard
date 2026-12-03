@@ -1,0 +1,111 @@
+{
+  "$defs": {
+    "CaptureMode": {
+      "description": "Comment la capture a été obtenue.",
+      "enum": [
+        "search_api",
+        "public_page",
+        "export_import",
+        "oauth",
+        "breach_api"
+      ],
+      "title": "CaptureMode",
+      "type": "string"
+    },
+    "CaptureSource": {
+      "additionalProperties": false,
+      "description": "Origine d'une capture : URL, domaine et mode d'obtention.",
+      "properties": {
+        "domain": {
+          "minLength": 1,
+          "title": "Domain",
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/$defs/CaptureMode"
+        },
+        "url": {
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "domain",
+        "mode"
+      ],
+      "title": "CaptureSource",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Capture brute d'une page ou d'un enregistrement, avant toute analyse.",
+  "properties": {
+    "content_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Content Hash",
+      "type": "string"
+    },
+    "fetched_at": {
+      "format": "date-time",
+      "title": "Fetched At",
+      "type": "string"
+    },
+    "http_status": {
+      "maximum": 599,
+      "minimum": 100,
+      "title": "Http Status",
+      "type": "integer"
+    },
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "lang": {
+      "enum": [
+        "fr",
+        "ar",
+        "en"
+      ],
+      "title": "Lang",
+      "type": "string"
+    },
+    "raw_text": {
+      "title": "Raw Text",
+      "type": "string"
+    },
+    "retention_until": {
+      "format": "date-time",
+      "title": "Retention Until",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/CaptureSource"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "user_id": {
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "user_id",
+    "source",
+    "fetched_at",
+    "http_status",
+    "title",
+    "lang",
+    "raw_text",
+    "content_hash",
+    "retention_until"
+  ],
+  "title": "RawCapture",
+  "type": "object"
+}

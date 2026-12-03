@@ -1,0 +1,109 @@
+{
+  "city": {
+    "ar": "صفاقس",
+    "latin": "Sfax"
+  },
+  "emails": [
+    "sahar.b.sfax@example.org"
+  ],
+  "employer": "AgriSud SA",
+  "handles": [
+    "sahar.b.sfax"
+  ],
+  "id": "user_0002",
+  "name": {
+    "ar": "سحر بوقارس",
+    "arabizi": [
+      "sa7ar bou9ares"
+    ],
+    "latin": [
+      "Sahar Bougares",
+      "Sahar Bouqares"
+    ]
+  },
+  "phone": {
+    "formats": {
+      "intl_compact": "0021621655443",
+      "intl_spaced": "00216 21 655 443",
+      "national_compact": "21655443",
+      "national_dotted": "21.655.443",
+      "national_spaced": "21 655 443"
+    },
+    "national": "21655443"
+  },
+  "role": "homonym",
+  "school": "ISET Sousse",
+  "slug": "sahar-sfax",
+  "verified_identifiers": [
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "سحر بوقارس",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "Sahar Bougares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "Sahar Bouqares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "sa7ar bou9ares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "email",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "sahar.b.sfax@example.org",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "phone",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "21 655 443",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "city",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "Sfax",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "employer",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "AgriSud SA",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "school",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "ISET Sousse",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "handle",
+      "method": "synthetic",
+      "user_id": "user_0002",
+      "value": "sahar.b.sfax",
+      "verified_at": "2025-12-01T12:00:00Z"
+    }
+  ]
+}

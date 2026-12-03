@@ -1,0 +1,54 @@
+{
+  "$defs": {
+    "IdentifierKind": {
+      "description": "Type d'identifiant vérifié appartenant à l'utilisateur.",
+      "enum": [
+        "name",
+        "email",
+        "phone",
+        "handle",
+        "city",
+        "employer",
+        "school"
+      ],
+      "title": "IdentifierKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Identifiant vérifié de l'utilisateur, servant notamment au masquage.",
+  "properties": {
+    "kind": {
+      "$ref": "#/$defs/IdentifierKind"
+    },
+    "method": {
+      "minLength": 1,
+      "title": "Method",
+      "type": "string"
+    },
+    "user_id": {
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+    },
+    "value": {
+      "minLength": 1,
+      "title": "Value",
+      "type": "string"
+    },
+    "verified_at": {
+      "format": "date-time",
+      "title": "Verified At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "kind",
+    "value",
+    "verified_at",
+    "method"
+  ],
+  "title": "VerifiedIdentifier",
+  "type": "object"
+}
