@@ -39,9 +39,6 @@ const URL_BUILDERS = {
 
 const clean = (s) => s.replace(/[\u200e\u200f\u202a-\u202e]/g, "").trim();
 
-let LINKS = [];
-let REQUESTED = null; // the "query" stored by idcrawl-search.js // real URLs, when the input is the JSON produced by idcrawl-search.js
-
 const AD_HOSTS = /peoplelooker|truthfinder|spokeo|tracking\.|htrk\d*\./i;
 const PLATFORM_HOSTS = [
   ["LinkedIn", /(?:^|\.)linkedin\.com$/], ["Facebook", /(?:^|\.)facebook\.com$/],
@@ -365,10 +362,30 @@ function trackImageRequests(page) {
   return loaded;
 }
 
-async function collectProfilesFromPage(page, loaded) {
-  // Open everything hidden behind "Show more (N more)" first, so those cards are part of the page.
-  await expandShowMore(page);
+function pendingSocialSections({ sectionNames, platforms }) {
+  const results = document.querySelector("main") || document.body;
+  const pending = new Set();
+  let section = null;
+  for (const line of results.innerText.split(/\r?\n/)) {
+    const text = line.replace(/[\u200e\u200f\u202a-\u202e]/g, "").trim();
+    if (sectionNames.includes(text)) section = text;
+    else if (platforms.includes(section) && /^loading(?:\s+profiles)?[.\s\u2026]*$/i.test(text)) pending.add(section);
+  }
+  return [...pending];
+}
 
+async function waitForSocialSections(page, deadline) {
+  const options = { sectionNames: SECTIONS, platforms: SOCIAL };
+  let pending = await page.evaluate(pendingSocialSections, options);
+  if (pending.length) reportProgress("waiting_for_profiles", "Waiting for more profile matches", 70);
+  while (pending.length && Date.now() < deadline) {
+    await page.waitForTimeout(400);
+    pending = await page.evaluate(pendingSocialSections, options);
+  }
+  return pending;
+}
+
+async function scrollForProfiles(page) {
   // Let ordinary lazy-loading observers see each visible part of the result page.
   await page.evaluate(async () => {
     const start = window.scrollY;
@@ -379,6 +396,15 @@ async function collectProfilesFromPage(page, loaded) {
     }
     window.scrollTo({ top: start, behavior: "instant" });
   });
+}
+
+async function collectProfilesFromPage(page, loaded) {
+  const deadline = Date.now() + 60_000;
+  await scrollForProfiles(page);
+  await waitForSocialSections(page, deadline);
+  await expandShowMore(page);
+  await scrollForProfiles(page);
+  const pendingPlatforms = await waitForSocialSections(page, deadline);
 
   const links = keepPlatformLinks(await page.evaluate(collectSectionLinks, {
     sectionNames: SECTIONS, platformSections: PLATFORM_SECTIONS,
@@ -421,18 +447,18 @@ async function collectProfilesFromPage(page, loaded) {
     }
     link.avatarDataUrl = cache.get(source);
   }
-  return links;
+  return { links, pendingPlatforms };
 }
 
-async function loadText(file) {
+async function loadResults(file) {
   if (/\.html?$/i.test(file)) {
     const browser = await chromium.launch({ channel: "chrome", headless: true });
     try {
       const page = await browser.newPage();
       const loaded = trackImageRequests(page);
       await page.goto(pathToFileURL(path.resolve(file)).href);
-      LINKS = await collectProfilesFromPage(page, loaded);
-      return await page.locator("body").innerText();
+      const results = await collectProfilesFromPage(page, loaded);
+      return { ...results, text: await page.locator("body").innerText(), requestedName: null };
     } finally {
       await browser.close();
     }
@@ -442,12 +468,15 @@ async function loadText(file) {
     const j = JSON.parse(raw);
     if (j && typeof j.pageText === "string") {
       const links = j.links || [];
-      LINKS = links.some((link) => !("section" in link)) ? links : keepPlatformLinks(links);
-      REQUESTED = j.query || null;
-      return j.pageText;
+      return {
+        links: links.some((link) => !("section" in link)) ? links : keepPlatformLinks(links),
+        pendingPlatforms: Array.isArray(j.pendingPlatforms) ? j.pendingPlatforms : [],
+        requestedName: j.query || null,
+        text: j.pageText,
+      };
     }
   } catch {}
-  return raw;
+  return { links: [], pendingPlatforms: [], requestedName: null, text: raw };
 }
 
 function splitSections(lines) {
@@ -507,16 +536,16 @@ function parseWeb(lines) {
 
 async function parseFile(file) {
   reportProgress("parsing", "Parsing search results and candidate profile links", 86);
-  const text = await loadText(file);
+  const { links, pendingPlatforms, requestedName, text } = await loadResults(file);
   const lines = text.split(/\r?\n/).map(clean);
   const nonEmpty = lines.filter(Boolean);
   const sections = splitSections(lines);
 
   const m0 = text.match(/public records for (.+?)\.\s*$/m);
   const searchedName = m0 ? m0[1] : nonEmpty[0] || null; // name the page really shows results for
-  const out = { requestedName: REQUESTED, searchedName, sections: {} };
-  if (REQUESTED && searchedName && REQUESTED.toLowerCase() !== searchedName.toLowerCase()) {
-    console.warn(`WARNING: you searched "${REQUESTED}" but the page shows results for "${searchedName}".`);
+  const out = { requestedName, searchedName, pendingPlatforms, sections: {} };
+  if (requestedName && searchedName && requestedName.toLowerCase() !== searchedName.toLowerCase()) {
+    console.warn(`WARNING: you searched "${requestedName}" but the page shows results for "${searchedName}".`);
   }
   const summary = [];
 
@@ -552,7 +581,7 @@ async function parseFile(file) {
 
   const socialItems = SOCIAL.flatMap((platform) => out.sections[platform]?.items || []).filter((item) => item.handle);
   const handleLinks = socialItems.filter((item) => item.url).map((item) => ({ url: item.url, text: item.title, section: item.platform }));
-  out.profiles = buildProfiles([...LINKS, ...handleLinks], socialItems, sections["LinkedIn"] || [], REQUESTED || searchedName || "");
+  out.profiles = buildProfiles([...links, ...handleLinks], socialItems, sections["LinkedIn"] || [], requestedName || searchedName || "");
 
   // Facebook completeness check: what IDCrawl says it has vs. what we kept.
   const fb = out.sections.Facebook;
@@ -563,18 +592,18 @@ async function parseFile(file) {
     if (fb.hiddenBehindShowMore > 0) console.warn(`WARNING: ${fb.hiddenBehindShowMore} Facebook result(s) are still behind "Show more".`);
     if (fb.foundOnSite != null && fbKept < fb.foundOnSite) console.warn(`WARNING: IDCrawl lists ${fb.foundOnSite} Facebook profile(s) but only ${fbKept} were kept.`);
   }
-  if (LINKS.length) {
+  if (links.length) {
     const strongP = out.profiles.filter((x) => x.match === "strong");
-    console.log(`\nProfiles: ${out.profiles.length} found, ${strongP.length} match the full name "${REQUESTED || searchedName}":`);
+    console.log(`\nProfiles: ${out.profiles.length} found, ${strongP.length} match the full name "${requestedName || searchedName}":`);
     for (const x of strongP) console.log(`  [${x.platform}] ${x.name}${x.headline ? " - " + x.headline : ""}\n      ${x.url}`);
-    out.profileLinks = groupLinks(LINKS, REQUESTED || searchedName || "");
+    out.profileLinks = groupLinks(links, requestedName || searchedName || "");
     const strong = Object.values(out.profileLinks).flat().filter((l) => l.strongMatch);
     out.strongMatches = strong;
-    console.log(`Links: ${LINKS.length} total, ${Object.values(out.profileLinks).flat().length} after removing ads, ${strong.length} contain the full name.`);
+    console.log(`Links: ${links.length} total, ${Object.values(out.profileLinks).flat().length} after removing ads, ${strong.length} contain the full name.`);
   }
 
   fs.writeFileSync(path.join(OUTPUT_DIR, "parse-idcrawl-results.json"), JSON.stringify(out, null, 2));
-  reportProgress("complete", `Candidate parsing complete (${out.profiles?.length || 0} social profiles)`, 100);
+  reportProgress(pendingPlatforms.length ? "partial" : "complete", `Found ${out.profiles.length} social profiles`, 100);
   console.table(summary);
   console.log("Saved parse-idcrawl-results.json");
 }
@@ -699,13 +728,13 @@ async function searchIdcrawl(query) {
     }
 
     // keep only the links under Instagram / Twitter / Facebook / TikTok / LinkedIn / Pinterest / Poshmark / Web results; drop the Images block
-    const unique = await collectProfilesFromPage(page, loaded);
+    const { links, pendingPlatforms } = await collectProfilesFromPage(page, loaded);
 
     const queryMatchesPage = page.url().toLowerCase().includes(slugify(query));
     if (!queryMatchesPage) console.warn(`WARNING: the site searched ${page.url()} instead of /${slugify(query)} (a shorter name).`);
 
     const raw = {
-      query, queryMatchesPage, pageUrl: page.url(), title: await page.title(), links: unique,
+      query, queryMatchesPage, pageUrl: page.url(), title: await page.title(), links, pendingPlatforms,
       pageText: (await page.locator("main, body").first().innerText()).slice(0, 250000),
     };
     fs.writeFileSync(RAW_FILE, JSON.stringify(raw, null, 2));

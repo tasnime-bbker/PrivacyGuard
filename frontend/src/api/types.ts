@@ -104,7 +104,7 @@ export type ApiClient = {
   searchExposure(consent: boolean): Promise<ExposureFinding[]>;
   getExposureResults(): Promise<ExposureFinding[]>;
   downloadWorkbook(): Promise<Blob>;
-  discoverCandidates(authorizedScope: boolean): Promise<{ candidates: Candidate[]; lockedPlatformIds: string[]; scraperPlatformIds: string[] }>;
+  discoverCandidates(authorizedScope: boolean, retry?: boolean): Promise<{ candidates: Candidate[]; lockedPlatformIds: string[]; scraperPlatformIds: string[]; incomplete: boolean }>;
   confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
   searchPlatforms(allowedPlatformIds: string[]): Promise<PlatformAgentRun[]>;
   getPlatformRuns(): Promise<PlatformAgentRun[]>;

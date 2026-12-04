@@ -255,18 +255,19 @@ export const liveClient: ApiClient = {
     return response.blob();
   },
 
-  async discoverCandidates(authorizedScope) {
+  async discoverCandidates(authorizedScope, retry = false) {
     if (!authorizedScope) throw new Error("Confirm that you are authorized to search these accounts.");
     const sessionId = readSession();
     const body = record(await request("/discovery/idcrawl", {
       method: "POST",
-      body: JSON.stringify({ session_id: sessionId, authorized_scope: authorizedScope }),
+      body: JSON.stringify({ session_id: sessionId, authorized_scope: authorizedScope, retry }),
     }));
     const candidates = Array.isArray(body.candidates) ? body.candidates.map(mapCandidate) : [];
     return {
       candidates,
       lockedPlatformIds: stringArray(body.locked_platform_ids),
       scraperPlatformIds: stringArray(body.scraper_platform_ids),
+      incomplete: body.state === "partial",
     };
   },
 

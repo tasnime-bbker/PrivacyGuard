@@ -212,8 +212,9 @@ async def discover(
             if isinstance(item, dict)
             if (candidate := _candidate(item)) is not None
         ]
+        state = "partial" if parsed.get("pendingPlatforms") else "complete"
         if on_progress:
-            on_progress({"phase": "complete", "message": f"Found {len(candidates)} social profile candidates", "percentage": 100})
-        return {"source": "idcrawl", "state": "complete", "candidates": candidates, "raw_data": parsed}
+            on_progress({"phase": state, "message": f"Found {len(candidates)} social profile candidates", "percentage": 100})
+        return {"source": "idcrawl", "state": state, "candidates": candidates, "raw_data": parsed}
     except (OSError, json.JSONDecodeError):
         return {"source": "idcrawl", "state": "failed", "candidates": [], "message": "IDCrawl is unavailable or returned invalid output."}

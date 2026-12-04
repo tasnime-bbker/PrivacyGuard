@@ -185,6 +185,38 @@ def test_missing_idcrawl_script_is_reported_as_a_discovery_failure(monkeypatch, 
         assert client.get(f"/api/progress/{session_id}").json()["phase"] == "failed"
 
 
+def test_candidate_discovery_can_retry_partial_results(monkeypatch):
+    calls = 0
+
+    async def discover(full_name, session_id, on_progress=None):
+        nonlocal calls
+        calls += 1
+        candidate = {"id": "fb", "platform": "Facebook"}
+        if calls == 1:
+            return {"state": "partial", "candidates": [candidate]}
+        if calls == 2:
+            return {"state": "failed", "candidates": []}
+        return {"state": "complete", "candidates": [candidate, {"id": "li", "platform": "LinkedIn"}]}
+
+    monkeypatch.setattr("app.main.discover_idcrawl", discover)
+    with TestClient(app) as client:
+        session_id = client.post(
+            "/api/identity/verify", json={"name": "Jordan Lee", "email": "jordan@example.com"}
+        ).json()["session_id"]
+        payload = {"session_id": session_id, "authorized_scope": True}
+        path = "/api/discovery/idcrawl"
+        first = client.post(path, json=payload).json()
+        assert first["state"] == "partial"
+        assert first["locked_platform_ids"] == ["Facebook"]
+        assert client.post(path, json=payload).json() == first
+        assert client.get(f"/api/progress/{session_id}").json()["phase"] == "discovery_partial"
+        assert client.post(path, json={**payload, "retry": True}).json() == first
+        retried = client.post(path, json={**payload, "retry": True}).json()
+        assert retried["state"] == "complete"
+        assert retried["locked_platform_ids"] == ["Facebook", "LinkedIn"]
+        assert calls == 3
+
+
 def test_candidate_discovery_finishes_while_public_search_is_still_running(monkeypatch):
     candidate = {
         "id": "linkedin-1",

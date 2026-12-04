@@ -53,6 +53,7 @@ class IdentityRequest(BaseModel):
 class DiscoveryRequest(BaseModel):
     session_id: str
     authorized_scope: bool
+    retry: bool = False
 
 
 class ConfirmationRequest(BaseModel):
@@ -220,7 +221,9 @@ async def discover(payload: DiscoveryRequest):
     if not payload.authorized_scope:
         raise HTTPException(403, "Confirm that you are checking your own accounts.")
     session = active_session(payload.session_id)
-    if "candidates" not in session or session.get("discovery_state") == "failed":
+    state = session.get("discovery_state")
+    retry_partial = payload.retry and state == "partial" and not session.get("selected_candidates")
+    if "candidates" not in session or state == "failed" or retry_partial:
         await wait_for_task(session, start_task(session, "discovery", lambda: collect_candidates(session, payload.session_id)))
     if session["discovery_state"] == "failed":
         raise HTTPException(503, session["discovery_message"])
@@ -248,12 +251,15 @@ async def collect_candidates(session: dict[str, Any], session_id: str) -> None:
         )
 
     discovery = await discover_idcrawl(session["identity"]["name"], session_id, discovery_progress)
-    session["candidates"] = discovery["candidates"]
-    session["idcrawl_data"] = discovery.get("raw_data", {})
-    session["discovery_state"] = discovery["state"]
-    session["discovery_message"] = discovery.get("message", "")
+    if discovery["state"] != "failed" or session.get("discovery_state") != "partial":
+        session["candidates"] = discovery["candidates"]
+        session["idcrawl_data"] = discovery.get("raw_data", {})
+        session["discovery_state"] = discovery["state"]
+        session["discovery_message"] = discovery.get("message", "")
     if session["discovery_state"] == "failed":
         update_progress(session, "failed", session["discovery_message"], 100, "IDCrawl", "failed")
+    elif session["discovery_state"] == "partial":
+        update_progress(session, "discovery_partial", "Some platforms took too long to respond.", 100, "IDCrawl", "partial")
     else:
         update_progress(session, "discovery_complete", f"IDCrawl found {len(discovery['candidates'])} social profiles", 100, "IDCrawl", "complete")
 
@@ -263,6 +269,9 @@ async def confirm_candidates(payload: ConfirmationRequest):
     if not payload.authorized_scope_confirmed:
         raise HTTPException(403, "Confirm that each selected account is yours.")
     session = active_session(payload.session_id)
+    discovery = session.get("tasks", {}).get("discovery")
+    if discovery is not None and not discovery.done():
+        raise HTTPException(400, "Wait for profile discovery to finish before confirming accounts.")
 
     candidates = session.get("candidates", [])
     by_id = {candidate["id"]: candidate for candidate in candidates}

@@ -17,6 +17,7 @@ export default function CandidatesPage() {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
+  const [incomplete, setIncomplete] = useState(false);
   const [stopRequested, setStopRequested] = useState(false);
   const stopRequestedRef = useRef(false);
 
@@ -26,13 +27,18 @@ export default function CandidatesPage() {
     setError("");
   }
 
-  async function load() {
+  async function load(retry = false) {
     setLoading(true);
     setError("");
     try {
-      const result = await api.discoverCandidates(true);
+      const result = await api.discoverCandidates(true, retry);
       setCandidates(result.candidates);
       setScraperPlatforms(result.scraperPlatformIds);
+      setIncomplete(result.incomplete);
+      if (retry) {
+        setSelected([]);
+        setConfirmed(false);
+      }
     } catch (reason) {
       if (reason instanceof CheckStoppedError) markStopRequested();
       else if (!stopRequestedRef.current) setError(reason instanceof Error && reason.message === "error" ? "error" : "Profile discovery could not be completed.");
@@ -96,7 +102,10 @@ export default function CandidatesPage() {
         <p className="check-intro">Review possible matches and confirm your profiles. You can also check public activity on Facebook and LinkedIn.</p>
         <WorkflowProgress enabled working={loading || running} onStopRequested={markStopRequested}
           scrollIntoView={running} startingMessage={running ? "Preparing your account checks." : "Finding possible social profiles."} />
-        {error && <MessageBar intent="error" style={{ marginBottom: 16 }}>{error}<Button onClick={load}>Retry discovery</Button></MessageBar>}
+        {error && <MessageBar intent="error" style={{ marginBottom: 16 }}>{error}<Button onClick={() => void load(true)}>Retry discovery</Button></MessageBar>}
+        {!error && incomplete && !loading && !stopRequested && <MessageBar intent="warning" style={{ marginBottom: 16 }}>
+          Some platforms took too long to respond. <Button disabled={running} onClick={() => void load(true)}>Retry discovery</Button>
+        </MessageBar>}
         {loading ? null : candidates.length ? (
           [...groups].sort(([left], [right]) => left.localeCompare(right)).map(([platform, profiles]) => (
             <section className="candidate-platform" key={platform} aria-label={platform}>
@@ -138,7 +147,7 @@ export default function CandidatesPage() {
               </div>
             </section>
           ))
-        ) : !error && !stopRequested ? <MessageBar intent="info">No matching social profiles were found. You can still run the public search.</MessageBar> : null}
+        ) : !error && !incomplete && !stopRequested ? <MessageBar intent="info">No matching social profiles were found. You can still run the public search.</MessageBar> : null}
         <div className="candidate-actions">
           <Checkbox
             checked={confirmed}
