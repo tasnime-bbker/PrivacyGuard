@@ -6,7 +6,8 @@ import re
 from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Coroutine
+from urllib.parse import urlparse
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
@@ -18,7 +19,11 @@ from dotenv import load_dotenv
 
 from .agents.google_dork_agent import ExposureSearchError, search_self
 from .agents.idcrawl_agent import discover as discover_idcrawl, filter_idcrawl_data, prune_session_files
-from .agents.platform_agents import run_platforms
+from .agents.platform_agents import (
+    SCRAPER_PLATFORMS, filter_linkedin_post_records, linkedin_interaction_row, linkedin_post_comment_rows,
+    run_platforms, stop_linkedin_runs,
+)
+from .services.preview_cleaner import clean_previews
 from .services.session_store import session_store
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -48,6 +53,7 @@ class IdentityRequest(BaseModel):
 class DiscoveryRequest(BaseModel):
     session_id: str
     authorized_scope: bool
+    retry: bool = False
 
 
 class ConfirmationRequest(BaseModel):
@@ -91,7 +97,7 @@ app.add_middleware(
 async def http_error_handler(_, exc: HTTPException):
     from fastapi.responses import JSONResponse
 
-    code = {400: "INVALID_REQUEST", 401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND", 429: "RATE_LIMITED", 503: "UNAVAILABLE"}.get(exc.status_code, "REQUEST_FAILED")
+    code = {400: "INVALID_REQUEST", 401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND", 409: "CHECK_STOPPED", 429: "RATE_LIMITED", 503: "UNAVAILABLE"}.get(exc.status_code, "REQUEST_FAILED")
     return JSONResponse(status_code=exc.status_code, content={"error": {"code": code, "message": str(exc.detail)}})
 
 
@@ -110,6 +116,8 @@ def update_progress(
     agent_name: str | None = None,
     agent_state: str | None = None,
 ) -> None:
+    if session.get("stopped"):
+        return
     progress = session.setdefault("progress", {"agents": []})
     progress.update({"phase": phase, "message": message})
     if agent_name:
@@ -137,7 +145,67 @@ async def get_progress(session_id: str):
     session = session_store.get(session_id)
     if session is None:
         raise HTTPException(404, "Transient session not found")
-    return session.get("progress", {"phase": "idle", "message": "Ready", "percentage": 0, "agents": []})
+    progress = session.get("progress", {"phase": "idle", "message": "Ready", "percentage": 0, "agents": []})
+    return {**progress, "active": any(not task.done() for task in session.get("tasks", {}).values())}
+
+
+def active_session(session_id: str) -> dict[str, Any]:
+    session = session_store.get(session_id)
+    if session is None:
+        raise HTTPException(404, "Self-check session not found.")
+    if session.get("stopped"):
+        raise HTTPException(409, "This self-check was stopped.")
+    return session
+
+
+def start_task(session: dict[str, Any], name: str, operation: Callable[[], Coroutine]) -> asyncio.Task:
+    tasks = session.setdefault("tasks", {})
+    task = tasks.get(name)
+    if task is None or task.done():
+        task = tasks[name] = asyncio.create_task(operation())
+    return task
+
+
+async def wait_for_task(session: dict[str, Any], task: asyncio.Task):
+    try:
+        result = await asyncio.shield(task)
+    except asyncio.CancelledError:
+        if session.get("stopped"):
+            raise HTTPException(409, "This self-check was stopped.") from None
+        raise
+    if session.get("stopped"):
+        raise HTTPException(409, "This self-check was stopped.")
+    return result
+
+
+async def stop_work(session: dict[str, Any]) -> dict[str, str]:
+    session["stopped"] = True
+    progress = session.setdefault("progress", {"agents": [], "percentage": 0})
+    progress.update(phase="stopping", message="Stopping your self-check.")
+    tasks = [task for task in session.get("tasks", {}).values() if not task.done()]
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+    confirmed = await stop_linkedin_runs(session)
+    for agent in progress["agents"]:
+        if agent["state"] not in {"complete", "partial", "failed", "missing_config", "rejected", "unsupported"}:
+            agent.update(state="stopped", message="Stopped")
+    status = "stopped" if confirmed else "stop_incomplete"
+    message = "Self-check stopped." if confirmed else "Some checks may still be stopping. Try stopping again."
+    progress.update(phase=status, message=message)
+    return {"status": status}
+
+
+@app.post("/api/session/{session_id}/stop")
+async def stop_session(session_id: str):
+    session = session_store.get(session_id)
+    if session is None:
+        raise HTTPException(404, "Self-check session not found.")
+    task = session.get("stop_task")
+    if task is None or (task.done() and session.get("progress", {}).get("phase") != "stopped"):
+        session["stopped"] = True
+        task = session["stop_task"] = asyncio.create_task(stop_work(session))
+    return await asyncio.shield(task)
 
 
 @app.post("/api/identity/verify")
@@ -152,46 +220,58 @@ async def verify_identity(payload: IdentityRequest):
 async def discover(payload: DiscoveryRequest):
     if not payload.authorized_scope:
         raise HTTPException(403, "Confirm that you are checking your own accounts.")
-    session = session_store.get(payload.session_id)
-    if session is None:
-        raise HTTPException(404, "Self-check session not found.")
-    if "candidates" not in session or session.get("discovery_state") == "failed":
-        update_progress(session, "discovery", "Starting IDCrawl candidate discovery", 1, "IDCrawl", "running")
+    session = active_session(payload.session_id)
+    state = session.get("discovery_state")
+    retry_partial = payload.retry and state == "partial" and not session.get("selected_candidates")
+    if "candidates" not in session or state == "failed" or retry_partial:
+        await wait_for_task(session, start_task(session, "discovery", lambda: collect_candidates(session, payload.session_id)))
+    if session["discovery_state"] == "failed":
+        raise HTTPException(503, session["discovery_message"])
+    candidates = session["candidates"]
+    platforms = {candidate["platform"] for candidate in candidates}
+    return {
+        "candidates": candidates,
+        "locked_platform_ids": sorted(platforms),
+        "scraper_platform_ids": sorted(platforms & SCRAPER_PLATFORMS),
+        "state": session["discovery_state"],
+    }
 
-        def discovery_progress(update: dict) -> None:
-            update_progress(
-                session,
-                "discovery",
-                str(update.get("message", "IDCrawl is running")),
-                int(update.get("percentage", 10)),
-                "IDCrawl",
-                str(update.get("phase", "running")),
-            )
 
-        discovery = await discover_idcrawl(session["identity"]["name"], payload.session_id, discovery_progress)
+async def collect_candidates(session: dict[str, Any], session_id: str) -> None:
+    update_progress(session, "discovery", "Starting IDCrawl candidate discovery", 1, "IDCrawl", "running")
+
+    def discovery_progress(update: dict) -> None:
+        update_progress(
+            session,
+            "discovery",
+            str(update.get("message", "IDCrawl is running")),
+            int(update.get("percentage", 10)),
+            "IDCrawl",
+            str(update.get("phase", "running")),
+        )
+
+    discovery = await discover_idcrawl(session["identity"]["name"], session_id, discovery_progress)
+    if discovery["state"] != "failed" or session.get("discovery_state") != "partial":
         session["candidates"] = discovery["candidates"]
         session["idcrawl_data"] = discovery.get("raw_data", {})
         session["discovery_state"] = discovery["state"]
         session["discovery_message"] = discovery.get("message", "")
     if session["discovery_state"] == "failed":
         update_progress(session, "failed", session["discovery_message"], 100, "IDCrawl", "failed")
-        raise HTTPException(503, session["discovery_message"])
-    candidates = session["candidates"]
-    update_progress(session, "discovery_complete", f"IDCrawl found {len(candidates)} supported profiles", 100, "IDCrawl", "complete")
-    return {
-        "candidates": candidates,
-        "locked_platform_ids": sorted({candidate["platform"] for candidate in candidates}),
-        "state": session["discovery_state"],
-    }
+    elif session["discovery_state"] == "partial":
+        update_progress(session, "discovery_partial", "Some platforms took too long to respond.", 100, "IDCrawl", "partial")
+    else:
+        update_progress(session, "discovery_complete", f"IDCrawl found {len(discovery['candidates'])} social profiles", 100, "IDCrawl", "complete")
 
 
 @app.post("/api/candidates/confirm")
 async def confirm_candidates(payload: ConfirmationRequest):
     if not payload.authorized_scope_confirmed:
         raise HTTPException(403, "Confirm that each selected account is yours.")
-    session = session_store.get(payload.session_id)
-    if session is None:
-        raise HTTPException(404, "Self-check session not found.")
+    session = active_session(payload.session_id)
+    discovery = session.get("tasks", {}).get("discovery")
+    if discovery is not None and not discovery.done():
+        raise HTTPException(400, "Wait for profile discovery to finish before confirming accounts.")
 
     candidates = session.get("candidates", [])
     by_id = {candidate["id"]: candidate for candidate in candidates}
@@ -202,7 +282,7 @@ async def confirm_candidates(payload: ConfirmationRequest):
     filtered = filter_idcrawl_data(session.get("idcrawl_data", {}), selected)
     prune_session_files(payload.session_id, filtered)
     session["selected_candidates"] = selected
-    session["selected_platforms"] = sorted({candidate["platform"] for candidate in selected})
+    session["selected_platforms"] = sorted({candidate["platform"] for candidate in selected} & SCRAPER_PLATFORMS)
     session["candidates"] = selected
     session["idcrawl_data"] = filtered
     update_progress(session, "accounts_confirmed", f"{len(selected)} profile(s) confirmed by self-attestation", 0)
@@ -216,15 +296,19 @@ async def confirm_candidates(payload: ConfirmationRequest):
 
 @app.post("/api/search/platforms")
 async def search_platforms(payload: PlatformSearchRequest):
-    session = session_store.get(payload.session_id)
-    if session is None:
-        raise HTTPException(404, "Self-check session not found.")
+    session = active_session(payload.session_id)
     selected = session.get("selected_candidates", [])
-    selected_platforms = set(session.get("selected_platforms", []))
+    selected_platforms = set(session.get("selected_platforms", [])) & SCRAPER_PLATFORMS
     requested_platforms = set(payload.allowed_platform_ids)
     if not selected or not requested_platforms or not requested_platforms.issubset(selected_platforms):
         raise HTTPException(403, "Select and confirm your own accounts before running platform agents.")
 
+    runnable = [candidate for candidate in selected if candidate["platform"] in requested_platforms]
+    task = start_task(session, "platforms", lambda: collect_platforms(session, runnable, sorted(requested_platforms), payload.session_id))
+    return {"runs": await wait_for_task(session, task)}
+
+
+async def collect_platforms(session: dict[str, Any], runnable: list[dict], platforms: list[str], session_id: str) -> list[dict]:
     update_progress(session, "platform_agents", "Starting selected platform agents", 0)
 
     def agent_progress(update: dict) -> None:
@@ -237,10 +321,10 @@ async def search_platforms(payload: PlatformSearchRequest):
             str(update.get("state", "running")),
         )
 
-    runs = await run_platforms(selected, sorted(requested_platforms), payload.session_id, agent_progress)
+    runs = await run_platforms(runnable, platforms, session_id, agent_progress)
     session["agent_runs"] = runs
     update_progress(session, "platform_agents_complete", "Selected platform agents finished", 75)
-    return {"runs": runs}
+    return runs
 
 
 @app.post("/api/search/dorks")
@@ -253,17 +337,9 @@ async def search_exposure(payload: ExposureSearchRequest):
     if not payload.consent:
         raise HTTPException(403, "Confirm that these identifiers belong to you before searching.")
 
-    session = session_store.get(payload.session_id)
-    if session is None:
-        raise HTTPException(404, "Self-check session not found.")
-    task = session.get("exposure_task")
-    try:
-        if task is not None and not task.done():
-            await task
-        elif not session.get("search_completed"):
-            await _run_exposure_search(session)
-    except ExposureSearchError as error:
-        raise HTTPException(503, str(error)) from error
+    session = active_session(payload.session_id)
+    if not session.get("search_completed"):
+        await wait_for_task(session, start_exposure_task(session))
 
     if session.get("search_error"):
         raise HTTPException(503, session["search_error"])
@@ -274,7 +350,7 @@ async def search_exposure(payload: ExposureSearchRequest):
 async def _run_exposure_search(session: dict[str, Any]) -> None:
     if session.get("search_completed"):
         return
-    update_progress(session, "public_search", "Searching public results for the full name and submitted contact details", 5, "Serper", "running")
+    update_progress(session, "public_search", "Searching public results for the submitted name and email", 5, "Serper", "running")
 
     def search_progress(update: dict) -> None:
         if "query_index" in update and "query_type" in update:
@@ -314,17 +390,7 @@ async def _run_exposure_search(session: dict[str, Any]) -> None:
     update_progress(session, "public_search_complete", f"Public search complete ({len(findings)} result(s))", 100, "Serper", "complete")
 
 
-@app.post("/api/search/exposure/start")
-async def start_exposure_search(payload: ExposureSearchRequest):
-    if not payload.consent:
-        raise HTTPException(403, "Confirm that these identifiers belong to you before searching.")
-    session = session_store.get(payload.session_id)
-    if session is None:
-        raise HTTPException(404, "Self-check session not found.")
-    task = session.get("exposure_task")
-    if session.get("search_completed") or (task is not None and not task.done()):
-        return {"status": "already_running" if not session.get("search_completed") else "complete"}
-
+def start_exposure_task(session: dict[str, Any]) -> asyncio.Task:
     async def run_and_retain_error() -> None:
         try:
             await _run_exposure_search(session)
@@ -332,7 +398,18 @@ async def start_exposure_search(payload: ExposureSearchRequest):
             pass
 
     session["search_started"] = True
-    session["exposure_task"] = asyncio.create_task(run_and_retain_error())
+    return start_task(session, "exposure", run_and_retain_error)
+
+
+@app.post("/api/search/exposure/start")
+async def start_exposure_search(payload: ExposureSearchRequest):
+    if not payload.consent:
+        raise HTTPException(403, "Confirm that these identifiers belong to you before searching.")
+    session = active_session(payload.session_id)
+    task = session.get("tasks", {}).get("exposure")
+    if session.get("search_completed") or (task is not None and not task.done()):
+        return {"status": "already_running" if not session.get("search_completed") else "complete"}
+    start_exposure_task(session)
     return {"status": "started"}
 
 
@@ -342,7 +419,7 @@ async def get_results(session_id: str):
     if session is None:
         raise HTTPException(404, "Transient session not found")
     sources = (["Serper"] if session["results"] else []) + [run["source"] for run in session.get("agent_runs", [])]
-    search_status = "complete" if session.get("search_completed") else "failed" if session.get("search_error") else "running" if session.get("search_started") else "not_started"
+    search_status = "complete" if session.get("search_completed") else "stopped" if session.get("stopped") else "failed" if session.get("search_error") else "running" if session.get("search_started") else "not_started"
     return {
         "results": session["results"],
         "sources": sources,
@@ -365,15 +442,21 @@ def excel_cell(value: Any) -> Any:
         value = _ILLEGAL_XLSX_CHARS.sub("", value)
         if len(value) > _XLSX_CELL_LIMIT:
             value = value[:_XLSX_CELL_LIMIT] + " [cut: cell too long for Excel]"
+        if value.startswith("="):
+            value = "'" + value
     return value
 
 
-def append_records(sheet, records: list[dict[str, Any]]) -> None:
+def append_records(
+    sheet, records: list[dict[str, Any]], *,
+    link_columns: tuple[str, ...] = (), column_labels: dict[str, str] | None = None,
+) -> None:
     columns = list(dict.fromkeys(key for record in records for key in record))
     if not columns:
         sheet.append(["No records"])
         return
-    sheet.append(columns)
+    labels = column_labels or {}
+    sheet.append([labels.get(column, column) for column in columns])
     for record in records:
         values = []
         for column in columns:
@@ -381,6 +464,18 @@ def append_records(sheet, records: list[dict[str, Any]]) -> None:
         sheet.append(values)
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = sheet.dimensions
+    if link_columns:
+        for index, column in enumerate(columns, 1):
+            if column not in link_columns:
+                continue
+            for (link,) in sheet.iter_rows(min_row=2, min_col=index, max_col=index):
+                try:
+                    parsed = urlparse(link.value) if isinstance(link.value, str) else None
+                    if parsed and parsed.scheme in {"https", "http"} and parsed.hostname and not parsed.username:
+                        link.hyperlink = link.value
+                        link.style = "Hyperlink"
+                except ValueError:
+                    continue
 
 
 _INTERACTION_COLUMNS = [
@@ -411,6 +506,39 @@ def create_unique_sheet(workbook: Workbook, name: str):
     return workbook.create_sheet(candidate)
 
 
+def append_idcrawl_results(sheet, data: dict, chosen: list[dict]) -> None:
+    retained = filter_idcrawl_data(data, chosen)
+    profiles = {profile["url"]: profile for profile in retained["profiles"]}
+    rows = []
+    for candidate in chosen:
+        url = candidate["profile"]
+        profile = profiles.get(url, {})
+        rows.append({
+            "result_type": "Confirmed profile",
+            "platform": candidate["platform"],
+            "name": candidate.get("display_name") or profile.get("name"),
+            "url": url,
+            "profile_picture_url": candidate.get("image_url") or profile.get("imageUrl"),
+            "confidence": candidate.get("confidence"),
+            "headline": candidate.get("headline") or profile.get("headline"),
+            "followers": profile.get("followers"),
+            "bio": profile.get("bio"),
+        })
+
+    for key, label in (("interactions", "Interaction"), ("other_links", "Web link")):
+        rows.extend({"result_type": label, **record} for record in retained[key])
+    for section, value in retained["sections"].items():
+        if not isinstance(value, dict):
+            continue
+        rows.extend(
+            {"result_type": section, **(item if isinstance(item, dict) else {"result": item})}
+            for item in value.get("items", [])
+            if isinstance(item, (dict, str, int, float))
+        )
+
+    append_records(sheet, rows, link_columns=("url", "profile_picture_url"))
+
+
 @app.get("/api/results/{session_id}/workbook")
 async def download_workbook(session_id: str):
     session = session_store.get(session_id)
@@ -418,58 +546,36 @@ async def download_workbook(session_id: str):
         raise HTTPException(404, "Transient session not found")
 
     workbook = Workbook()
-    summary = workbook.active
-    summary.title = "Summary"
-    summary.append(["Source", "Status", "Records", "Details"])
-
-    # Only the accounts the user confirmed as their own; every other candidate is discarded.
+    idcrawl_sheet = workbook.active
+    idcrawl_sheet.title = "Confirmed Profiles"
     chosen = session.get("selected_candidates", [])
-    candidate_sheet = workbook.create_sheet("IDCrawl Candidates")
-    append_records(candidate_sheet, chosen)
-    summary.append(["IDCrawl chosen profiles", session.get("discovery_state", "not run"), len(chosen), "Accounts confirmed as yours"])
-
-    idcrawl_data = session.get("idcrawl_data", {})
-    if "interactions" not in idcrawl_data:  # public-search-only path: nothing was confirmed yet
-        idcrawl_data = filter_idcrawl_data(idcrawl_data, chosen)
-    for sheet_name, key, description in (
-        ("IDCrawl Interactions", "interactions", "Posts, photos and videos tied to your chosen accounts"),
-        ("IDCrawl Other Profiles", "other_profiles", "Other platforms found for the name"),
-        ("IDCrawl Other Links", "other_links", "Other web pages found for the name"),
-    ):
-        records = idcrawl_data.get(key, [])
-        append_records(create_unique_sheet(workbook, sheet_name), records)
-        summary.append([sheet_name, "complete", len(records), description])
-
-    idcrawl_sections = idcrawl_data.get("sections", {})
-    for section_name, section_data in idcrawl_sections.items():
-        if not isinstance(section_data, dict):
-            continue
-        items = section_data.get("items", [])
-        records = [item if isinstance(item, dict) else {"result": item} for item in items if isinstance(item, (dict, str, int, float))]
-        sheet = create_unique_sheet(workbook, f"IDCrawl {section_name}")
-        append_records(sheet, records)
-        summary.append([f"IDCrawl {section_name}", "complete", len(records), "Additional search results"])
-
-    findings = session.get("results", [])
-    search_sheet = workbook.create_sheet("Serper Search")
-    append_records(search_sheet, findings)
-    search_status = "complete" if session.get("search_completed") else "failed" if session.get("search_error") else "running" if session.get("search_started") else "not run"
-    summary.append(["Serper", search_status, len(findings), session.get("search_error", "Public search findings")])
-    query_sheet = workbook.create_sheet("Serper Queries")
-    append_records(query_sheet, session.get("search_queries", []))
+    append_idcrawl_results(idcrawl_sheet, session.get("idcrawl_data", {}), chosen)
+    append_records(workbook.create_sheet("Public Search"), session.get("results", []))
 
     root = Path(__file__).resolve().parents[2]
     for run in session.get("agent_runs", []):
-        platform = run.get("platform", "Agent")
         if run.get("source") == "apify":
-            sheet = create_unique_sheet(workbook, "LinkedIn Apify")
+            sheet = create_unique_sheet(workbook, "LinkedIn Profile")
             records = run.get("records", [])
             append_records(sheet, [record for record in records if isinstance(record, dict)])
-            summary.append(["LinkedIn Apify", run.get("state", "unknown"), len(records), run.get("message", "Profile actor records")])
             for actor in run.get("actors", []):
                 actor_records = [record for record in actor.get("records", []) if isinstance(record, dict)]
-                append_records(create_unique_sheet(workbook, str(actor.get("label", "LinkedIn actor"))), actor_records)
-                summary.append([actor.get("label", "LinkedIn actor"), "complete", len(actor_records), "Apify actor records"])
+                actor_sheet = create_unique_sheet(workbook, str(actor.get("label", "LinkedIn Activity")))
+                if actor.get("key") == "interactions" or actor.get("label") == "LinkedIn Interactions":
+                    append_records(actor_sheet, [linkedin_interaction_row(record) for record in actor_records],
+                                   link_columns=("post_owner_linkedin_url", "post_linkedin_url"),
+                                   column_labels={"post_owner_name": "Post owner name", "post_caption": "Post caption"})
+                elif actor.get("key") == "posts" or actor.get("label") == "LinkedIn Posts":
+                    actor_records = filter_linkedin_post_records(actor_records)
+                    append_records(actor_sheet, [record for record in actor_records if record.get("type") != "comment"])
+                    comment_sheet = create_unique_sheet(workbook, "LinkedIn Post Comments")
+                    append_records(
+                        comment_sheet, linkedin_post_comment_rows(actor_records), link_columns=("post_url", "comment_url"),
+                        column_labels={"commenter_name": "Commenter name", "comment_text": "Comment",
+                                       "comment_date": "Date", "post_url": "Post", "comment_url": "Comment link"},
+                    )
+                else:
+                    append_records(actor_sheet, actor_records)
         elif run.get("source") == "facebook":
             copied = False
             output_file = run.get("output_file")
@@ -488,19 +594,20 @@ async def download_workbook(session_id: str):
                 sheet = create_unique_sheet(workbook, "Facebook Profile")
                 profile = run.get("profile_data", {})
                 append_records(sheet, [{"field": key, "value": value} for key, value in profile.items()] if isinstance(profile, dict) else [])
-            summary.append([platform, run.get("state", "unknown"), "see Facebook sheets", run.get("message", "Profile, posts, albums, and photos")])
             dork = run.get("dork")
-            if isinstance(dork, dict):
+            if isinstance(dork, dict) and "previews" in dork:
+                cleaned = clean_previews(dork["previews"], session["identity"]["name"])
+                usable = [row for row in cleaned if row["type"] != "no_preview"]
+                no_preview = [row for row in cleaned if row["type"] == "no_preview"]
+                labels = {"group_or_page_name": "Group or page name", "raw_snippet": "Result text"}
+                append_records(create_unique_sheet(workbook, "Facebook Mentions"), usable, column_labels=labels, link_columns=("url",))
+                append_records(create_unique_sheet(workbook, "Facebook Links to Review"), no_preview, column_labels=labels, link_columns=("url",))
+            elif isinstance(dork, dict):
                 found = run.get("interactions", [])
                 append_records(create_unique_sheet(workbook, "FB Interactions"), interaction_rows(found))
-                summary.append(["FB Interactions", dork.get("state", "unknown"), len(found), f"Comments written by your account on other posts; {dork.get('query', '')}"])
-                append_records(create_unique_sheet(workbook, "FB Dork Checked"), [
+                append_records(create_unique_sheet(workbook, "Facebook Links Checked"), [
                     {"url": item.get("url"), "status": item.get("status")} for item in dork.get("checked", [])
                 ])
-                summary.append(["FB Dork Checked", dork.get("state", "unknown"), len(dork.get("checked", [])),
-                                f"{dork.get('pages_searched', 0)} Google page(s), {dork.get('results_seen', 0)} results, {dork.get('opened', 0)} post(s) opened"])
-        else:
-            summary.append([platform, run.get("state", "unknown"), run.get("record_count", 0), run.get("message", "")])
 
     for sheet in workbook.worksheets:
         if sheet.max_column:
@@ -521,5 +628,8 @@ async def download_workbook(session_id: str):
 
 @app.delete("/api/session/{session_id}")
 async def delete_session(session_id: str):
+    session = session_store.get(session_id)
+    if session and (session.get("tasks") or session.get("linkedin_run_files")):
+        await stop_session(session_id)
     session_store.clear(session_id)
     return {"cleared": True}

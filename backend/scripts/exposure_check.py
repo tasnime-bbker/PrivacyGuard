@@ -86,9 +86,10 @@ def build_queries(person):
         qs.append((f'"{n}" {city}'.strip(), "name", n))
     for e in person.get("emails", []):
         qs.append((f'"{e}"', "email", e))
-    for p in person.get("phones", []):
-        for v in phone_variants(p):
-            qs.append((f'"{v}"', "phone", p))
+    if PROVIDER == "brave":
+        for p in person.get("phones", []):
+            for v in phone_variants(p):
+                qs.append((f'"{v}"', "phone", p))
     return qs
 
 
@@ -195,7 +196,7 @@ def main():
     parser = argparse.ArgumentParser(description="Check your own name or contact details for public exposure.")
     parser.add_argument("--name", action="append", type=str.strip, default=[], help="Name to check")
     parser.add_argument("--email", action="append", type=str.strip, default=[], help="Email address to check")
-    parser.add_argument("--phone", action="append", type=str.strip, default=[], help="Phone number to check")
+    parser.add_argument("--phone", action="append", type=str.strip, default=[], help="Phone number to check with Brave")
     parser.add_argument("--city", default="", help="Optional city to add to name searches")
     parser.add_argument("--yes", action="store_true", help="Skip the confirmation prompt")
     args = parser.parse_args()
@@ -206,8 +207,8 @@ def main():
         "phones": [phone for phone in args.phone if phone],
         "city": args.city,
     }
-    if not (person["names"] or person["emails"] or person["phones"]):
-        parser.error("provide at least one --name, --email, or --phone")
+    if not (person["names"] or person["emails"] or (PROVIDER == "brave" and person["phones"])):
+        parser.error("provide a --name or --email (Brave also accepts --phone)")
 
     if not API_KEY:
         sys.exit("[!] No API key. Set SEARCH_API_KEY or paste it into API_KEY at the top.")
@@ -224,7 +225,7 @@ def main():
 
     save_xlsx(rows)
     exact = [r for r in rows if r["exact_match"] == "yes"]
-    print(f"\n[+] {len(rows)} results, {len(exact)} show the exact name/email/phone -> {OUTPUT_FILE}")
+    print(f"\n[+] {len(rows)} results, {len(exact)} show an exact match -> {OUTPUT_FILE}")
     for cat, n in Counter(r["category"] for r in exact).most_common():
         print(f"    {n} x {cat}")
     if any(r["category"] == "people-search / data broker" for r in exact):

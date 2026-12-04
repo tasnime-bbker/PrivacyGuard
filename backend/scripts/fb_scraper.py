@@ -14,9 +14,11 @@ import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 
 import openpyxl
 from openpyxl.styles import Font
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
 sys.setrecursionlimit(20000)
@@ -31,9 +33,7 @@ GET_ABOUT = True              # about tabs (raw text)
 GET_POSTS = True
 GET_ALBUMS = True
 DOWNLOAD_PHOTOS = True        # Facebook image links expire after a few days: download now
-HEADLESS = False              # Visible browser for local verification
-OFFSCREEN = False             # if headless gets blocked: set HEADLESS=False and OFFSCREEN=True
-                              # (a real window, but parked outside the screen)
+HEADLESS = os.environ.get("SCRAPER_BROWSER_VISIBLE") == "0"
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 PROFILE_DIR = BASE_DIR / "fb_chrome_profile"
@@ -89,6 +89,12 @@ class Blocked(Exception):
     """Facebook is challenging / rate-limiting us -> stop everything."""
 
 
+class ProfileAccess(Exception):
+    def __init__(self, state, message):
+        super().__init__(message)
+        self.state = state
+
+
 # ------------------------------------------------------------ BROWSER SETUP
 CHROME_PATHS = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -119,8 +125,6 @@ def start_chrome(url=None, headless=False):
             "--window-size=1366,850"]
     if headless:
         args.append("--headless=new")
-    elif OFFSCREEN and not url:
-        args.append("--window-position=-32000,-32000")
     if url:
         args.append(url)
     proc = subprocess.Popen(args)
@@ -359,21 +363,22 @@ class Collector:
     """Receives every GraphQL answer / embedded JSON of ONE page and
     sorts what it sees into stories, users, albums and photos."""
 
-    def __init__(self):
+    def __init__(self, *, timeline=False):
         self.stories, self.users, self.albums, self.photos = {}, {}, {}, {}
         self.types, self.names = Counter(), Counter()
         self.blocked = False
+        self.timeline = timeline
 
-    def feed_text(self, text):
+    def feed_text(self, text, *, stories=True, embedded=False):
         for obj in parse_chunks(text):
-            self.walk(obj)
+            self.walk(obj, stories=stories, embedded=embedded)
 
-    def walk(self, o):
+    def walk(self, o, *, stories, embedded):
         if isinstance(o, dict):
             t = o.get("__typename")
             if isinstance(t, str):
                 self.types[t] += 1
-            if o.get("post_id"):
+            if stories and o.get("post_id"):
                 self.add_story(o)
             if t == "User" and o.get("id"):
                 self.add_user(o)
@@ -383,10 +388,11 @@ class Collector:
                 self.add_photo(o)
             for k, v in o.items():
                 if k != "attached_story":
-                    self.walk(v)
+                    profile_feed = embedded and k in {"timeline_list_feed_units", "profile_timeline_feed_units"}
+                    self.walk(v, stories=stories or profile_feed, embedded=embedded)
         elif isinstance(o, list):
             for it in o:
-                self.walk(it)
+                self.walk(it, stories=stories, embedded=embedded)
 
     def add_story(self, o):
         pid = str(o["post_id"])
@@ -394,8 +400,8 @@ class Collector:
         ts = o.get("creation_time")
         if isinstance(ts, int) and ts > 1_000_000_000:
             d["ts"] = ts
-            if isinstance(o.get("id"), str) and not d.get("node_id"):
-                d["node_id"] = o["id"]
+        if isinstance(o.get("id"), str) and not d.get("node_id"):
+            d["node_id"] = o["id"]
         url = o.get("permalink_url") or o.get("wwwURL")
         if url and not d.get("url"):
             d["url"] = url
@@ -406,8 +412,14 @@ class Collector:
         if isinstance(att, dict) and not d.get("shared_text"):
             d["shared_text"] = deep_message(att) or ""
         actors = o.get("actors")
-        if isinstance(actors, list) and actors and isinstance(actors[0], dict) and not d.get("author"):
-            d["author"] = actors[0].get("name")
+        if isinstance(actors, list) and actors and isinstance(actors[0], dict):
+            actor = actors[0]
+            if not d.get("author"):
+                d["author"] = actor.get("name")
+            keys = fb_keys(actor.get("url") or "", profile_only=True)
+            if actor.get("id"):
+                keys.add(str(actor["id"]))
+            d.setdefault("author_keys", set()).update(keys)
         media_in(o, d["photos"], d["videos"])
         for key, field in (("reaction_count", "reactions"), ("share_count", "shares")):
             c = count_of(find_val(o, key))
@@ -474,7 +486,7 @@ def attach(page, col):
         except Exception:
             return
         col.names[name] += 1
-        col.feed_text(text)
+        col.feed_text(text, stories=not col.timeline or name.startswith("ProfileCometTimelineFeed"))
     page.on("response", on_response)
 
 
@@ -486,16 +498,35 @@ def feed_html(page, col):
         return
     for s in scripts:
         if s and "__typename" in s:
-            col.feed_text(s)
+            col.feed_text(s, stories=not col.timeline, embedded=col.timeline)
 
 
-def open_page(page, col, url):
-    page.goto(url, wait_until="domcontentloaded", timeout=60000)
-    sleep((6, 10))
-    if looks_blocked(page):
+def open_page(page, col, url, *, profile=False, album=False):
+    response = page.goto(url, wait_until="domcontentloaded", timeout=60000)
+    if response and response.status in (401, 403, 429):
         page.close()
-        raise Blocked(f"login wall / block at {page.url} - run --login again or wait 24-48h")
-    feed_html(page, col)
+        raise Blocked(f"got HTTP {response.status} from Facebook")
+    if not looks_blocked(page):
+        try:
+            page.wait_for_function("""() => {
+                const content = document.querySelector('[role="main"], main');
+                return content && content.getAttribute("aria-busy") !== "true" && content.innerText.trim().length > 0;
+            }""", timeout=10000)
+        except PlaywrightTimeoutError:
+            pass
+        if not col.blocked and not looks_blocked(page):
+            keys = verified_profile_keys(page, url) if profile else set()
+            if album:
+                target, arrived = urlparse(url), urlparse(page.url)
+                host = arrived.hostname or ""
+                if not ((host == "facebook.com" or host.endswith(".facebook.com"))
+                        and arrived.path.rstrip("/") == target.path.rstrip("/")
+                        and parse_qs(arrived.query).get("set") == parse_qs(target.query).get("set")):
+                    raise ProfileAccess("profile_unavailable", "This Facebook album is unavailable.")
+            feed_html(page, col)
+            return keys
+    page.close()
+    raise Blocked(f"login wall / block at {page.url} - run --login again or wait 24-48h")
 
 
 def main_text(page, limit):
@@ -507,7 +538,48 @@ def main_text(page, limit):
     return ""
 
 
-def scroll_loop(page, col, count_fn, max_scrolls, stop_fn=None):
+def profile_access_notice(text):
+    for line in text.splitlines():
+        line = " ".join(line.casefold().replace("’", "'").split()).strip(". !")
+        if line in {"this profile is locked", "this profile has been locked", "this profile is locked on facebook",
+                    "ce profil est verrouillé", "هذا الملف الشخصي مقفل"} or re.fullmatch(
+                        r".+ (?:locked (?:their|his|her) profile|a verrouillé son profil)", line
+                    ):
+            return "profile_locked", "This Facebook profile is locked."
+        if line in {"this profile is private", "ce profil est privé", "هذا الملف الشخصي خاص"} or re.fullmatch(
+            r"only friends can see what .+ shares on (?:their|his|her) profile", line
+        ):
+            return "profile_private", "This Facebook profile is private."
+        if line in {"this content isn't available right now", "this page isn't available right now",
+                    "ce contenu n'est pas disponible actuellement", "cette page n'est pas disponible actuellement",
+                    "ce contenu n'est pas disponible pour le moment"}:
+            return "profile_unavailable", "This Facebook profile is unavailable."
+    return None
+
+
+def verified_profile_keys(page, expected_url):
+    expected = fb_keys(expected_url, profile_only=True)
+    current = fb_keys(page.url, profile_only=True)
+    if not expected or not current:
+        raise ProfileAccess("profile_unavailable", "This Facebook profile is unavailable.")
+    metadata = page.locator('meta[property="og:url"], meta[property="al:android:url"], meta[property="al:ios:url"]')
+    canonical = set()
+    for value in metadata.evaluate_all("tags => tags.map(tag => tag.content)"):
+        deep_link = re.fullmatch(r"fb://profile/(\d+)(?:[?#].*)?", value)
+        canonical.update({deep_link[1]} if deep_link else fb_keys(value, profile_only=True))
+    if not (expected & (current | canonical)):
+        raise ProfileAccess("profile_unavailable", "This Facebook profile is unavailable.")
+    return expected | current | canonical
+
+
+def profile_story(story, keys):
+    author_keys = story.get("author_keys") or set()
+    if author_keys:
+        return bool(author_keys & keys)
+    return bool(fb_keys(story.get("url") or "") & keys or decode_uid(story.get("node_id")) in keys)
+
+
+def scroll_loop(page, col, count_fn, max_scrolls, stop_fn=None, on_count=None):
     stall = 0
     last = count_fn()
     next_long = random.randint(*LONG_PAUSE_EVERY)
@@ -526,6 +598,8 @@ def scroll_loop(page, col, count_fn, max_scrolls, stop_fn=None):
                 page.close()
                 raise Blocked("block / login wall detected while scrolling")
         n = count_fn()
+        if on_count and n != last:
+            on_count(n)
         stall = stall + 1 if n == last else 0
         last = n
         if stall >= END_OF_FEED_CONFIRMATIONS:
@@ -550,36 +624,51 @@ def decode_uid(node_id):
 
 # ------------------------------------------------------------------ PHASES
 def run_timeline(ctx, base, debug):
-    report_progress("timeline", "Opening the confirmed Facebook profile and reading its timeline", 15)
-    col = Collector()
+    report_progress("timeline", "Opening your confirmed Facebook profile", 15)
+    col = Collector(timeline=True)
     page = new_page(ctx)
     attach(page, col)
     print(f"[+] Opening profile {base}")
-    open_page(page, col, base)
-    intro_text = main_text(page, 3000)
     try:
-        html_ids = re.findall(r"fb://profile/(\d+)", page.content())
-    except Exception:
-        html_ids = []
+        keys = open_page(page, col, base, profile=True)
+        intro_text = page.evaluate(r"""() => {
+            const main = document.querySelector('[role="main"], main');
+            if (!main) return '';
+            const posts = '[role="feed"], [role="article"], [data-pagelet^="FeedUnit"]';
+            const text = (node) => {
+                if (node.matches(posts)) return '';
+                if (!node.querySelector(posts)) return node.innerText || '';
+                return Array.from(node.children, text).join('\n');
+            };
+            return text(main).slice(0, 3000);
+        }""")
+        if notice := profile_access_notice(intro_text):
+            raise ProfileAccess(*notice)
 
-    reason = "skipped"
-    if GET_POSTS:
-        def timed():
-            return sum(1 for s in col.stories.values() if s.get("ts"))
+        def timed_stories():
+            if not (keys & fb_keys(page.url, profile_only=True)):
+                raise ProfileAccess("profile_unavailable", "This Facebook profile is unavailable.")
+            keys.update(str(user_id) for user_id, user in col.users.items()
+                        if keys & fb_keys(user.get("url") or "", profile_only=True))
+            return [story for story in col.stories.values() if story.get("ts") and profile_story(story, keys)]
 
-        def stop():
-            if not START_DATE:
-                return False
-            older = sum(1 for s in col.stories.values()
-                        if s.get("ts") and datetime.fromtimestamp(s["ts"], tz=UAE) < START_DATE)
-            return older >= 3
+        reason = "skipped"
+        if GET_POSTS:
+            report_progress("timeline", "Reading your Facebook timeline", 20)
 
-        reason = scroll_loop(page, col, timed, MAX_POST_SCROLLS, stop)
+            def stop():
+                return START_DATE and sum(datetime.fromtimestamp(s["ts"], tz=UAE) < START_DATE for s in timed_stories()) >= 3
+
+            reason = scroll_loop(page, col, lambda: len(timed_stories()), MAX_POST_SCROLLS, stop,
+                                 lambda count: report_progress("timeline", f"Reading your Facebook timeline ({count} posts found)", 25))
+        col.stories = {story["post_id"]: story for story in timed_stories()}
+    finally:
+        if not page.is_closed():
+            page.close()
     print(f"    [i] posts: {reason}")
-    page.close()
     debug.append({"phase": "timeline", "stop": reason, "stories": len(col.stories),
                   "names": col.names.most_common(15), "types": col.types.most_common(40)})
-    return col, intro_text, html_ids
+    return col, intro_text, keys
 
 
 def run_about(ctx, base):
@@ -590,7 +679,7 @@ def run_about(ctx, base):
         page = new_page(ctx)
         attach(page, col)
         try:
-            open_page(page, col, tab_url(base, tab))
+            open_page(page, col, tab_url(base, tab), profile=True)
         except Blocked:
             raise
         except Exception as e:
@@ -600,7 +689,6 @@ def run_about(ctx, base):
             except Exception:
                 pass
             continue
-        sleep((3, 6))
         texts[tab] = main_text(page, 8000)
         page.close()
         sleep(PAUSE_BETWEEN_PAGES)
@@ -642,17 +730,37 @@ def merge_dom_photos(page, col, album_id):
         p.setdefault("url", it["href"])
 
 
-def download(ctx, uri, dest):
-    if dest.exists():
+def download(ctx, uri, dest, *, downloaded=None, pause=None):
+    if dest.is_file():
+        if downloaded is not None:
+            downloaded[uri] = dest
         return True
-    try:
-        r = ctx.request.get(uri, timeout=30000)
-        if r.ok:
+
+    cached = downloaded.get(uri) if downloaded is not None else None
+    if cached and cached.is_file():
+        try:
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(r.body())
+            shutil.copyfile(cached, dest)
+            return True
+        except OSError:
+            pass
+
+    response = None
+    try:
+        response = ctx.request.get(uri, timeout=30000)
+        if response.ok:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(response.body())
+            if downloaded is not None:
+                downloaded[uri] = dest
             return True
     except Exception:
         pass
+    finally:
+        if response is not None:
+            response.dispose()
+        if pause is not None:
+            sleep(pause)
     return False
 
 
@@ -664,12 +772,16 @@ def ext_of(uri):
     return ".jpg"
 
 
-def run_albums(ctx, base, out_dir, debug):
-    report_progress("albums", "Reading the confirmed profile's photo albums", 50)
+def run_albums(ctx, base, out_dir, debug, downloaded):
+    report_progress("albums", "Looking through your Facebook photo albums", 65)
     col = Collector()
     page = new_page(ctx)
     attach(page, col)
-    open_page(page, col, tab_url(base, "photos_albums"))
+    try:
+        open_page(page, col, tab_url(base, "photos_albums"), profile=True)
+    except ProfileAccess:
+        page.close()
+        return [], []
     merge_dom_albums(page, col)
 
     def n_albums():
@@ -685,7 +797,8 @@ def run_albums(ctx, base, out_dir, debug):
 
     all_photos = []
     for n, a in enumerate(albums[:MAX_ALBUMS], 1):
-        report_progress("album_photos", f"Reading album {n} of {min(len(albums), MAX_ALBUMS)}", 55 + int(30 * n / max(1, min(len(albums), MAX_ALBUMS))))
+        total = min(len(albums), MAX_ALBUMS)
+        report_progress("album_photos", f"Reading Facebook album {n} of {total}", 68 + 22 * (n - 1) // total)
         aid = a["id"]
         url = (f"https://www.facebook.com/media/set/?set=a.{aid}&type=3"
                if aid.isdigit() else a.get("url"))
@@ -695,7 +808,11 @@ def run_albums(ctx, base, out_dir, debug):
         acol = Collector()
         page = new_page(ctx)
         attach(page, acol)
-        open_page(page, acol, url)
+        try:
+            open_page(page, acol, url, album=True)
+        except ProfileAccess:
+            page.close()
+            continue
         merge_dom_photos(page, acol, aid)
         reason = scroll_loop(
             page, acol,
@@ -714,9 +831,8 @@ def run_albums(ctx, base, out_dir, debug):
             p["local"] = ""
             if DOWNLOAD_PHOTOS:
                 dest = folder / f"{safe_name(p['id'])}{ext_of(p['uri'])}"
-                if download(ctx, p["uri"], dest):
+                if download(ctx, p["uri"], dest, downloaded=downloaded, pause=(0.6, 1.8)):
                     p["local"] = str(dest.relative_to(out_dir))
-                time.sleep(random.uniform(0.6, 1.8))
             all_photos.append(p)
         a["photo_count"] = len(photos)
         if n < min(len(albums), MAX_ALBUMS):
@@ -731,21 +847,10 @@ ALBUM_FIELDS = ["id", "title", "url", "card_text", "photo_count"]
 PHOTO_FIELDS = ["id", "album_id", "album_title", "url", "uri", "caption", "local"]
 
 
-def build_profile(account, base, col, intro_text, html_ids, about):
-    pid = html_ids[0] if html_ids else None
-    if not pid:
-        # fall back to the profile id hidden in the encoded story ids
-        ids = Counter(decode_uid(s["node_id"]) for s in col.stories.values() if s.get("node_id"))
-        ids.pop(None, None)
-        pid = ids.most_common(1)[0][0] if ids else None
-    user = col.users.get(pid) if pid else None
-    if not user:
-        low = base.lower().rstrip("/")
-        for u in col.users.values():
-            if str(u.get("url", "")).lower().rstrip("/") == low:
-                user = u
-                break
-    profile = {"account": account, "input_url": base, "profile_id": pid or ""}
+def build_profile(account, base, col, intro_text, keys, about):
+    pid, user = next(((user_id, user) for user_id, user in col.users.items()
+                      if user_id in keys or fb_keys(user.get("url") or "", profile_only=True) & keys), ("", None))
+    profile = {"account": account, "input_url": base, "profile_id": pid}
     if user:
         for k in ("name", "url", "short_name", "gender", "is_verified",
                   "profile_picture", "profilePicLarge", "cover_photo"):
@@ -794,19 +899,20 @@ def scrape_account(ctx, account):
     out_dir = OUTPUT_DIR / safe_name(username)
     out_dir.mkdir(parents=True, exist_ok=True)
     debug = []
+    downloaded = {}
 
     report_progress("profile", "Collecting the confirmed profile", 12)
-    col, intro_text, html_ids = run_timeline(ctx, base, debug)
+    col, intro_text, keys = run_timeline(ctx, base, debug)
 
     about = {}
     if GET_ABOUT:
         sleep(PAUSE_BETWEEN_PAGES)
         about = run_about(ctx, base)
-    report_progress("building_workbook", "Building profile, post, album, and photo sheets", 90)
-    profile = build_profile(account, base, col, intro_text, html_ids, about)
+    profile = build_profile(account, base, col, intro_text, keys, about)
 
     # profile + cover picture: Facebook links expire after a few days, so keep the files (profile/ folder)
     if DOWNLOAD_PHOTOS:
+        report_progress("profile_photos", "Saving your Facebook profile and cover photos", 50)
         saved = 0
         for key, filename in (("profile_picture", "profile_picture"), ("profilePicLarge", "profile_picture_large"),
                               ("cover_photo", "cover_photo")):
@@ -814,12 +920,13 @@ def scrape_account(ctx, account):
             if not uri:
                 continue
             dest = out_dir / "profile" / f"{filename}{ext_of(uri)}"
-            if download(ctx, uri, dest):
+            if download(ctx, uri, dest, downloaded=downloaded):
                 profile[f"{key}_local"] = str(dest.relative_to(out_dir))
                 saved += 1
         print(f"    [i] {saved} profile/cover picture(s) saved" if saved else "    [i] no profile/cover picture link was exposed by Facebook")
 
     # posts
+    report_progress("saving_posts", "Preparing Facebook posts and saving their photos", 56)
     posts = []
     for s in col.stories.values():
         if not s.get("ts"):
@@ -833,9 +940,8 @@ def scrape_account(ctx, account):
         if DOWNLOAD_PHOTOS:
             for i, (pid, uri) in enumerate(s["photos"].items(), 1):
                 dest = out_dir / "post_photos" / f"{s['post_id']}_{i}{ext_of(uri)}"
-                if download(ctx, uri, dest):
+                if download(ctx, uri, dest, downloaded=downloaded, pause=(0.4, 1.2)):
                     local.append(str(dest.relative_to(out_dir)))
-                time.sleep(random.uniform(0.4, 1.2))
         posts.append({
             "post_id": s["post_id"], "date": dt.strftime("%Y-%m-%d %H:%M:%S"),
             "author": s.get("author", ""), "text": (s.get("text") or "").replace("\n", " ").strip(),
@@ -851,7 +957,7 @@ def scrape_account(ctx, account):
     albums, photos = [], []
     if GET_ALBUMS:
         sleep(PAUSE_BETWEEN_PAGES)
-        albums, photos = run_albums(ctx, base, out_dir, debug)
+        albums, photos = run_albums(ctx, base, out_dir, debug, downloaded)
 
     (out_dir / f"_debug_{safe_name(username)}.json").write_text(
         json.dumps(debug, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -860,38 +966,53 @@ def scrape_account(ctx, account):
         print("    [!] nothing collected - NOT saving (so the account is retried). "
               f"Send me {out_dir / ('_debug_' + safe_name(username) + '.json')}")
         return False
+    report_progress("building_workbook", "Putting Facebook results into the workbook", 95)
     save_xlsx(out_dir, username, profile, posts, albums, photos)
     report_progress("complete", "Facebook profile collection and workbook complete", 100)
     return True
 
 
 # ------------------------------------------------- INTERACTIONS (comments on other people's posts)
-# Input: post URLs found by the Google search  "full name" site:facebook.com
+# Input: post URLs supplied in the standalone scraper's interactions file.
 # For each post we read the page and keep ONLY comments whose author link is the confirmed account.
 # Nothing is kept for any other commenter.
 _FB_RESERVED = {
     "photo", "photo.php", "watch", "groups", "pages", "share", "sharer", "sharer.php", "events", "story.php",
     "permalink.php", "reel", "reels", "stories", "hashtag", "people", "marketplace", "login", "plugins",
     "l.php", "public", "media", "video.php", "gaming", "help", "policies", "privacy", "search",
+    "feed", "home", "me", "friends", "notifications", "messages", "saved", "bookmarks", "photos_albums",
 }
 
 
-def fb_keys(url):
+def fb_keys(url, *, profile_only=False):
     """Identifiers that say whose account a facebook.com URL is (handle and/or numeric id)."""
-    from urllib.parse import parse_qs, unquote, urlparse
-    parsed = urlparse(url if url.startswith("http") else "https://www.facebook.com/" + url.strip("/"))
-    parts = [unquote(x) for x in parsed.path.split("/") if x]
+    if not profile_only and url and ":" not in url:
+        url = "https://www.facebook.com/" + url.lstrip("/")
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or ""
+    except (ValueError, AttributeError):
+        return set()
+    if parsed.scheme not in {"https", "http"} or parsed.username or not (host == "facebook.com" or host.endswith(".facebook.com")):
+        return set()
+    parts = [unquote(x).casefold() for x in parsed.path.split("/") if x]
     if not parts:
         return set()
-    first = parts[0].lower()
-    if first == "profile.php":
+    if profile_only and len(parts) > 1 and parts[-1] in {*ABOUT_TABS, "photos_albums", "photos"}:
+        parts.pop()
+    first = parts[0]
+    if (first == "profile.php" and len(parts) == 1) or (not profile_only and first in {"story.php", "permalink.php"}):
         ident = parse_qs(parsed.query).get("id", [""])[0]
-        return {ident} if ident else set()
-    if first == "p" and len(parts) > 1:
-        slug = parts[1].lower()
+        return {ident} if ident.isascii() and ident.isdecimal() else set()
+    if first == "people" and len(parts) == 3 and parts[-1].isascii() and parts[-1].isdecimal():
+        return {parts[-1]}
+    if first == "p" and len(parts) == 2:
+        slug = parts[1]
         m = re.search(r"(\d{6,})$", slug)
         return {slug, m.group(1)} if m else {slug}
-    return set() if first in _FB_RESERVED else {first}
+    if first in _FB_RESERVED or first in ABOUT_TABS or not re.fullmatch(r"[a-z0-9._-]+", first) or first.endswith(".php"):
+        return set()
+    return {first} if not profile_only or len(parts) == 1 else set()
 
 
 INTERACTION_JS = r"""(args) => {
@@ -1111,6 +1232,10 @@ def main(accounts, interactions=None, by=None):
             for account in todo[:MAX_ACCOUNTS_PER_RUN]:
                 try:
                     scrape_account(ctx, account)
+                    done_now += 1
+                except ProfileAccess as e:
+                    report_progress(e.state, str(e), 100)
+                    print(f"[!] {e}")
                     done_now += 1
                 except Blocked as e:
                     print(f"\n[!] STOPPED: {e}\n    Do NOT retry now. Open Facebook manually, "

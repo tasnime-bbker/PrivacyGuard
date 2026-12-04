@@ -4,33 +4,42 @@ const fs = require("fs");
 const path = require("path");
 
 const PROFILE_URL = process.env.APIFY_PROFILE_URL;
+const RECENT_LIMIT = 50;
 
-// Every actor is started through the Apify console UI with its own JSON input.
+// Every actor receives the confirmed profile as explicit input.
 // The first one keeps writing APIFY_OUTPUT_FILE (items.json) exactly as before; the others write <key>.json next to it.
 const ACTORS = [
   {
     key: "profile",
     label: "LinkedIn Profile",
-    url: "https://console.apify.com/actors/2SyF0bVxmgGr8IVCZ/input",
-    input: (url) => ({ profileUrls: [url] }),
+    id: "LpVuK3Zozwuipa5bp",
+    targetField: "queries",
+    input: (url) => ({
+      queries: [url],
+      profileScraperMode: "Profile details no email ($4 per 1k)",
+    }),
   },
   {
     key: "interactions",
     label: "LinkedIn Interactions",
-    url: "https://console.apify.com/actors/FiHYLewnJwS6GnRpo/input",
-    input: (url) => ({ maxItems: 100, profiles: [url] }),
+    id: "FiHYLewnJwS6GnRpo",
+    targetField: "profiles",
+    limitField: "maxItems",
+    input: (url) => ({ maxItems: RECENT_LIMIT, profiles: [url] }),
   },
   {
     key: "posts",
     label: "LinkedIn Posts",
-    url: "https://console.apify.com/actors/A3cAPGpwBEG8RJwse/input",
+    id: "A3cAPGpwBEG8RJwse",
+    targetField: "targetUrls",
+    limitField: "maxPosts",
     input: (url) => ({
       includeQuotePosts: true,
       includeReposts: true,
       maxComments: 5,
-      maxPosts: 100,
+      maxPosts: RECENT_LIMIT,
       maxReactions: 5,
-      scrapeComments: false,
+      scrapeComments: true,
       scrapeReactions: false,
       targetUrls: [url],
     }),
@@ -40,10 +49,16 @@ const PROFILE_DIR = process.env.APIFY_PROFILE_DIR || path.resolve(__dirname, "..
 const OUTPUT_FILE = process.env.APIFY_OUTPUT_FILE || "./results.json";
 const TOKEN = process.env.APIFY_API_TOKEN || process.env.APIFY_TOKEN;
 const PROGRESS_FILE = process.env.APIFY_PROGRESS_FILE || "";
+const REQUEST_MS = 8000;
+const STOP_FILE = process.env.APIFY_STOP_FILE;
+const RUN_IDS_FILE = process.env.APIFY_RUN_IDS_FILE;
+const stopRequested = () => Boolean(STOP_FILE && fs.existsSync(STOP_FILE));
+let lastPercentage = 0;
 
 function reportProgress(phase, message, percentage) {
   if (!PROGRESS_FILE) return;
-  try { fs.writeFileSync(PROGRESS_FILE, JSON.stringify({ phase, message, percentage })); } catch {}
+  lastPercentage = Math.max(lastPercentage, percentage);
+  try { fs.writeFileSync(PROGRESS_FILE, JSON.stringify({ phase, message, percentage: lastPercentage })); } catch {}
 }
 
 // Use the real Chrome install and hide automation flags so Google login is not blocked
@@ -55,99 +70,85 @@ const BASE_OPTS = {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function startRunViaUI(actor, base) {
-  reportProgress("launching_browser", `Launching the Apify Console browser (${actor.label})`, base);
-  const context = await chromium.launchPersistentContext(PROFILE_DIR, {
-    ...BASE_OPTS,
-    headless: false,
-    viewport: { width: 1400, height: 900 },
-  });
-  try {
-    const page = context.pages()[0] || (await context.newPage());
-    reportProgress("opening_actor", `Opening the Apify actor: ${actor.label}`, base + 2);
-    await page.goto(actor.url, { waitUntil: "domcontentloaded" });
-
-    const jsonTab = page
-      .getByRole("tab", { name: /^JSON$/i })
-      .or(page.getByText(/^JSON$/).first());
-    await jsonTab.first().click();
-
-    const editor = page.locator(".monaco-editor").first();
-    await editor.waitFor();
-    await editor.click();
-
-    const text = JSON.stringify(actor.input(PROFILE_URL), null, 2);
-    const setViaMonaco = await page.evaluate((value) => {
-      if (window.monaco && window.monaco.editor.getModels().length) {
-        window.monaco.editor.getModels()[0].setValue(value);
-        return true;
-      }
-      return false;
-    }, text);
-
-    if (!setViaMonaco) {
-      await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-        origin: "https://console.apify.com",
-      });
-      await page.evaluate((v) => navigator.clipboard.writeText(v), text);
-      await page.keyboard.press("Control+A");
-      await page.keyboard.press("Control+V");
-    }
-
-    const editorValue = await page.evaluate(() => {
-      const models = window.monaco?.editor.getModels() || [];
-      return models.length ? models[0].getValue() : null;
-    });
-    if (editorValue !== text) {
-      throw new Error(`Could not verify that the ${actor.label} actor input matches the selected profile.`);
-    }
-
-    console.log(`Starting ${actor.label} for selected profile:`, PROFILE_URL);
-    await page.getByRole("button", { name: /^Start/ }).first().click();
-    reportProgress("starting_actor", `Starting ${actor.label} with the confirmed profile`, base + 4);
-    await page.waitForURL(/\/runs\/[A-Za-z0-9]+/, { timeout: 60_000 });
-
-    const runId = page.url().match(/\/runs\/([A-Za-z0-9]+)/)[1];
-    reportProgress("actor_running", `${actor.label} is running`, base + 6);
-    console.log("Run started:", runId);
-    return runId;
-  } catch (err) {
-    // Screenshot to help debug selectors in headless mode
-    try {
-      const p = context.pages()[0];
-      if (p) await p.screenshot({ path: `debug-${actor.key}.png`, fullPage: true });
-      console.error(`Saved debug-${actor.key}.png`);
-    } catch {}
-    throw err;
-  } finally {
-    await context.close();
+async function apifyRequest(resource, input) {
+  if (stopRequested()) throw new Error("Check stopped");
+  const headers = { Authorization: "Bearer " + TOKEN };
+  const request = { headers, signal: AbortSignal.timeout(REQUEST_MS) };
+  if (input !== undefined) {
+    headers["Content-Type"] = "application/json";
+    request.method = "POST";
+    request.body = JSON.stringify(input);
   }
-}
-
-async function waitForRun(runId, actor, base, span) {
-  const url = `https://api.apify.com/v2/actor-runs/${runId}?token=${TOKEN}`;
-  for (let i = 0; i < 400; i++) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Run status request failed: ${res.status}`);
-    const { data } = await res.json();
-    console.log("Status:", data.status);
-    reportProgress("actor_running", `${actor.label}: ${data.status}`, base + 8 + Math.min(span - 12, Math.floor(i / 200 * (span - 12))));
-    if (["SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"].includes(data.status)) {
-      if (data.status !== "SUCCEEDED") {
-        throw new Error(`Run ended with status ${data.status}${data.statusMessage ? ": " + data.statusMessage : ""}`);
-      }
-      return data.defaultDatasetId;
-    }
-    await sleep(3000);
-  }
-  throw new Error("Timed out waiting for run");
-}
-
-async function downloadResults(datasetId) {
-  const url = `https://api.apify.com/v2/datasets/${datasetId}/items?format=json&clean=true&token=${TOKEN}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Dataset request failed: ${res.status}`);
+  const res = await fetch("https://api.apify.com/v2/" + resource, request);
+  if (!res.ok) throw new Error("Apify returned HTTP " + res.status);
   return res.json();
+}
+
+async function startRunWithInput(actor, base) {
+  reportProgress("starting_actor", "Starting " + actor.label + " with the confirmed profile", base + 4);
+  const { data } = await apifyRequest("acts/" + actor.id + "/runs", actor.input(PROFILE_URL));
+  // Record the run before doing any more work so a stopped check can cancel it.
+  if (data?.id && RUN_IDS_FILE) fs.appendFileSync(RUN_IDS_FILE, data.id + "\n");
+  if (!data?.id || !data.defaultKeyValueStoreId) {
+    throw new Error(actor.label + " did not return its run and input store IDs.");
+  }
+  return data;
+}
+
+async function verifyRunInput(actor, storeId) {
+  const input = await apifyRequest("key-value-stores/" + storeId + "/records/INPUT");
+  const targets = input?.[actor.targetField];
+  if (!Array.isArray(targets) || targets.length !== 1 || targets[0] !== PROFILE_URL ||
+      (actor.limitField && input[actor.limitField] !== RECENT_LIMIT)) {
+    throw new Error(actor.label + " ran with a different profile or item limit.");
+  }
+}
+
+function recordTime(item, actorKey) {
+  const sources = actorKey === "interactions"
+    ? [item?.createdAtTimestamp, item?.createdAt]
+    : [item?.repostedAt?.timestamp, item?.repostedAt?.date, item?.postedAt?.timestamp, item?.postedAt?.date, item?.postedAt];
+  for (const source of sources) {
+    if (!source) continue;
+    if (typeof source === "number" || (typeof source === "string" && /^\d{10,13}$/.test(source))) {
+      const number = Number(source);
+      if (Number.isFinite(number) && number > 0) return number < 1e12 ? number * 1000 : number;
+    } else if (typeof source === "string") {
+      const date = Date.parse(source);
+      if (Number.isFinite(date)) return date;
+    }
+  }
+  return 0;
+}
+
+function recentItems(items, actor) {
+  if (!Array.isArray(items)) throw new Error(actor.label + " returned an invalid dataset.");
+  if (!actor.limitField) return items;
+  const posts = actor.key === "posts";
+  const recent = items.filter((item) => !posts || item?.type !== "comment")
+    .map((item) => ({ item, time: recordTime(item, actor.key) }))
+    .sort((left, right) => right.time - left.time)
+    .slice(0, RECENT_LIMIT)
+    .map(({ item }) => item);
+  if (!posts) return recent;
+  const postIds = new Set(recent.flatMap((item) => [item?.id, item?.entityId]).filter(Boolean));
+  return [...recent, ...items.filter((item) => item?.type === "comment" && postIds.has(item.postId))];
+}
+
+async function waitForRun(runId, actor, base) {
+  while (true) {
+    const { data } = await apifyRequest("actor-runs/" + runId);
+    if (data.status === "RUNNING") {
+      reportProgress("actor_running", "Collecting results for " + actor.label, base + 8);
+    } else if (data.status === "READY") {
+      reportProgress("actor_running", "Waiting for " + actor.label + " to start", base + 6);
+    }
+    if (data.status === "SUCCEEDED") return data.defaultDatasetId;
+    if (["FAILED", "ABORTED", "TIMED-OUT"].includes(data.status)) {
+      throw new Error("Run ended with status " + data.status + (data.statusMessage ? ": " + data.statusMessage : ""));
+    }
+    for (let second = 0; second < 3 && !stopRequested(); second++) await sleep(1000);
+  }
 }
 
 (async () => {
@@ -167,7 +168,8 @@ async function downloadResults(datasetId) {
   }
   let profile;
   try { profile = new URL(PROFILE_URL); } catch {}
-  if (!profile || !/(^|\.)linkedin\.com$/i.test(profile.hostname)) {
+  if (!profile || profile.protocol !== "https:" || profile.username || profile.password ||
+      !/(^|\.)linkedin\.com$/i.test(profile.hostname) || !/^\/in\/[^/]+\/?$/.test(profile.pathname)) {
     console.error("Set APIFY_PROFILE_URL to the confirmed LinkedIn profile URL.");
     process.exit(1);
   }
@@ -177,28 +179,61 @@ async function downloadResults(datasetId) {
   const only = process.env.APIFY_ONLY_PRIMARY === "1";
   const actors = only ? ACTORS.slice(0, 1) : ACTORS;
   const span = Math.floor(90 / actors.length);
-  const summary = [];
+  const results = new Map();
 
-  for (let index = 0; index < actors.length; index++) {
-    const actor = actors[index];
-    const base = 5 + index * span;
-    const file = index === 0 ? path.resolve(OUTPUT_FILE) : path.join(outDir, `${actor.key}.json`);
-    try {
-      const runId = await startRunViaUI(actor, base);
-      const datasetId = await waitForRun(runId, actor, base, span);
-      reportProgress("downloading_results", `Downloading the ${actor.label} dataset`, base + span - 3);
-      const items = await downloadResults(datasetId);
-      fs.writeFileSync(file, JSON.stringify(items, null, 2));
-      console.log(`${actor.label}: ${items.length} item(s) saved to ${file}`);
-      summary.push({ key: actor.key, label: actor.label, status: "ok", count: items.length, file: path.basename(file) });
-    } catch (e) {
-      // one actor failing must not throw away the others
-      console.error(`${actor.label} failed:`, e.message);
-      summary.push({ key: actor.key, label: actor.label, status: "failed", count: 0, file: null, error: String(e.message).slice(0, 300) });
-    }
+  function record(actor, entry) {
+    results.set(actor.key, { key: actor.key, label: actor.label, ...entry });
+    const summary = actors.map(({ key }) => results.get(key)).filter(Boolean);
     fs.writeFileSync(path.join(outDir, "actors.json"), JSON.stringify(summary, null, 2));
   }
 
+  async function collect(actor, runId, base, inputStoreId) {
+    const file = actor.key === "profile" ? path.resolve(OUTPUT_FILE) : path.join(outDir, actor.key + ".json");
+    try {
+      const datasetId = await waitForRun(runId, actor, base);
+      reportProgress("downloading_results", "Downloading the " + actor.label + " dataset", base + span - 3);
+      await verifyRunInput(actor, inputStoreId);
+      let items = recentItems(await apifyRequest("datasets/" + datasetId + "/items?format=json&clean=true"), actor);
+      if (actor.key === "profile") {
+        items = items.filter((item) => item?.linkedinUrl && !item.error).map((item) => ({
+          ...item,
+          fullName: item.fullName || [item.firstName, item.lastName].filter(Boolean).join(" "),
+          companyName: item.companyName || item.currentPosition?.[0]?.companyName,
+          addressWithCountry: item.addressWithCountry || item.location?.linkedinText,
+        }));
+      }
+      if (actor.key === "profile" && !items.length) throw new Error("The profile check returned no profile details.");
+      fs.writeFileSync(file, JSON.stringify(items, null, 2));
+      record(actor, { status: "ok", count: items.length, file: path.basename(file) });
+    } catch (error) {
+      record(actor, { status: "failed", count: 0, file: null, error: error.message });
+    }
+  }
+
+  const context = process.env.SCRAPER_BROWSER_VISIBLE === "1"
+    ? await chromium.launchPersistentContext(PROFILE_DIR, { ...BASE_OPTS, headless: false, timeout: 15_000 })
+    : null;
+  try {
+    await Promise.all(actors.map(async (actor, index) => {
+      const base = 5 + index * span;
+      try {
+        const run = await startRunWithInput(actor, base);
+        const page = context && !stopRequested() ? await context.newPage().catch(() => null) : null;
+        const runPage = "https://console.apify.com/actors/runs/" + encodeURIComponent(run.id);
+        await Promise.all([
+          page?.goto(runPage, { waitUntil: "domcontentloaded", timeout: REQUEST_MS }).catch(() => {}),
+          collect(actor, run.id, base, run.defaultKeyValueStoreId),
+        ]);
+      } catch (error) {
+        if (!stopRequested()) record(actor, { status: "failed", count: 0, file: null, error: error.message });
+      }
+    }));
+  } finally {
+    if (context) await context.close();
+  }
+  if (stopRequested()) return;
+
+  const summary = [...results.values()];
   const succeeded = summary.filter((entry) => entry.status === "ok");
   if (!succeeded.length) throw new Error("All Apify actors failed.");
   const total = succeeded.reduce((sum, entry) => sum + entry.count, 0);

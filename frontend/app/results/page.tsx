@@ -8,6 +8,31 @@ import { WorkflowProgress } from "../../components/WorkflowProgress";
 import { api } from "../../src/api";
 import type { ExposureFinding, PlatformAgentRun, SearchDiagnostics } from "../../src/api/types";
 
+const runStatuses: Record<PlatformAgentRun["state"], string> = {
+  complete: "Complete",
+  partial: "Partial results",
+  missing_config: "Unavailable",
+  failed: "Unavailable",
+  rejected: "Account unavailable",
+  unsupported: "Unavailable",
+};
+
+function profileDetails(run: PlatformAgentRun) {
+  const fields = run.platform === "LinkedIn"
+    ? [["Name", "fullName"], ["Headline", "headline"], ["Company", "companyName"], ["Location", "addressWithCountry"], ["About", "about"]]
+    : [["Name", "name"], ["About", "about"], ["Work and education", "about_work_and_education"], ["Places", "about_places"]];
+  const records = run.platform === "LinkedIn" ? run.records ?? [] : [run.profileData];
+  return records.flatMap((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const values = item as Record<string, unknown>;
+    const details = fields.flatMap(([label, key]) => {
+      const value = values[key];
+      return typeof value === "string" && value.trim() ? [<p key={key}><strong>{label}</strong> {value}</p>] : [];
+    });
+    return details.length ? [<div key={index} aria-label={run.platform + " profile"}>{details}</div>] : [];
+  });
+}
+
 export default function ResultsPage() {
   const [findings, setFindings] = useState<ExposureFinding[]>([]);
   const [agentRuns, setAgentRuns] = useState<PlatformAgentRun[]>([]);
@@ -27,8 +52,8 @@ export default function ResultsPage() {
       setFindings(exposure);
       setAgentRuns(runs);
       setSearchDiagnostics(diagnostics);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Results could not be loaded.");
+    } catch {
+      setError("Results could not be loaded.");
     } finally {
       setLoading(false);
     }
@@ -45,8 +70,8 @@ export default function ResultsPage() {
       link.download = "privacyguard-results.xlsx";
       link.click();
       URL.revokeObjectURL(link.href);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Workbook download failed.");
+    } catch {
+      setError("The Excel file could not be downloaded.");
     }
   }
 
@@ -55,13 +80,13 @@ export default function ResultsPage() {
   return (
     <AppShell>
       <main>
-        <WorkflowProgress enabled />
+        <WorkflowProgress enabled showResultsLink={false} onStopped={() => void load()} />
         <p className="landing-kicker">PERSONAL REVIEW / RESULTS</p>
-        <Text size={900} weight="semibold" block style={{ fontFamily: "Arial Narrow, Segoe UI", textTransform: "uppercase" }}>Your public search results</Text>
+        <Text size={900} weight="semibold" block style={{ fontFamily: "Arial Narrow, Segoe UI", textTransform: "uppercase" }}>Your self-check results</Text>
         {!loading && !error && <p className="results-summary">{exactMatches} exact matches across {findings.length} returned results</p>}
         {error && <MessageBar intent="error" style={{ marginTop: 20 }}>{error}<Button onClick={load}>Retry</Button></MessageBar>}
         {!loading && searchDiagnostics?.status === "failed" && <MessageBar intent="error" style={{ marginTop: 16 }}>
-          Public search failed: {searchDiagnostics.error ?? "The provider request did not complete."}
+          The public search could not be completed.
         </MessageBar>}
         {!loading && searchDiagnostics?.status === "complete" && findings.length === 0 && <MessageBar intent="info" style={{ marginTop: 16 }}>
           Public search completed successfully and returned no results.
@@ -79,32 +104,71 @@ export default function ResultsPage() {
             </TableRow>)}</TableBody>
           </Table>
         ) : null}
-        {searchDiagnostics?.queries.length ? <section className="agent-results">
-          <h2>Public search queries</h2>
-          <Table>
-            <TableHeader><TableRow><TableHeaderCell>Identifier</TableHeaderCell><TableHeaderCell>Status</TableHeaderCell><TableHeaderCell>Results</TableHeaderCell><TableHeaderCell>Activity</TableHeaderCell></TableRow></TableHeader>
-            <TableBody>{searchDiagnostics.queries.map((query, index) => <TableRow key={`${query.type}-${index}`}>
-              <TableCell>{query.type}</TableCell>
-              <TableCell><span className="status-stamp">{query.state}</span></TableCell>
-              <TableCell>{query.resultCount ?? "-"}</TableCell>
-              <TableCell>{query.message}</TableCell>
-            </TableRow>)}</TableBody>
-          </Table>
-        </section> : null}
         {agentRuns.length > 0 && <section className="agent-results">
-          <h2>Platform agent runs</h2>
+          <h2>Account results</h2>
           {agentRuns.map((run, index) => (
             <article className="agent-result" key={`${run.source}-${run.platform}-${index}`}>
               <div className="agent-result-heading">
-                <strong>{run.platform} / {run.source}</strong>
-                <span className="status-stamp">{run.state.replaceAll("_", " ")}</span>
+                <strong>{run.platform}</strong>
+                <span className="status-stamp">{runStatuses[run.state]}</span>
               </div>
-              {run.message && <p>{run.message}</p>}
-              {run.profile && <a href={run.profile} target="_blank" rel="noreferrer">{run.profile}</a>}
-              {run.recordCount !== undefined && <p>{run.recordCount} record(s) returned</p>}
-              {run.outputFile && <p className="results-summary">Saved locally: {run.outputFile}</p>}
-              {run.records?.length ? <pre className="agent-output">{JSON.stringify(run.records.slice(0, 3), null, 2)}</pre> : null}
-              {run.profileData && <pre className="agent-output">{JSON.stringify(run.profileData, null, 2)}</pre>}
+              {run.profile && <a href={run.profile} target="_blank" rel="noreferrer">View profile</a>}
+              {run.facebookProfileAccess && <p>This Facebook profile is {run.facebookProfileAccess}.</p>}
+              {run.recordCount !== undefined && <p>{run.recordCount} items found</p>}
+              {profileDetails(run)}
+              {run.platform === "LinkedIn" && !run.records?.length && <p>LinkedIn profile details are unavailable.</p>}
+              {run.linkedinInteractions?.length ? (
+                <>
+                  <h3>LinkedIn interactions</h3>
+                  <Table>
+                    <TableHeader><TableRow><TableHeaderCell>Post owner</TableHeaderCell><TableHeaderCell>Post link</TableHeaderCell><TableHeaderCell>Post caption</TableHeaderCell><TableHeaderCell>Interaction</TableHeaderCell></TableRow></TableHeader>
+                    <TableBody>{run.linkedinInteractions.map((interaction, index) => (
+                      <TableRow key={index}>
+                        <TableCell>{interaction.ownerUrl
+                          ? <a href={interaction.ownerUrl} target="_blank" rel="noreferrer">{interaction.ownerName || "LinkedIn profile"}</a>
+                          : interaction.ownerName || "Unavailable"}</TableCell>
+                        <TableCell>{interaction.postUrl && <a href={interaction.postUrl} target="_blank" rel="noreferrer">View post</a>}</TableCell>
+                        <TableCell style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{interaction.postCaption}</TableCell>
+                        <TableCell>{interaction.commentary}</TableCell>
+                      </TableRow>
+                    ))}</TableBody>
+                  </Table>
+                </>
+              ) : null}
+              {run.linkedinPostComments?.length ? (
+                <>
+                  <h3>Comments on LinkedIn posts</h3>
+                  <Table>
+                    <TableHeader><TableRow><TableHeaderCell>Commenter name</TableHeaderCell><TableHeaderCell>Comment</TableHeaderCell><TableHeaderCell>Post</TableHeaderCell></TableRow></TableHeader>
+                    <TableBody>{run.linkedinPostComments.map((comment, index) => (
+                      <TableRow key={comment.commentUrl ?? index}>
+                        <TableCell>{comment.commenterName || "Unavailable"}</TableCell>
+                        <TableCell>{comment.text}{comment.commentUrl && <p><a href={comment.commentUrl} target="_blank" rel="noreferrer">View comment</a></p>}</TableCell>
+                        <TableCell>{comment.postUrl && <a href={comment.postUrl} target="_blank" rel="noreferrer">View post</a>}</TableCell>
+                      </TableRow>
+                    ))}</TableBody>
+                  </Table>
+                </>
+              ) : null}
+              {run.facebookPreviews?.length ? (
+                <>
+                  <h3>Facebook mentions</h3>
+                  <Table>
+                    <TableHeader><TableRow><TableHeaderCell>Result type</TableHeaderCell><TableHeaderCell>Group or page name</TableHeaderCell><TableHeaderCell>Match</TableHeaderCell><TableHeaderCell>Result</TableHeaderCell></TableRow></TableHeader>
+                    <TableBody>{run.facebookPreviews.map((preview) => (
+                      <TableRow key={preview.url}>
+                        <TableCell>{preview.kind}</TableCell>
+                        <TableCell>{preview.groupOrPageName}</TableCell>
+                        <TableCell>{preview.nameInPreview ? "Name found" : preview.tagged ? "Tag found" : "Review"}</TableCell>
+                        <TableCell>
+                          <a href={preview.url} target="_blank" rel="noreferrer">{preview.title || preview.url}</a>
+                          {preview.snippet && <p className="result-snippet">{preview.snippet}</p>}
+                        </TableCell>
+                      </TableRow>
+                    ))}</TableBody>
+                  </Table>
+                </>
+              ) : null}
             </article>
           ))}
         </section>}
