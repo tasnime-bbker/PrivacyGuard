@@ -1,0 +1,13 @@
+# Configuration gitleaks pour PrivacyGuard.
+# Étend les règles par défaut et tolère les fichiers d'exemple/synthétiques.
+title = "PrivacyGuard gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fichiers d'exemple et fixtures synthétiques (aucun secret réel attendu)"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)fixtures/''',
+]

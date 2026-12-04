@@ -1,0 +1,5 @@
+# Dependances d'execution prevues (non epinglees au stade squelette ; a epingler a l'integration).
+httpx
+beautifulsoup4
+tenacity
+pydantic

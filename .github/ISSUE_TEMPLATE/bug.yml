@@ -1,0 +1,65 @@
+name: "🐞 Bug"
+description: "Comportement incorrect à corriger."
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: "Description"
+      description: "Ce qui ne va pas, en une à trois phrases."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Étapes pour reproduire"
+      value: "1. \n2. \n3. "
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: "Attendu vs observé"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: "Environnement"
+      placeholder: "OS, version, branche/commit"
+  - type: dropdown
+    id: owner
+    attributes:
+      label: "Propriétaire"
+      options: ["A — Plateforme / collecte", "B — IA / pipeline / évaluation", "C — Produit / conformité"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Priorité (MoSCoW)"
+      options: ["M — Must", "S — Should", "C — Could"]
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Module"
+      options: ["api", "guardian", "analysis", "letters", "masking", "llm_gateway", "er", "persona", "risk", "simulation_engine", "ui", "api-client", "web", "extension", "contracts", "infra", "eval", "docs", "migrations", "autre"]
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: "Estimation"
+      placeholder: "ex. 0,5 j"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Critères d'acceptation (correction)"
+      value: "- [ ] Reproduit par un test de non-régression\n- [ ] Corrigé\n- [ ] Aucune PII dans les logs/traces ajoutés"
+    validations:
+      required: true

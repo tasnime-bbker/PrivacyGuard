@@ -1,0 +1,68 @@
+name: "📊 Eval task (tâche d'évaluation)"
+description: "Tâche d'évaluation du pipeline IA (datasets, métriques, rapports)."
+title: "[EVAL] "
+labels: ["eval"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: "Objectif d'évaluation"
+      description: "Quelle hypothèse ou quel composant évaluer ?"
+    validations:
+      required: true
+  - type: input
+    id: dataset
+    attributes:
+      label: "Jeu de données (synthétique)"
+      placeholder: "eval/datasets/…  — uniquement synthétique"
+    validations:
+      required: true
+  - type: input
+    id: metric
+    attributes:
+      label: "Métrique(s)"
+      placeholder: "ex. précision/rappel du masquage, F1"
+    validations:
+      required: true
+  - type: input
+    id: baseline-target
+    attributes:
+      label: "Référence → cible"
+      placeholder: "ex. 0,80 → 0,90"
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: "Propriétaire"
+      options: ["B — IA / pipeline / évaluation", "A — Plateforme / collecte", "C — Produit / conformité"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Priorité (MoSCoW)"
+      options: ["M — Must", "S — Should", "C — Could"]
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Module"
+      options: ["analysis", "masking", "llm_gateway", "er", "persona", "risk", "simulation_engine", "eval", "autre"]
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: "Estimation"
+      placeholder: "ex. 2 j"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Critères d'acceptation"
+      value: "- [ ] Protocole reproductible (seed, dataset versionné)\n- [ ] Métriques calculées et rapport dans eval/reports/\n- [ ] Aucune PII réelle dans les données ni le rapport"
+    validations:
+      required: true

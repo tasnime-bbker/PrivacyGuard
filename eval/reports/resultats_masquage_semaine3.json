@@ -1,0 +1,463 @@
+{
+  "meta": {
+    "date": "2026-12-04 11:00",
+    "gliner_load_s": 16.3
+  },
+  "resultats": {
+    "n_captures": 220,
+    "gate_passed": 220,
+    "gliner_threshold": 0.4,
+    "recall_global": {
+      "found": 531,
+      "total": 572,
+      "pct": 92.8
+    },
+    "recall_sans_gliner": {
+      "found": 523,
+      "total": 572,
+      "pct": 91.4
+    },
+    "recall_par_type": {
+      "ADDRESS": {
+        "found": 88,
+        "total": 88,
+        "pct": 100.0
+      },
+      "EMAIL_ADDRESS": {
+        "found": 88,
+        "total": 88,
+        "pct": 100.0
+      },
+      "HANDLE": {
+        "found": 88,
+        "total": 88,
+        "pct": 100.0
+      },
+      "PERSON": {
+        "found": 223,
+        "total": 264,
+        "pct": 84.5
+      },
+      "PHONE_NUMBER": {
+        "found": 44,
+        "total": 44,
+        "pct": 100.0
+      }
+    },
+    "recall_par_forme": {
+      "standard": {
+        "found": 365,
+        "total": 365,
+        "pct": 100.0
+      },
+      "translitteree": {
+        "found": 111,
+        "total": 111,
+        "pct": 100.0
+      },
+      "arabizi": {
+        "found": 55,
+        "total": 96,
+        "pct": 57.3
+      }
+    },
+    "recall_par_langue": {
+      "ar": {
+        "found": 180,
+        "total": 195,
+        "pct": 92.3
+      },
+      "en": {
+        "found": 168,
+        "total": 182,
+        "pct": 92.3
+      },
+      "fr": {
+        "found": 183,
+        "total": 195,
+        "pct": 93.8
+      }
+    },
+    "sur_masquage": {
+      "masked_chars": 8365,
+      "over_masked_chars": 122,
+      "pct": 1.5
+    },
+    "temps_par_document_s": {
+      "avec_gliner_median": 0.763,
+      "sans_gliner_median": 0.014,
+      "avec_gliner_total": 178.6
+    },
+    "echecs": [
+      {
+        "capture_id": "cap_0005",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 178,
+        "end": 194
+      },
+      {
+        "capture_id": "cap_0010",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 115,
+        "end": 131
+      },
+      {
+        "capture_id": "cap_0015",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 162,
+        "end": 178
+      },
+      {
+        "capture_id": "cap_0020",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 168,
+        "end": 184
+      },
+      {
+        "capture_id": "cap_0025",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 119,
+        "end": 135
+      },
+      {
+        "capture_id": "cap_0030",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 164,
+        "end": 180
+      },
+      {
+        "capture_id": "cap_0035",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 170,
+        "end": 186
+      },
+      {
+        "capture_id": "cap_0040",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 126,
+        "end": 142
+      },
+      {
+        "capture_id": "cap_0045",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 164,
+        "end": 180
+      },
+      {
+        "capture_id": "cap_0050",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 168,
+        "end": 184
+      },
+      {
+        "capture_id": "cap_0055",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 115,
+        "end": 131
+      },
+      {
+        "capture_id": "cap_0060",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 170,
+        "end": 186
+      },
+      {
+        "capture_id": "cap_0065",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 170,
+        "end": 186
+      },
+      {
+        "capture_id": "cap_0070",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 113,
+        "end": 129
+      },
+      {
+        "capture_id": "cap_0075",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 162,
+        "end": 178
+      },
+      {
+        "capture_id": "cap_0080",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 168,
+        "end": 184
+      },
+      {
+        "capture_id": "cap_0085",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 121,
+        "end": 137
+      },
+      {
+        "capture_id": "cap_0090",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 160,
+        "end": 176
+      },
+      {
+        "capture_id": "cap_0095",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 172,
+        "end": 188
+      },
+      {
+        "capture_id": "cap_0100",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 121,
+        "end": 137
+      },
+      {
+        "capture_id": "cap_0105",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 162,
+        "end": 178
+      },
+      {
+        "capture_id": "cap_0110",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 178,
+        "end": 194
+      },
+      {
+        "capture_id": "cap_0115",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 114,
+        "end": 130
+      },
+      {
+        "capture_id": "cap_0120",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 177,
+        "end": 193
+      },
+      {
+        "capture_id": "cap_0130",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 126,
+        "end": 142
+      },
+      {
+        "capture_id": "cap_0135",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 164,
+        "end": 180
+      },
+      {
+        "capture_id": "cap_0145",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 111,
+        "end": 127
+      },
+      {
+        "capture_id": "cap_0150",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 164,
+        "end": 180
+      },
+      {
+        "capture_id": "cap_0155",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 177,
+        "end": 193
+      },
+      {
+        "capture_id": "cap_0160",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 121,
+        "end": 137
+      },
+      {
+        "capture_id": "cap_0165",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 177,
+        "end": 193
+      },
+      {
+        "capture_id": "cap_0170",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 168,
+        "end": 184
+      },
+      {
+        "capture_id": "cap_0175",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 121,
+        "end": 137
+      },
+      {
+        "capture_id": "cap_0180",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 164,
+        "end": 180
+      },
+      {
+        "capture_id": "cap_0190",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 111,
+        "end": 127
+      },
+      {
+        "capture_id": "cap_0195",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 164,
+        "end": 180
+      },
+      {
+        "capture_id": "cap_0200",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 178,
+        "end": 194
+      },
+      {
+        "capture_id": "cap_0205",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 111,
+        "end": 127
+      },
+      {
+        "capture_id": "cap_0210",
+        "lang": "en",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 162,
+        "end": 178
+      },
+      {
+        "capture_id": "cap_0215",
+        "lang": "fr",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 170,
+        "end": 186
+      },
+      {
+        "capture_id": "cap_0220",
+        "lang": "ar",
+        "type": "PERSON",
+        "form": "arabizi",
+        "value": "sou3ad la3roussi",
+        "start": 118,
+        "end": 134
+      }
+    ]
+  }
+}

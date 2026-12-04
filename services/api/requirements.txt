@@ -1,0 +1,10 @@
+# Dependances d'execution prevues (non epinglees au stade squelette ; a epingler a l'integration).
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+SQLAlchemy
+alembic
+celery
+redis
+httpx

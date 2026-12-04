@@ -10,3 +10,17 @@ python-dotenv>=1.0.0
 playwright>=1.61.0
 structlog>=24.4.0
 pytest>=8.3.0
+# Lint des paquets Python rejoints au backend (réorganisation, ADR-0005).
+ruff
+#
+# Dépendances d'EXÉCUTION de app/masking, VOLONTAIREMENT différées (décision B) :
+# le backend ne l'importe pas encore, et ces paquets alourdissent fortement l'image
+# (torch via gliner, modèles spaCy/GLiNER à télécharger hors pip). À réactiver —
+# avec l'étape de téléchargement des modèles dans le Dockerfile — le jour où le
+# backend appellera réellement app.masking :
+#   presidio-analyzer
+#   spacy            # modèles : python -m spacy download fr_core_news_md / en_core_web_md
+#   gliner           # tire PyTorch ; modèle urchade/gliner_multi-v2.1 (cache HF)
+#   rapidfuzz
+# app/contracts_models et app/llm_gateway n'ajoutent rien : pydantic (ci-dessus)
+# suffit.

@@ -1,25 +1,46 @@
-node_modules/
-.next/
-dist/
-.venv/
-__pycache__/
-*.pyc
+# ------------------------------------------------------------------ #
+# Secrets et environnement - NE JAMAIS committer (voir .env.example)
+# ------------------------------------------------------------------ #
 .env
 .env.*
-.env.example
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+infra/vault/data/
+infra/vault/*.hcl.local
+
+# ------------------------------------------------------------------ #
+# Securite PrivacyGuard - donnees personnelles JAMAIS versionnees
+# Table de correspondance du masquage + captures brutes (en clair)
+# ------------------------------------------------------------------ #
+*.mapping
+*mapping*.json
+*mapping*.csv
+masking-map/
+raw-captures/
+*.raw
+captures/
+pii/
+# fixtures contenant de VRAIES donnees (seules les synthetiques sont suivies)
+fixtures/real/
+fixtures/**/*.real.*
+
+# ------------------------------------------------------------------ #
+# Sessions et profils de navigateur - contiennent des identifiants
+# ------------------------------------------------------------------ #
 fb_cookies.json
 fb_chrome_profile/
 apify-profile/
-fb_output/
-fb_probe_output/
 gs_cache/
 
-# Generated build metadata and local reports
-*.tsbuildinfo
-exposure_report.xlsx
-privacyguard-results*.xlsx
-
-# Standalone Apify outputs and browser debug screenshots
+# ------------------------------------------------------------------ #
+# Sorties de collecte et rapports generes
+# ------------------------------------------------------------------ #
+fb_output/
+fb_probe_output/
 /results.json
 /actors.json
 /interactions.json
@@ -28,6 +49,64 @@ privacyguard-results*.xlsx
 /backend/actors.json
 /backend/interactions.json
 /backend/posts.json
+exposure_report.xlsx
+privacyguard-results*.xlsx
 debug-profile.png
 debug-interactions.png
 debug-posts.png
+
+# ------------------------------------------------------------------ #
+# Modeles Ollama / LLM locaux (volumineux, hors depot)
+# ------------------------------------------------------------------ #
+.ollama/
+ollama/
+models/
+*.gguf
+*.bin
+*.safetensors
+
+# ------------------------------------------------------------------ #
+# Python
+# ------------------------------------------------------------------ #
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+
+# ------------------------------------------------------------------ #
+# Node / Next.js
+# ------------------------------------------------------------------ #
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ------------------------------------------------------------------ #
+# Divers
+# ------------------------------------------------------------------ #
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+*.swp

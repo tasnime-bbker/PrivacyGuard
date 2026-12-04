@@ -1,0 +1,160 @@
+{
+  "$defs": {
+    "CaptureMode": {
+      "description": "Comment la capture a été obtenue.",
+      "enum": [
+        "search_api",
+        "public_page",
+        "export_import",
+        "oauth",
+        "breach_api"
+      ],
+      "title": "CaptureMode",
+      "type": "string"
+    },
+    "CaptureSource": {
+      "additionalProperties": false,
+      "description": "Origine d'une capture : URL, domaine et mode d'obtention.",
+      "properties": {
+        "domain": {
+          "minLength": 1,
+          "title": "Domain",
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/$defs/CaptureMode"
+        },
+        "url": {
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "domain",
+        "mode"
+      ],
+      "title": "CaptureSource",
+      "type": "object"
+    },
+    "ErScore": {
+      "additionalProperties": false,
+      "description": "Score de résolution d'entité : probabilité et signaux ayant contribué.",
+      "properties": {
+        "probability": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Probability",
+          "type": "number"
+        },
+        "signals": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Signals",
+          "type": "object"
+        }
+      },
+      "required": [
+        "probability"
+      ],
+      "title": "ErScore",
+      "type": "object"
+    },
+    "FindingCategory": {
+      "description": "Nature de la trouvaille.",
+      "enum": [
+        "contact",
+        "identity",
+        "photo",
+        "old_account",
+        "leaked_password",
+        "other"
+      ],
+      "title": "FindingCategory",
+      "type": "string"
+    },
+    "FindingStatus": {
+      "description": "Cycle de vie d'une trouvaille, de la détection au retrait.",
+      "enum": [
+        "new",
+        "to_review",
+        "confirmed",
+        "rejected",
+        "archived",
+        "removed"
+      ],
+      "title": "FindingStatus",
+      "type": "string"
+    },
+    "Severity": {
+      "description": "Gravité estimée d'une trouvaille.",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Trouvaille dérivée d'une capture ; l'extrait montré est toujours masqué.",
+  "properties": {
+    "capture_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Capture Hash",
+      "type": "string"
+    },
+    "capture_id": {
+      "minLength": 1,
+      "title": "Capture Id",
+      "type": "string"
+    },
+    "category": {
+      "$ref": "#/$defs/FindingCategory"
+    },
+    "er": {
+      "$ref": "#/$defs/ErScore"
+    },
+    "id": {
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+    },
+    "masked_excerpt": {
+      "title": "Masked Excerpt",
+      "type": "string"
+    },
+    "severity": {
+      "$ref": "#/$defs/Severity"
+    },
+    "source": {
+      "$ref": "#/$defs/CaptureSource"
+    },
+    "status": {
+      "$ref": "#/$defs/FindingStatus"
+    },
+    "user_id": {
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "user_id",
+    "capture_id",
+    "source",
+    "capture_hash",
+    "masked_excerpt",
+    "category",
+    "severity",
+    "er",
+    "status"
+  ],
+  "title": "Finding",
+  "type": "object"
+}

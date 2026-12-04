@@ -1,0 +1,121 @@
+{
+  "address": {
+    "ar": "12 نهج قرطاج",
+    "fr": "12 rue de Carthage"
+  },
+  "city": {
+    "ar": "تونس",
+    "latin": "Tunis"
+  },
+  "emails": [
+    "sahar.bougares@example.com"
+  ],
+  "employer": "SoftTech SARL",
+  "handles": [
+    "sahar_fst",
+    "sahar.bougares"
+  ],
+  "id": "user_0001",
+  "name": {
+    "ar": "سحر بوقارس",
+    "arabizi": [
+      "sa7ar bou9ares"
+    ],
+    "latin": [
+      "Sahar Bougares",
+      "Sahar Bouqares"
+    ]
+  },
+  "phone": {
+    "formats": {
+      "intl_compact": "0021620123456",
+      "intl_spaced": "00216 20 123 456",
+      "national_compact": "20123456",
+      "national_dotted": "20.123.456",
+      "national_spaced": "20 123 456"
+    },
+    "national": "20123456"
+  },
+  "role": "target",
+  "school": "Faculté des Sciences de Tunis",
+  "slug": "sahar-tunis",
+  "verified_identifiers": [
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "سحر بوقارس",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "Sahar Bougares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "Sahar Bouqares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "sa7ar bou9ares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "email",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "sahar.bougares@example.com",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "phone",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "20 123 456",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "city",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "Tunis",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "employer",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "SoftTech SARL",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "school",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "Faculté des Sciences de Tunis",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "handle",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "sahar_fst",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "handle",
+      "method": "synthetic",
+      "user_id": "user_0001",
+      "value": "sahar.bougares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    }
+  ]
+}
