@@ -12,7 +12,7 @@ from app.agents.google_dork_agent import (
 )
 
 
-def test_build_queries_uses_only_the_submitted_identity():
+def test_build_queries_uses_name_and_email_without_phone():
     queries = build_queries({
         "name": "Jordan Lee",
         "email": "jordan@example.com",
@@ -21,8 +21,7 @@ def test_build_queries_uses_only_the_submitted_identity():
 
     assert queries[0] == ('"Jordan Lee"', "name", "Jordan Lee")
     assert queries[1] == ('"jordan@example.com"', "email", "jordan@example.com")
-    assert all(kind == "phone" for _, kind, _ in queries[2:])
-    assert len(queries) == 5
+    assert len(queries) == 2
 
 
 def test_name_query_preserves_the_submitted_text_exactly():
@@ -81,11 +80,11 @@ def test_search_uses_serper_and_maps_public_findings(monkeypatch):
 
     monkeypatch.setenv("SEARCH_API_KEY", "test-key")
     monkeypatch.setattr("app.agents.google_dork_agent.httpx.AsyncClient", FakeClient)
-    findings = asyncio.run(search_self({"name": "Jordan Lee", "email": "", "phone": ""}))
+    findings = asyncio.run(search_self({"name": "Jordan Lee", "email": "jordan@example.com", "phone": "+216 00 000 000"}))
 
     assert calls[0][0] == "https://google.serper.dev/search"
     assert calls[0][1]["X-API-KEY"] == "test-key"
-    assert calls[0][2]["q"] == '"Jordan Lee"'
+    assert [call[2]["q"] for call in calls] == ['"Jordan Lee"', '"jordan@example.com"']
     assert findings[0]["domain"] == "github.com"
     assert findings[0]["exact_match"] is True
 

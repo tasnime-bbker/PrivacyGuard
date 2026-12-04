@@ -15,15 +15,14 @@ export default function LandingPage() {
           </Link>
           <div className="landing-assurance">
             <ShieldCheckmarkRegular aria-hidden="true" />
-            <span>One identity per check. No profile crawling or candidate lists.</span>
+            <span>Check your own details and choose which accounts to review.</span>
           </div>
         </section>
         <aside className="landing-index" aria-label="Check scope">
           <div className="landing-index-heading"><span>CHECK SCOPE</span><span>01—03</span></div>
           <div className="landing-index-row"><span>01</span><strong>Your name</strong><span>Exact phrase</span></div>
           <div className="landing-index-row"><span>02</span><strong>Email address</strong><span>Exact phrase</span></div>
-          <div className="landing-index-row"><span>03</span><strong>Phone number</strong><span>Exact phrase</span></div>
-          <p>Searches use the details you enter and return public web results. OAuth account verification is not configured yet.</p>
+          <div className="landing-index-row"><span>03</span><strong>Social profiles</strong><span>Your selection</span></div>
         </aside>
       </main>
     </AppShell>

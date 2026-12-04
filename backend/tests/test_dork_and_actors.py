@@ -5,10 +5,11 @@ from io import BytesIO
 from pathlib import Path
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
-from app.agents import facebook_dork
+from app.agents import facebook_dork, platform_agents
 from app.agents.facebook_dork import dork_query, find_candidate_posts, normalize_post_url
 from app.agents.platform_agents import _run_facebook, _run_linkedin
 from app.main import app
@@ -18,7 +19,7 @@ CHOSEN = "https://www.facebook.com/example.self"
 
 
 def test_query_is_exactly_name_site_facebook():
-    assert dork_query("Jordan Lee") == '"Jordan Lee" site facebook.com'
+    assert dork_query("Jordan Lee") == '"Jordan Lee" site facebook'
 
 
 def test_only_post_photo_video_links_are_normalised():
@@ -29,60 +30,123 @@ def test_only_post_photo_video_links_are_normalised():
     assert normalize_post_url("https://www.instagram.com/p/abc/") is None                # not facebook
 
 
-def _client_factory(pages: dict[int, list[str]], seen_bodies: list[dict]):
+def _client_factory(pages: dict[int, list[dict]], seen_bodies: list[dict]):
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         seen_bodies.append(body)
-        return httpx.Response(200, json={"organic": [{"link": link, "title": "t"} for link in pages.get(body["page"], [])]})
+        return httpx.Response(200, json={"organic": pages.get(body["page"], [])})
 
     transport = httpx.MockTransport(handler)
     real = httpx.AsyncClient
     return lambda **kwargs: real(transport=transport, **kwargs)
 
 
-def test_dork_pages_deep_keeps_only_foreign_posts(monkeypatch, tmp_path):
-    bodies: list[dict] = []
+def test_facebook_search_saves_google_previews_and_caps_pages(monkeypatch, tmp_path):
+    bodies = []
     pages = {
-        1: ["https://www.facebook.com/other.page/posts/1", "https://www.facebook.com/example.self/photos/9/", "https://www.facebook.com/example.self"],
-        2: ["https://m.facebook.com/other.page/posts/1/", "https://www.facebook.com/a.page/videos/7/", "https://example.com/x"],
-        3: ["https://www.facebook.com/c.page/photos/3/"],
+        1: [
+            {"link": "https://m.facebook.com/other.page/posts/1/", "snippet": "@Jordan <b>Lee</b> was tagged."},
+            {"link": "https://www.facebook.com/groups/sample-group/?ref=google", "title": "Sample group",
+             "source": "Facebook \u00b7 Weekend Club"},
+            {"link": f"{CHOSEN}/photos/9", "snippet": "A photo from the confirmed profile."},
+            {"link": f"{CHOSEN}/posts/10", "snippet": "A comment tagging Jordan Lee."},
+            {"link": f"{CHOSEN}/posts/11", "snippet": "Thanks @example.self for your help."},
+            {"link": "https://example.org/posts/1", "snippet": "Jordan Lee"},
+        ],
+        2: [
+            {"link": "https://www.facebook.com/other.page/posts/1", "title": "Same post"},
+            {"link": "https://www.facebook.com/groups/sample-group/posts/5", "snippet": "Jordan Lee: Nice work"},
+        ],
+        3: [{"link": "https://www.facebook.com/other.page/posts/1"}],
+        4: [
+            {"link": "https://www.facebook.com/photo.php?fbid=12"},
+            {"link": "https://www.facebook.com/reel/35"},
+            {"link": f"{CHOSEN}/posts/10?comment_id=99", "snippet": "Text without a full name."},
+            {"link": f"{CHOSEN}/posts/12", "title": "Post with no text"},
+        ],
+        **{page: [{"link": f"https://www.facebook.com/groups/group-{page}"}] for page in range(5, 12)},
     }
     monkeypatch.setenv("SEARCH_API_KEY", "k")
-    monkeypatch.setenv("FB_DORK_PAGES", "6")
+    monkeypatch.setenv("FB_DORK_PAGES", "11")
     monkeypatch.setattr(facebook_dork.httpx, "AsyncClient", _client_factory(pages, bodies))
 
     result = asyncio.run(find_candidate_posts("Jordan Lee", CHOSEN, tmp_path))
 
-    assert [b["q"] for b in bodies] == ['"Jordan Lee" site:facebook.com'] * 4      # pages 1-3, then page 4 is empty -> stop
-    assert [b["page"] for b in bodies] == [1, 2, 3, 4]
-    assert result["urls"] == [
-        "https://www.facebook.com/other.page/posts/1",
-        "https://www.facebook.com/a.page/videos/7",
-        "https://www.facebook.com/c.page/photos/3",
-    ]
-    statuses = {item["url"]: item["status"] for item in result["checked"]}
-    assert statuses["https://www.facebook.com/example.self/photos/9"].startswith("your own content")
-    assert result["pages_searched"] == 3
+    assert [body["q"] for body in bodies] == ['"Jordan Lee" site facebook'] * 10
+    assert [body["page"] for body in bodies] == list(range(1, 11))
+    assert result["pages_searched"] == 10
+    previews = {item["url"]: item for item in result["previews"]}
+    post = previews["https://www.facebook.com/other.page/posts/1"]
+    assert post["snippet"] == "@Jordan Lee was tagged."
+    assert post["name_in_preview"] is True
+    group = previews["https://www.facebook.com/groups/sample-group"]
+    assert group["kind"] == "Group"
+    assert group["group_or_page_name"] == "Weekend Club"
+    assert group["name_in_preview"] is False
+    assert previews[f"{CHOSEN}/posts/10"]["name_in_preview"] is True
+    assert previews[f"{CHOSEN}/posts/11"]["snippet"] == "Thanks @example.self for your help."
+    assert f"{CHOSEN}/photos/9" not in previews
+    assert previews[f"{CHOSEN}/posts/10?comment_id=99"]["snippet"] == "Text without a full name."
+    assert previews[f"{CHOSEN}/posts/12"]["snippet"] == ""
+    assert "https://www.facebook.com/groups/group-10" in previews
+    assert len(previews) == 15
 
 
-def test_dork_respects_the_post_limit_and_missing_key(monkeypatch, tmp_path):
+@pytest.mark.parametrize("last_requested_page", [8, 9])
+def test_facebook_search_stops_after_seven_unique_pages(monkeypatch, tmp_path, last_requested_page):
+    bodies = []
+    pages = {page: [{"link": f"https://www.facebook.com/groups/group-{page}"}] for page in range(1, 8)}
+    if last_requested_page == 9:
+        pages.update({8: pages[7], 9: pages[7]})
+    monkeypatch.setenv("SEARCH_API_KEY", "k")
+    monkeypatch.delenv("FB_DORK_PAGES", raising=False)
+    monkeypatch.setattr(facebook_dork.httpx, "AsyncClient", _client_factory(pages, bodies))
+
+    result = asyncio.run(find_candidate_posts("Jordan Lee", CHOSEN, tmp_path))
+
+    assert [body["page"] for body in bodies] == list(range(1, last_requested_page + 1))
+    assert result["pages_searched"] == last_requested_page
+    assert result["state"] == "complete"
+    assert len(result["previews"]) == 7
+
+
+def test_facebook_search_reports_a_missing_key(monkeypatch, tmp_path):
     monkeypatch.delenv("SEARCH_API_KEY", raising=False)
     monkeypatch.setattr(facebook_dork, "dotenv_values", lambda _: {})
-    assert asyncio.run(find_candidate_posts("A B", CHOSEN, tmp_path))["state"] == "missing_config"
+    assert asyncio.run(find_candidate_posts("Jordan Lee", CHOSEN, tmp_path))["state"] == "missing_config"
 
-    monkeypatch.setenv("SEARCH_API_KEY", "k")
-    monkeypatch.setenv("FB_DORK_MAX_POSTS", "2")
-    pages = {1: [f"https://www.facebook.com/p{i}/posts/{i}" for i in range(5)]}
-    monkeypatch.setattr(facebook_dork.httpx, "AsyncClient", _client_factory(pages, []))
-    result = asyncio.run(find_candidate_posts("A B", CHOSEN, tmp_path))
-    assert len(result["urls"]) == 2 and any("limit of 2" in item["status"] for item in result["checked"])
+
+def test_stop_linkedin_runs_aborts_only_active_runs_recorded_by_the_session(monkeypatch, tmp_path):
+    monkeypatch.setenv("APIFY_API_TOKEN", "test-token")
+    run_file = tmp_path / "runs.txt"
+    run_file.write_text("activeRun\nfinishedRun\nactiveRun\n", encoding="utf-8")
+    (tmp_path / "other-session.txt").write_text("unrelatedRun\n", encoding="utf-8")
+    aborted = []
+
+    def respond(request):
+        assert request.headers["Authorization"] == "Bearer test-token"
+        resource = request.url.path
+        if resource == "/v2/actor-runs/finishedRun":
+            return httpx.Response(200, json={"data": {"status": "SUCCEEDED"}})
+        if resource == "/v2/actor-runs/activeRun":
+            return httpx.Response(200, json={"data": {"status": "RUNNING"}})
+        assert resource == "/v2/actor-runs/activeRun/abort"
+        assert request.method == "POST"
+        assert request.url.params["gracefully"] == "false"
+        aborted.append(resource)
+        return httpx.Response(200, json={"data": {"status": "ABORTED"}})
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(platform_agents.httpx, "AsyncClient", lambda **kwargs: client(transport=httpx.MockTransport(respond), **kwargs))
+    assert asyncio.run(platform_agents.stop_linkedin_runs({"linkedin_run_files": {run_file}}))
+    assert aborted == ["/v2/actor-runs/activeRun/abort"]
 
 
 def test_linkedin_runs_three_actors_and_survives_one_failure(monkeypatch, tmp_path):
     monkeypatch.setattr("app.agents.platform_agents.dotenv_values", lambda _: {"APIFY_API_TOKEN": "t"})
     monkeypatch.delenv("APIFY_API_TOKEN", raising=False)
 
-    async def fake_run(command, root, environment, timeout, progress_file, on_progress, agent_name):
+    async def fake_run(command, root, environment, timeout, progress_file, on_progress, agent_name, *, stop_file):
         folder = Path(environment["APIFY_OUTPUT_FILE"]).parent
         Path(environment["APIFY_OUTPUT_FILE"]).write_text(json.dumps([{"name": "Me"}]), encoding="utf-8")
         (folder / "posts.json").write_text(json.dumps([{"text": f"post {i}"} for i in range(30)]), encoding="utf-8")
@@ -96,46 +160,75 @@ def test_linkedin_runs_three_actors_and_survives_one_failure(monkeypatch, tmp_pa
     monkeypatch.setattr("app.agents.platform_agents._run", fake_run)
     result = asyncio.run(_run_linkedin({"platform": "LinkedIn", "profile": "https://tn.linkedin.com/in/x"}, "s", tmp_path))
 
-    assert result["state"] == "complete"
+    assert result["state"] == "partial"
     assert result["records"] == [{"name": "Me"}]
     assert [(a["label"], a["record_count"]) for a in result["actors"]] == [("LinkedIn Posts", 30)]
     assert "LinkedIn Interactions: run ended FAILED" in result["message"]
 
 
-def test_facebook_keeps_only_comments_by_the_chosen_account(monkeypatch, tmp_path):
+def test_facebook_saves_google_previews_when_profile_scrape_fails(monkeypatch, tmp_path):
     (tmp_path / "fb_cookies.json").write_text("[]", encoding="utf-8")
-    seen = {}
+    started, searched = asyncio.Event(), asyncio.Event()
+    preview = {
+        "url": "https://www.facebook.com/groups/sample-group", "kind": "Group",
+        "title": "Example group", "snippet": "Jordan Lee was mentioned.", "name_in_preview": True,
+    }
 
     async def fake_dork(full_name, profile_url, root, on_progress=None):
-        seen["name"] = full_name
-        urls = ["https://www.facebook.com/a/posts/1", "https://www.facebook.com/b/posts/2", "https://www.facebook.com/c/posts/3"]
-        return {"query": dork_query(full_name), "state": "complete", "message": "ok", "pages_searched": 2, "results_seen": 20,
-                "urls": urls, "checked": [{"url": u, "status": "queued"} for u in urls]}
+        await started.wait()
+        assert full_name == "Jordan Lee" and profile_url == CHOSEN
+        searched.set()
+        return {"query": dork_query(full_name), "state": "complete", "message": "Saved 1 preview.", "previews": [preview]}
 
     async def fake_run(command, root, environment, timeout, progress_file, on_progress, agent_name):
-        seen["command"] = command
-        folder = Path(environment["FB_SCRAPER_OUTPUT_DIR"]) / "example.self"
-        folder.mkdir(parents=True)
-        (folder / "example.self.xlsx").write_bytes(b"x")
-        (folder / "profile.json").write_text("{}", encoding="utf-8")
-        (folder / "interactions.json").write_text(json.dumps([
-            {"source_url": "https://www.facebook.com/a/posts/1", "status": "comment_by_chosen", "comment_text": "Congrats", "post_text": "Wedding"},
-            {"source_url": "https://www.facebook.com/b/posts/2", "status": "no_comment_by_chosen_found", "post_text": "someone else's text"},
-        ]), encoding="utf-8")
-        return subprocess.CompletedProcess(command, 0)
+        assert command[2:] == ["--account", CHOSEN]
+        assert timeout is None
+        started.set()
+        await searched.wait()
+        return subprocess.CompletedProcess(command, 1)
 
-    monkeypatch.setattr("app.agents.platform_agents.find_candidate_posts", fake_dork)
-    monkeypatch.setattr("app.agents.platform_agents._run", fake_run)
-    result = asyncio.run(_run_facebook({"platform": "Facebook", "profile": CHOSEN}, "s", tmp_path, None, "Jordan Lee"))
+    monkeypatch.setattr(platform_agents, "find_candidate_posts", fake_dork)
+    monkeypatch.setattr(platform_agents, "_run", fake_run)
 
-    assert seen["name"] == "Jordan Lee"
-    assert seen["command"][seen["command"].index("--account") + 1] == CHOSEN
-    assert "--interactions-file" in seen["command"] and seen["command"][seen["command"].index("--by") + 1] == CHOSEN
-    assert [row["comment_text"] for row in result["interactions"]] == ["Congrats"]       # nothing from other posts is kept
-    statuses = {item["url"]: item["status"] for item in result["dork"]["checked"]}
-    assert statuses["https://www.facebook.com/a/posts/1"] == "comment by your account found"
-    assert statuses["https://www.facebook.com/b/posts/2"] == "opened: no comment by your account"
-    assert statuses["https://www.facebook.com/c/posts/3"].startswith("not opened")
+    async def check():
+        return await asyncio.wait_for(
+            _run_facebook({"platform": "Facebook", "profile": CHOSEN}, "s", tmp_path, None, "Jordan Lee"),
+            timeout=2,
+        )
+
+    result = asyncio.run(check())
+    assert result["state"] == "partial"
+    assert result["dork"]["previews"] == [preview]
+    saved, = tmp_path.glob("fb_output/sessions/*/facebook/*-google-previews.json")
+    assert json.loads(saved.read_text(encoding="utf-8"))["previews"] == [preview]
+
+
+def test_workbook_exports_facebook_google_previews():
+    with TestClient(app) as client:
+        session_id = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "j@example.com"}).json()["session_id"]
+        session_store.get(session_id)["agent_runs"] = [{
+            "source": "facebook", "platform": "Facebook", "state": "partial",
+            "dork": {"query": dork_query("Jordan Lee"), "state": "complete", "pages_searched": 2,
+                     "previews": [
+                         {"url": "https://www.facebook.com/groups/sample-group", "kind": "Group",
+                          "title": "Example group", "snippet": "Jordan Lee", "name_in_preview": True},
+                         {"url": "https://www.facebook.com/groups/123/posts/456", "kind": "Post or media",
+                          "title": "Sample post", "snippet": "Jordan Lee \u25b7 Weekend Club \u00b7 Public", "name_in_preview": True},
+                         {"url": "https://www.facebook.com/example.page/posts/456", "kind": "Post or media",
+                          "title": "Sample post", "snippet": "", "name_in_preview": False},
+                     ]},
+        }]
+        response = client.get(f"/api/results/{session_id}/workbook")
+
+    assert response.status_code == 200
+    book = load_workbook(BytesIO(response.content))
+    headers, group, post = list(book["Facebook Mentions"].values)
+    assert headers[0] == "Group or page name"
+    assert group[0] == "Example group"
+    assert post[0] == "Weekend Club"
+    headers, row = list(book["Facebook Links to Review"].values)
+    assert headers[0] == "Group or page name"
+    assert row[0] == "example page"
 
 
 def test_workbook_has_the_new_actor_and_facebook_interaction_sheets():
@@ -143,8 +236,22 @@ def test_workbook_has_the_new_actor_and_facebook_interaction_sheets():
         session_id = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "j@example.com"}).json()["session_id"]
         session_store.get(session_id)["agent_runs"] = [
             {"source": "apify", "platform": "LinkedIn", "state": "complete", "records": [{"a": 1}], "record_count": 3,
-             "actors": [{"label": "LinkedIn Posts", "records": [{"text": "p", "media": {"x": 1}}]},
-                        {"label": "LinkedIn Interactions", "records": [{"kind": "comment"}]}]},
+             "actors": [{"label": "LinkedIn Posts", "records": [
+                 {"type": "post", "id": "post1", "linkedinUrl": "https://www.linkedin.com/posts/sample",
+                  "text": "p", "media": {"x": 1}},
+                 {"type": "comment", "id": "comment1", "postId": "post1", "commentary": "Nice work",
+                  "actor": {"name": "Example commenter"}, "replies": [
+                      {"id": "reply1", "commentary": "Thank you", "actor": {"name": "Example reply author"}},
+                  ]},
+             ]},
+                        {"label": "LinkedIn Interactions", "records": [
+                            {"actor": {"linkedinUrl": "https://www.linkedin.com/in/commenter"},
+                             "post": {"author": {"linkedinUrl": "https://www.linkedin.com/company/sample-org", "name": "Sample organization"},
+                                      "linkedinUrl": "https://www.linkedin.com/posts/sample"},
+                             "commentary": "Thank you"},
+                            {"actor": {"linkedinUrl": "https://www.linkedin.com/in/commenter"},
+                             "post": {"author": {}, "header": {"imageLink": "https://www.linkedin.com/in/commenter"}}},
+                        ]}]},
             {"source": "facebook", "platform": "Facebook", "state": "complete", "profile_data": {"name": "Me"},
              "interactions": [{"source_url": "u", "post_text": "t", "comment_text": "c", "comment_images_local": ["a.jpg", "b.jpg"]}],
              "dork": {"query": '"Jordan Lee" site:facebook.com', "state": "complete", "pages_searched": 3, "results_seen": 25, "opened": 2,
@@ -153,7 +260,18 @@ def test_workbook_has_the_new_actor_and_facebook_interaction_sheets():
         response = client.get(f"/api/results/{session_id}/workbook")
 
     book = load_workbook(BytesIO(response.content))
-    assert {"LinkedIn Apify", "LinkedIn Posts", "LinkedIn Interactions", "FB Interactions", "FB Dork Checked"} <= set(book.sheetnames)
+    assert {"LinkedIn Profile", "LinkedIn Posts", "LinkedIn Interactions", "FB Interactions", "Facebook Links Checked"} <= set(book.sheetnames)
+    comments = book["LinkedIn Post Comments"]
+    columns = {cell.value: cell.column for cell in comments[1]}
+    assert comments.cell(2, columns["Commenter name"]).value == "Example commenter"
+    assert comments.cell(3, columns["Commenter name"]).value == "Example reply author"
+    assert comments.cell(3, columns["Post"]).hyperlink.target == "https://www.linkedin.com/posts/sample"
+    linkedin = book["LinkedIn Interactions"]
+    columns = {cell.value: cell.column for cell in linkedin[1]}
+    assert linkedin.cell(2, columns["Post owner name"]).value == "Sample organization"
+    assert linkedin.cell(2, columns["post_owner_linkedin_url"]).hyperlink.target == "https://www.linkedin.com/company/sample-org"
+    assert linkedin.cell(2, columns["post_linkedin_url"]).hyperlink.target == "https://www.linkedin.com/posts/sample"
+    assert linkedin.cell(3, columns["post_owner_linkedin_url"]).value is None
     sheet = book["FB Interactions"]
     header = [c.value for c in sheet[1]]
     assert sheet.cell(2, header.index("comment_images_local") + 1).value == "a.jpg\nb.jpg"

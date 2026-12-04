@@ -1,19 +1,32 @@
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import os
-import subprocess
+import re
+from collections import defaultdict
 from pathlib import Path
 from typing import Callable
 from urllib.parse import unquote, urlparse
 
+from ..services.agent_process import run_agent_process as _run
 from .facebook_dork import facebook_keys, normalize_post_url
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _WORKSPACE_ROOT = _BACKEND_ROOT.parent
-_CONFIRMED_PLATFORMS = {"Facebook", "LinkedIn"}
+_SOCIAL_HOSTS = {
+    "Facebook": ("facebook.com",),
+    "LinkedIn": ("linkedin.com",),
+    "Instagram": ("instagram.com",),
+    "Twitter": ("twitter.com", "x.com"),
+    "TikTok": ("tiktok.com",),
+    "YouTube": ("youtube.com",),
+    "Pinterest": ("pinterest.com",),
+    "Poshmark": ("poshmark.com", "poshmark.ca"),
+    "ResearchGate": ("researchgate.net",),
+}
+SOCIAL_PLATFORMS = frozenset(_SOCIAL_HOSTS)
+_INLINE_AVATAR = re.compile(r"data:image/(?:png|jpeg|gif|webp|avif);base64,[a-z0-9+/]+={0,2}", re.I)
 
 
 def _session_output(session_id: str) -> Path:
@@ -27,53 +40,46 @@ def _social_platform(url: str) -> str | None:
         host = (parsed.hostname or "").lower()
     except ValueError:
         return None
-    if parsed.scheme not in {"http", "https"}:
+    if parsed.scheme not in {"http", "https"} or parsed.username:
         return None
-    if host == "facebook.com" or host.endswith(".facebook.com"):
-        return "Facebook"
-    if host == "linkedin.com" or host.endswith(".linkedin.com"):
-        return "LinkedIn"
+    for platform, domains in _SOCIAL_HOSTS.items():
+        if any(host == domain or host.endswith(f".{domain}") for domain in domains):
+            return platform
+    if re.search(r"(?:^|\.)pinterest\.(?:[a-z]{2}|(?:co|com)\.[a-z]{2})$", host):
+        return "Pinterest"
     return None
 
 
-def _linkedin_key(url: str) -> str:
-    parts = urlparse(url).path.strip("/").split("/")
-    if len(parts) >= 2 and parts[0].lower() == "in":
-        return unquote(parts[1]).lower()
-    return ""
+def _profile_keys(url: str, platform: str) -> set[str]:
+    if _social_platform(url) != platform:
+        return set()
+    parsed = urlparse(url)
+    path = unquote(parsed.path).strip("/").casefold()
+    if platform == "Facebook":
+        return facebook_keys(url) or ({f"{path}?{parsed.query}"} if path else set())
+    if platform == "LinkedIn" and not path.startswith("in/"):
+        return set()
+    return {path} if path else set()
 
 
 def filter_idcrawl_data(data: dict, selected: list[dict]) -> dict:
-    """Keep confirmed Facebook and LinkedIn accounts and the other IDCrawl results."""
-    facebook = set()
-    linkedin = set()
+    """Keep confirmed social profiles and additional IDCrawl findings."""
+    confirmed = defaultdict(set)
     for candidate in selected:
         url = candidate["profile"]
-        platform = _social_platform(url)
-        if platform == "Facebook":
-            facebook.update(facebook_keys(url))
-        elif platform == "LinkedIn" and (key := _linkedin_key(url)):
-            linkedin.add(key)
+        platform = candidate["platform"]
+        confirmed[platform].update(_profile_keys(url, platform))
 
     def is_confirmed(url: str, platform: str) -> bool:
-        if _social_platform(url) != platform:
-            return False
-        if platform == "Facebook":
-            return bool(facebook & facebook_keys(url))
-        if platform == "LinkedIn":
-            return _linkedin_key(url) in linkedin
-        return False
+        return bool(confirmed[platform] & _profile_keys(url, platform))
 
     result = {key: data[key] for key in ("requestedName", "searchedName") if key in data}
-    result.update(profiles=[], interactions=[], other_profiles=[], other_links=[], sections={})
+    result.update(profiles=[], interactions=[], other_links=[], sections={})
     for row in data.get("profiles", []) + data.get("other_profiles", []):
         url = row.get("url") or ""
-        platform = _social_platform(url) or row.get("platform")
-        if platform in _CONFIRMED_PLATFORMS:
-            if is_confirmed(url, platform):
-                result["profiles"].append(row)
-        else:
-            result["other_profiles"].append(row)
+        platform = _social_platform(url)
+        if platform and is_confirmed(url, platform):
+            result["profiles"].append(row)
 
     grouped_links = data.get("profileLinks", {})
     if not grouped_links:
@@ -83,7 +89,7 @@ def filter_idcrawl_data(data: dict, selected: list[dict]) -> dict:
         for row in rows:
             url = row.get("url") or ""
             platform = _social_platform(url) or row.get("platform") or group
-            if platform not in _CONFIRMED_PLATFORMS:
+            if platform not in SOCIAL_PLATFORMS:
                 result["other_links"].append({**row, "platform": platform})
             elif platform == "Facebook" and is_confirmed(url, platform):
                 post = normalize_post_url(url)
@@ -91,19 +97,24 @@ def filter_idcrawl_data(data: dict, selected: list[dict]) -> dict:
                     seen.add(post)
                     result["interactions"].append({**row, "url": post, "platform": platform})
 
-    for platform, section in data.get("sections", {}).items():
-        if platform in _CONFIRMED_PLATFORMS:
-            items = []
-            for row in section.get("items", []):
-                url = row.get("url")
-                handle = row.get("handle", "")
-                if url and is_confirmed(url, platform):
-                    items.append(row)
-                elif not url and platform == "Facebook" and handle and handle.lower() in facebook:
-                    items.append(row)
-            result["sections"][platform] = {"captured": len(items), "items": items}
-        else:
-            result["sections"][platform] = section
+    for label, section in data.get("sections", {}).items():
+        platform = "Twitter" if label == "X" else label
+        if platform not in SOCIAL_PLATFORMS:
+            result["sections"][label] = section
+            continue
+        if not isinstance(section, dict):
+            continue
+
+        handles = {key.rsplit("/", 1)[-1].removeprefix("@") for key in confirmed[platform]}
+        items = []
+        for row in section.get("items", []):
+            if not isinstance(row, dict):
+                continue
+            url = row.get("url")
+            handle = (row.get("handle") or "").casefold().removeprefix("@")
+            if (url and is_confirmed(url, platform)) or (not url and handle in handles):
+                items.append(row)
+        result["sections"][label] = {"captured": len(items), "items": items}
 
     return result
 
@@ -125,22 +136,31 @@ def prune_session_files(session_id: str, data: dict) -> None:
 def _candidate(profile: dict) -> dict | None:
     platform = profile.get("platform")
     url = profile.get("url")
-    if platform not in {"Facebook", "LinkedIn"} or not isinstance(url, str):
+    if platform == "X":
+        platform = "Twitter"
+    if platform not in SOCIAL_PLATFORMS or not isinstance(url, str):
         return None
-
-    if _social_platform(url) != platform:
+    if not _profile_keys(url, platform):
         return None
 
     confidence = {"strong": 95, "loose": 75, "other": 55}.get(profile.get("match"), 50)
     candidate_id = hashlib.sha256(f"{platform}:{url}".encode()).hexdigest()[:20]
     image_url = profile.get("imageUrl")
-    if not isinstance(image_url, str) or urlparse(image_url).scheme != "https":
+    try:
+        image = urlparse(image_url) if isinstance(image_url, str) else None
+        if not image or image.scheme != "https" or not image.hostname or image.username:
+            image_url = None
+    except ValueError:
         image_url = None
+    avatar = profile.get("avatarDataUrl")
+    if not isinstance(avatar, str) or len(avatar) > 250_000 or not _INLINE_AVATAR.fullmatch(avatar):
+        avatar = None
     return {
         "id": candidate_id,
         "platform": platform,
         "profile": url,
         "image_url": image_url,
+        **({"avatar_data_url": avatar} if avatar else {}),
         "display_name": profile.get("name") or url,
         "headline": profile.get("headline"),
         "confidence": confidence,
@@ -148,7 +168,9 @@ def _candidate(profile: dict) -> dict | None:
     }
 
 
-async def discover(full_name: str, session_id: str, on_progress: Callable[[dict], None] | None = None) -> dict:
+async def discover(
+    full_name: str, session_id: str, on_progress: Callable[[dict], None] | None = None,
+) -> dict:
     script = _BACKEND_ROOT / "scripts" / "idcrawl.js"
     if not script.is_file():
         return {
@@ -166,30 +188,14 @@ async def discover(full_name: str, session_id: str, on_progress: Callable[[dict]
     environment["IDCRAWL_OUTPUT_DIR"] = str(output_dir)
     environment["IDCRAWL_PROGRESS_FILE"] = str(progress_file)
 
+    browser_flag = "--headless" if environment.get("SCRAPER_BROWSER_VISIBLE") == "0" else "--visible"
     try:
-        run_task = asyncio.create_task(asyncio.to_thread(
-            subprocess.run,
-            ["node", str(script), full_name, "--headless"],
-            cwd=_WORKSPACE_ROOT,
-            check=False,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=240,
-            env=environment,
-        ))
-        last_progress = None
-        while not run_task.done():
-            try:
-                progress = json.loads(progress_file.read_text(encoding="utf-8"))
-                if progress != last_progress and on_progress:
-                    on_progress(progress)
-                last_progress = progress
-            except (OSError, json.JSONDecodeError):
-                pass
-            await asyncio.sleep(0.5)
-        completed = await run_task
+        completed = await _run(
+            ["node", str(script), full_name, browser_flag], _WORKSPACE_ROOT, environment,
+            None, progress_file, on_progress, "IDCrawl",
+        )
+        if completed is None:
+            return {"source": "idcrawl", "state": "failed", "candidates": [], "message": "IDCrawl could not start."}
         if completed.returncode != 0:
             try:
                 failure = json.loads(progress_file.read_text(encoding="utf-8"))
@@ -207,7 +213,7 @@ async def discover(full_name: str, session_id: str, on_progress: Callable[[dict]
             if (candidate := _candidate(item)) is not None
         ]
         if on_progress:
-            on_progress({"phase": "complete", "message": f"Found {len(candidates)} supported profile candidates", "percentage": 100})
+            on_progress({"phase": "complete", "message": f"Found {len(candidates)} social profile candidates", "percentage": 100})
         return {"source": "idcrawl", "state": "complete", "candidates": candidates, "raw_data": parsed}
-    except (subprocess.SubprocessError, OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError):
         return {"source": "idcrawl", "state": "failed", "candidates": [], "message": "IDCrawl is unavailable or returned invalid output."}

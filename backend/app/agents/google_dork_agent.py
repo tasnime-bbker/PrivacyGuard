@@ -18,26 +18,14 @@ def digits(value: str) -> str:
     return re.sub(r"\D", "", value)
 
 
-def phone_variants(phone: str) -> list[str]:
-    number = digits(phone)
-    national = number[3:] if number.startswith("216") else number
-    variants = [phone.strip(), f"+216{national}", national]
-    if len(national) == 8:
-        variants.append(f"{national[:2]} {national[2:5]} {national[5:]}")
-    return list(dict.fromkeys(value for value in variants if value))[:3]
-
-
 def build_queries(identity: dict[str, str | None]) -> list[tuple[str, str, str]]:
     queries: list[tuple[str, str, str]] = []
     name = identity.get("name") or ""
     email = (identity.get("email") or "").strip()
-    phone = (identity.get("phone") or "").strip()
     if name:
         queries.append((f'"{name}"', "name", name))
     if email:
         queries.append((f'"{email}"', "email", email))
-    if phone:
-        queries.extend((f'"{variant}"', "phone", phone) for variant in phone_variants(phone))
     return queries
 
 

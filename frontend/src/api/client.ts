@@ -5,6 +5,8 @@ const sessionKey = "privacyGuardSession";
 const identityKey = "privacyGuardIdentity";
 const confirmationKey = "privacyGuardConfirmation";
 
+export class CheckStoppedError extends Error {}
+
 type StoredIdentity = { name: string; email: string; phone?: string };
 type StoredConfirmation = { urls: string[]; handles: string[]; allowedPlatformIds: string[] };
 
@@ -48,7 +50,8 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = body && typeof body === "object" ? (body as { error?: { message?: unknown } }).error : undefined;
+    const error = body && typeof body === "object" ? (body as { error?: { code?: unknown; message?: unknown } }).error : undefined;
+    if (error?.code === "CHECK_STOPPED") throw new CheckStoppedError("This self-check was stopped.");
     throw new Error(typeof error?.message === "string" ? error.message : `Request failed (${response.status}).`);
   }
   return body;
@@ -62,6 +65,7 @@ function mapCandidate(value: unknown): Candidate {
     platform: string(item.platform, "candidate platform"),
     profile: string(item.profile, "candidate profile"),
     imageUrl: typeof item.image_url === "string" ? item.image_url : undefined,
+    avatarDataUrl: typeof item.avatar_data_url === "string" ? item.avatar_data_url : undefined,
     displayName: typeof item.display_name === "string" ? item.display_name : undefined,
     headline: typeof item.headline === "string" ? item.headline : undefined,
     confidence,
@@ -69,12 +73,45 @@ function mapCandidate(value: unknown): Candidate {
   };
 }
 
+function linkedinLink(value: unknown, prefixes: string[]): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    const matches = prefixes.some((prefix) => url.pathname.startsWith(prefix) && url.pathname.length > prefix.length);
+    if (url.protocol === "https:" && !url.username && !url.password && /(^|\.)linkedin\.com$/.test(url.hostname) && matches) return url.href;
+  } catch {}
+  return undefined;
+}
+
+function mapLinkedInInteractions(actors: unknown): PlatformAgentRun["linkedinInteractions"] {
+  const asRecord = (value: unknown) =>
+    value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  const interactions = Array.isArray(actors) ? actors.map(asRecord).find(
+    (item) => item?.key === "interactions" || item?.label === "LinkedIn Interactions",
+  ) : undefined;
+  if (!Array.isArray(interactions?.records)) return undefined;
+
+  return interactions.records.map(asRecord).filter((item) => item !== undefined).map((item) => {
+    const post = asRecord(item.post);
+    const author = asRecord(post?.author);
+    const name = item.post_owner_name ?? author?.name;
+    const postPaths = ["/posts/", "/feed/update/"];
+    return {
+      ownerName: typeof name === "string" ? name : undefined,
+      ownerUrl: linkedinLink(item.post_owner_linkedin_url ?? author?.linkedinUrl, ["/in/", "/company/", "/school/", "/showcase/"]),
+      postUrl: linkedinLink(item.post_linkedin_url ?? post?.linkedinUrl, postPaths) ?? linkedinLink(post?.shareLinkedinUrl, postPaths),
+      commentary: typeof item.commentary === "string" ? item.commentary : undefined,
+    };
+  });
+}
+
 function mapAgentRun(value: unknown): PlatformAgentRun {
   const item = record(value);
   const state = item.state;
-  if (state !== "complete" && state !== "missing_config" && state !== "failed" && state !== "rejected" && state !== "unsupported") {
+  if (state !== "complete" && state !== "partial" && state !== "missing_config" && state !== "failed" && state !== "rejected" && state !== "unsupported") {
     throw new Error("The API returned an invalid platform-agent status.");
   }
+  const previews = item.dork && typeof item.dork === "object" ? record(item.dork).previews : undefined;
   return {
     source: string(item.source, "agent source"),
     platform: string(item.platform, "platform"),
@@ -87,6 +124,30 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
       ? item.profile_data as Record<string, unknown>
       : undefined,
     outputFile: typeof item.output_file === "string" ? item.output_file : undefined,
+    linkedinInteractions: mapLinkedInInteractions(item.actors),
+    linkedinPostComments: Array.isArray(item.linkedin_post_comments) ? item.linkedin_post_comments.map((value) => {
+      const comment = record(value);
+      const postPaths = ["/posts/", "/feed/update/"];
+      return {
+        commenterName: typeof comment.commenter_name === "string" ? comment.commenter_name : undefined,
+        text: typeof comment.comment_text === "string" ? comment.comment_text : undefined,
+        date: typeof comment.comment_date === "string" ? comment.comment_date : undefined,
+        postUrl: linkedinLink(comment.post_url, postPaths),
+        commentUrl: linkedinLink(comment.comment_url, postPaths),
+      };
+    }) : undefined,
+    facebookPreviews: Array.isArray(previews) ? previews.map((value) => {
+      const preview = record(value);
+      return {
+        url: string(preview.url, "Facebook result URL"),
+        kind: string(preview.kind, "Facebook result type"),
+        title: string(preview.title, "Facebook result title"),
+        snippet: string(preview.snippet, "Facebook result preview"),
+        nameInPreview: preview.name_in_preview === true,
+        tagged: preview.tag_in_preview === true,
+        groupOrPageName: typeof preview.group_or_page_name === "string" ? preview.group_or_page_name : undefined,
+      };
+    }) : undefined,
   };
 }
 
@@ -95,6 +156,7 @@ function mapWorkflowProgress(value: unknown): WorkflowProgress {
   const agents = Array.isArray(item.agents) ? item.agents : [];
   return {
     phase: typeof item.phase === "string" ? item.phase : "starting",
+    active: item.active === true,
     message: typeof item.message === "string" ? item.message : "Preparing workflow",
     percentage: typeof item.percentage === "number" ? Math.max(0, Math.min(100, item.percentage)) : 0,
     agents: agents.map((value) => {
@@ -154,6 +216,12 @@ export const liveClient: ApiClient = {
     return mapWorkflowProgress(await request(`/progress/${encodeURIComponent(sessionId)}`));
   },
 
+  async stopSelfCheck() {
+    const sessionId = readSession();
+    const body = record(await request(`/session/${encodeURIComponent(sessionId)}/stop`, { method: "POST" }));
+    return body.status === "stopped";
+  },
+
   async searchExposure(consent) {
     const body = record(await request("/search/exposure", {
       method: "POST",
@@ -191,7 +259,11 @@ export const liveClient: ApiClient = {
       body: JSON.stringify({ session_id: sessionId, authorized_scope: authorizedScope }),
     }));
     const candidates = Array.isArray(body.candidates) ? body.candidates.map(mapCandidate) : [];
-    return { candidates, lockedPlatformIds: stringArray(body.locked_platform_ids) };
+    return {
+      candidates,
+      lockedPlatformIds: stringArray(body.locked_platform_ids),
+      scraperPlatformIds: stringArray(body.scraper_platform_ids),
+    };
   },
 
   async confirmCandidates(candidateIds, authorizedScopeConfirmed) {
@@ -236,7 +308,7 @@ export const liveClient: ApiClient = {
     const body = record(await request(`/results/${encodeURIComponent(readSession())}`));
     const status = body.search_status;
     return {
-      status: status === "complete" || status === "failed" || status === "running" ? status : "not_started",
+      status: status === "complete" || status === "failed" || status === "running" || status === "stopped" ? status : "not_started",
       error: typeof body.search_error === "string" ? body.search_error : undefined,
       queries: Array.isArray(body.search_queries) ? body.search_queries.map((value) => {
         const query = record(value);

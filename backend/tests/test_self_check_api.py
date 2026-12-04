@@ -2,12 +2,74 @@ import asyncio
 import json
 from io import BytesIO
 
+import httpx
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
 from app.agents import idcrawl_agent
 from app.main import app
 from app.services.session_store import session_store
+
+
+def test_stop_cancels_all_work_and_preserves_completed_results(monkeypatch):
+    async def check():
+        started = {name: asyncio.Event() for name in ("discovery", "platforms", "exposure")}
+        cancelled = set()
+        kept_run = {"source": "facebook", "platform": "Facebook", "state": "complete"}
+
+        def worker(name):
+            async def run(*args):
+                started[name].set()
+                try:
+                    await asyncio.Future()
+                finally:
+                    cancelled.add(name)
+            return run
+
+        monkeypatch.setattr("app.main.discover_idcrawl", worker("discovery"))
+        monkeypatch.setattr("app.main.run_platforms", worker("platforms"))
+        monkeypatch.setattr("app.main.search_self", worker("exposure"))
+        stopped = []
+
+        async def abort_remote(session):
+            assert cancelled == set(started)
+            stopped.append(session)
+            return True
+
+        monkeypatch.setattr("app.main.stop_linkedin_runs", abort_remote)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            created = await client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "j@example.com"})
+            session_id = created.json()["session_id"]
+            session = session_store.get(session_id)
+            session.update(selected_candidates=[{"platform": "Facebook"}], selected_platforms=["Facebook"], agent_runs=[kept_run])
+            exposure = {"session_id": session_id, "consent": True}
+            paths = {
+                "/api/discovery/idcrawl": {"session_id": session_id, "authorized_scope": True},
+                "/api/search/platforms": {"session_id": session_id, "allowed_platform_ids": ["Facebook"]},
+                "/api/search/exposure": exposure,
+            }
+            try:
+                assert (await client.post("/api/search/exposure/start", json=exposure)).json()["status"] == "started"
+                requests = [asyncio.create_task(client.post(path, json=payload)) for path, payload in paths.items()]
+                async with asyncio.timeout(3):
+                    await asyncio.gather(*(event.wait() for event in started.values()))
+                stop_path = f"/api/session/{session_id}/stop"
+                assert (await client.post(stop_path)).json() == {"status": "stopped"}
+                for response in await asyncio.gather(*requests):
+                    assert response.status_code == 409
+                assert (await client.post("/api/search/exposure/start", json=exposure)).status_code == 409
+                assert (await client.post(stop_path)).json() == {"status": "stopped"}
+                assert stopped == [session]
+                progress = (await client.get(f"/api/progress/{session_id}")).json()
+                assert progress["phase"] == "stopped"
+                assert progress["active"] is False
+                results = (await client.get(f"/api/results/{session_id}")).json()
+                assert results["agent_runs"] == [kept_run]
+                assert results["search_status"] == "stopped"
+            finally:
+                session_store.clear(session_id)
+
+    asyncio.run(check())
 
 
 def test_exposure_search_requires_explicit_consent():
@@ -177,6 +239,11 @@ def test_platform_agents_receive_only_session_discovered_and_confirmed_profiles(
         "confidence": 95,
         "status": "needs_confirmation",
     }
+    instagram = {
+        **candidate, "id": "instagram-account-1", "platform": "Instagram",
+        "profile": "https://www.instagram.com/example.self/",
+        "image_url": "https://images.example.org/avatar.jpg",
+    }
     calls = []
 
     async def fake_discover(full_name, session_id, on_progress=None):
@@ -184,7 +251,7 @@ def test_platform_agents_receive_only_session_discovered_and_confirmed_profiles(
         assert session_id
         if on_progress:
             on_progress({"phase": "complete", "message": "Found one profile", "percentage": 100})
-        return {"source": "idcrawl", "state": "complete", "candidates": [candidate]}
+        return {"source": "idcrawl", "state": "complete", "candidates": [candidate, instagram]}
 
     async def fake_platforms(selected, allowed, session_id, on_progress=None):
         calls.append((selected, allowed, session_id))
@@ -206,8 +273,12 @@ def test_platform_agents_receive_only_session_discovered_and_confirmed_profiles(
         })
         confirmed = client.post("/api/candidates/confirm", json={
             "session_id": session_id,
-            "candidate_ids": [candidate["id"]],
+            "candidate_ids": [candidate["id"], instagram["id"]],
             "authorized_scope_confirmed": True,
+        })
+        unsupported = client.post("/api/search/platforms", json={
+            "session_id": session_id,
+            "allowed_platform_ids": ["Instagram"],
         })
         ran = client.post("/api/search/platforms", json={
             "session_id": session_id,
@@ -216,9 +287,13 @@ def test_platform_agents_receive_only_session_discovered_and_confirmed_profiles(
         progress = client.get(f"/api/progress/{session_id}")
 
     assert denied.status_code == 403
-    assert discovered.json()["candidates"] == [candidate]
+    assert discovered.json()["candidates"] == [candidate, instagram]
+    assert discovered.json()["scraper_platform_ids"] == ["Facebook"]
     assert rejected.status_code == 400
     assert confirmed.json()["ownership_status"] == "self_attested"
+    assert confirmed.json()["confirmed_urls"] == [candidate["profile"], instagram["profile"]]
+    assert confirmed.json()["allowed_platform_ids"] == ["Facebook"]
+    assert unsupported.status_code == 403
     assert ran.json()["runs"][0]["state"] == "complete"
     assert calls == [([candidate], ["Facebook"], session_id)]
     assert progress.json()["phase"] == "platform_agents_complete"
@@ -277,16 +352,24 @@ def test_confirmation_prunes_unconfirmed_idcrawl_accounts(monkeypatch, tmp_path)
         assert list(output.iterdir()) == [parsed]
 
 
-def test_workbook_export_keeps_each_source_on_its_own_sheet():
+def test_workbook_export_consolidates_idcrawl_results_with_profile_links_and_photos():
     with TestClient(app) as client:
         created = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "jordan@example.com"})
         session_id = created.json()["session_id"]
         session = session_store.get(session_id)
-        session["candidates"] = [{"platform": "LinkedIn", "profile": "https://linkedin.com/in/example"}]
-        session["idcrawl_data"] = {"sections": {
-            "LinkedIn": {"items": [{"name": "Jordan Lee"}]},
-            "Images": {"items": [{"caption": "Public image result", "source": "example.org"}]},
-        }}
+        profile = "https://www.instagram.com/example.self/"
+        avatar = "https://images.example.org/avatar.jpg"
+        session["selected_candidates"] = [{
+            "platform": "Instagram", "profile": profile, "display_name": "Jordan Lee", "image_url": avatar,
+        }]
+        session["idcrawl_data"] = {
+            "profiles": [
+                {"platform": "Instagram", "url": profile, "name": "Jordan Lee", "bio": "Example bio"},
+                {"platform": "Instagram", "url": "https://www.instagram.com/another.user/", "name": "Another account"},
+            ],
+            "sections": {"Images": {"items": [{"caption": "Public image result", "source": "example.org"}]}},
+            "profileLinks": {"Other": [{"url": "https://example.org/result", "text": "Example link"}]},
+        }
         session["results"] = [{"domain": "example.org", "title": "Example"}]
         session["search_completed"] = True
         session["agent_runs"] = [
@@ -295,6 +378,12 @@ def test_workbook_export_keeps_each_source_on_its_own_sheet():
         ]
         response = client.get(f"/api/results/{session_id}/workbook")
 
-    workbook = load_workbook(BytesIO(response.content), read_only=True)
+    workbook = load_workbook(BytesIO(response.content))
     assert response.status_code == 200
-    assert {"Summary", "IDCrawl Candidates", "IDCrawl Images", "Serper Search", "LinkedIn Apify", "Facebook Profile"}.issubset(workbook.sheetnames)
+    assert workbook.sheetnames == ["Confirmed Profiles", "Public Search", "LinkedIn Profile", "Facebook Profile"]
+    sheet = workbook["Confirmed Profiles"]
+    header = {cell.value: cell.column for cell in sheet[1]}
+    assert sheet.cell(2, header["platform"]).value == "Instagram"
+    assert sheet.cell(2, header["url"]).hyperlink.target == profile
+    assert sheet.cell(2, header["profile_picture_url"]).hyperlink.target == avatar
+    assert [row[0].value for row in list(sheet.rows)[1:]] == ["Confirmed profile", "Web link", "Images"]

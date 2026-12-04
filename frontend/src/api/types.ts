@@ -3,6 +3,7 @@ export type Candidate = {
   platform: string;
   profile: string;
   imageUrl?: string;
+  avatarDataUrl?: string;
   displayName?: string;
   headline?: string;
   confidence: number;
@@ -16,27 +17,56 @@ export type SearchSource = {
   rawRecords: number;
 };
 
+export type FacebookPreview = {
+  url: string;
+  kind: string;
+  title: string;
+  snippet: string;
+  nameInPreview: boolean;
+  tagged: boolean;
+  groupOrPageName?: string;
+};
+
+export type LinkedInInteraction = {
+  ownerName?: string;
+  ownerUrl?: string;
+  postUrl?: string;
+  commentary?: string;
+};
+
+export type LinkedInPostComment = {
+  commenterName?: string;
+  text?: string;
+  date?: string;
+  postUrl?: string;
+  commentUrl?: string;
+};
+
 export type PlatformAgentRun = {
   source: string;
   platform: string;
-  state: "complete" | "missing_config" | "failed" | "rejected" | "unsupported";
+  state: "complete" | "partial" | "missing_config" | "failed" | "rejected" | "unsupported";
   message?: string;
   profile?: string;
   recordCount?: number;
   records?: unknown[];
   profileData?: Record<string, unknown>;
   outputFile?: string;
+  facebookPreviews?: FacebookPreview[];
+  linkedinInteractions?: LinkedInInteraction[];
+  linkedinPostComments?: LinkedInPostComment[];
 };
 
 export type WorkflowProgress = {
   phase: string;
+  active: boolean;
   message: string;
   percentage: number;
   agents: { name: string; state: string; message: string; percentage: number }[];
 };
 
 export type SearchDiagnostics = {
-  status: "complete" | "failed" | "running" | "not_started";
+  status: "complete" | "failed" | "running" | "stopped" | "not_started";
   error?: string;
   queries: { type: string; state: string; resultCount?: number; message: string }[];
 };
@@ -67,11 +97,12 @@ export type IdentityInput = {
 export type ApiClient = {
   verifyIdentity(input: IdentityInput): Promise<{ verificationStatus: string; sessionId: string }>;
   getWorkflowProgress(): Promise<WorkflowProgress>;
+  stopSelfCheck(): Promise<boolean>;
   startExposureSearch(consent: boolean): Promise<{ status: string }>;
   searchExposure(consent: boolean): Promise<ExposureFinding[]>;
   getExposureResults(): Promise<ExposureFinding[]>;
   downloadWorkbook(): Promise<Blob>;
-  discoverCandidates(authorizedScope: boolean): Promise<{ candidates: Candidate[]; lockedPlatformIds: string[] }>;
+  discoverCandidates(authorizedScope: boolean): Promise<{ candidates: Candidate[]; lockedPlatformIds: string[]; scraperPlatformIds: string[] }>;
   confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
   searchPlatforms(allowedPlatformIds: string[]): Promise<PlatformAgentRun[]>;
   getPlatformRuns(): Promise<PlatformAgentRun[]>;
