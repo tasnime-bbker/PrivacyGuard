@@ -79,17 +79,13 @@ IBAN_PATTERN = r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Za-z0-9]{2,4}){2,8}\b"
 ADDRESS_FR_RE = re.compile(r"\b\d{1,3}\s+(?:rue|avenue|impasse|boulevard|av\.)\s+[^.,;:\n()]+")
 ADDRESS_AR_RE = re.compile(r"\d{1,3}\s+(?:نهج|شارع|حي)\s+[^.,;:\n()]+")
 
-# Heuristique arabizi (couche 1, expérimentale) : un ou plusieurs mots en alphabet
-# latin contenant un chiffre 3/7/9 en position INTERNE (une lettre de part et
-# d'autre), hors contexte purement numérique. Vise les noms arabizi des tiers que
-# GLiNER étiquette « lieu ». À mesurer : gain de rappel ET coût en sur-masquage.
-_ARABIZI_WORD = r"[A-Za-z]+[379][A-Za-z]+(?:[379][A-Za-z]+)*"
-ARABIZI_NAME_RE = re.compile(rf"\b{_ARABIZI_WORD}(?:\s{_ARABIZI_WORD})*")
-
-# Pseudonymes (couche 1, expérimental) : « @pseudo » (sans confondre avec le « @ »
-# d'un e-mail) et identifiants « mot_mot ».
-HANDLE_AT_RE = re.compile(r"(?<![\w.])@[A-Za-z0-9_.]+")
-HANDLE_SNAKE_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b")
+# Jeton de forme « pseudonyme » : lettres, chiffres et séparateurs . _ - collés,
+# sans espace (ex. « sahar_bz », « sbougares », « sahar.b.sfax », « sahar93 »).
+# Sert à rattraper, en couche 3, les pseudos qui contiennent une variante connue
+# du nom de l'utilisateur, que la recherche par frontière de mot laissait passer.
+PSEUDO_TOKEN_RE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
+_PSEUDO_SEPARATORS = "._-"
+_MIN_NAME_PART = 4  # longueur minimale d'un prénom/nom pour servir de signal
 
 # Substitutions arabizi (ADR-0003) pour générer une variante depuis une graphie arabe.
 ARABIZI = {"ح": "7", "ق": "9", "ع": "3"}
@@ -195,23 +191,16 @@ def _regex_detections(regex, text: str, entity_type: str, score: float) -> list[
     return out
 
 
-def detect_layer1_patterns(
-    text: str, *, use_arabizi: bool = True, use_handle: bool = True
-) -> list[Detection]:
-    """Couche 1, recogniseurs maison par expression régulière.
+def detect_layer1_patterns(text: str) -> list[Detection]:
+    """Couche 1, recogniseur maison d'adresses précises (français et arabe).
 
-    - Adresses (toujours actives : a_masquer=true).
-    - Heuristique arabizi (activable, pour la mesure avant/après).
-    - Pseudonymes @pseudo et mot_mot (activables, pour la mesure avant/après).
+    Une adresse (numéro + voie) identifie une personne et doit être masquée
+    (a_masquer=true), à la différence d'une ville, qui est un signal de résolution
+    d'entité laissé visible.
     """
     out: list[Detection] = []
     out += _regex_detections(ADDRESS_FR_RE, text, ADDRESS, 0.9)
     out += _regex_detections(ADDRESS_AR_RE, text, ADDRESS, 0.9)
-    if use_arabizi:
-        out += _regex_detections(ARABIZI_NAME_RE, text, PERSON, 0.5)
-    if use_handle:
-        out += _regex_detections(HANDLE_AT_RE, text, HANDLE, 0.6)
-        out += _regex_detections(HANDLE_SNAKE_RE, text, HANDLE, 0.6)
     return out
 
 
@@ -338,6 +327,65 @@ def _find_fuzzy(text: str, query: str, entity_type: str, threshold: float) -> li
     return [Detection(start, end, entity_type, float(alignment.score), 3)]
 
 
+def _name_parts(ident_pairs: list[tuple[str, str]]) -> tuple[set[str], set[str]]:
+    """Jetons latins de prénom/nom (minuscules) et sous-ensemble des noms de famille.
+
+    Décompose chaque variante de nom vérifiée en jetons (ex. « Sahar Bougares » ->
+    {sahar, bougares}, « sa7ar bou9ares » -> {sa7ar, bou9ares}). On ne garde que
+    les jetons latins assez longs pour servir de signal fiable ; le dernier jeton
+    d'une variante est retenu comme nom de famille.
+    """
+    parts: set[str] = set()
+    surnames: set[str] = set()
+    for kind, value in ident_pairs:
+        if kind != "name":
+            continue
+        for variant in _name_variants(value):
+            tokens = [
+                token for token in re.findall(r"[a-z0-9]+", variant.lower())
+                if len(token) >= _MIN_NAME_PART and re.search(r"[a-z]", token)
+            ]
+            parts.update(tokens)
+            if tokens:
+                surnames.add(tokens[-1])
+    return parts, surnames
+
+
+def _detect_pseudo_variants(
+    text: str, parts: set[str], surnames: set[str]
+) -> list[Detection]:
+    """Pseudos contenant une variante connue du nom : le JETON ENTIER est masqué.
+
+    Deux règles, sur chaque jeton de forme pseudo (lettres/chiffres/`. _ -`) :
+    - A (cf. ADR-0003) : le jeton porte un chiffre ou un séparateur, et une variante
+      de prénom/nom ouvre le jeton ou l'un de ses segments (« sahar_bz », « sahar93 »,
+      « sahar.b.sfax ») ;
+    - B : jeton collé sans chiffre ni séparateur formé d'une initiale (une à deux
+      lettres) suivie d'un nom de famille connu (« sbougares »).
+    Masquer tout le pseudo est le comportement correct : le pseudo entier identifie.
+    """
+    if not parts:
+        return []
+    out: list[Detection] = []
+    for match in PSEUDO_TOKEN_RE.finditer(text):
+        token = match.group()
+        if len(token) < 3:
+            continue
+        low = token.lower()
+        structured = any(ch.isdigit() for ch in low) or any(ch in _PSEUDO_SEPARATORS for ch in low)
+        hit = False
+        if structured:
+            segments = [seg for seg in re.split(r"[._-]+", low) if seg]
+            hit = any(seg == part or seg.startswith(part)
+                      for seg in segments for part in parts)
+        else:
+            hit = any(low.endswith(surname) and 1 <= len(low) - len(surname) <= 2
+                      for surname in surnames)
+        if hit:
+            out.append(Detection(match.start(), match.end(), HANDLE, 0.7, 3))
+    return out
+
+
 def detect_layer3(
     text: str, ident_pairs: list[tuple[str, str]], threshold: float = NAME_FUZZY_THRESHOLD
 ) -> list[Detection]:
@@ -358,4 +406,7 @@ def detect_layer3(
                 out += exact or _find_fuzzy(text, variant, PERSON, threshold)
         else:
             out += _find_exact(text, lowered, value, entity_type)
+    # Pseudos qui enchâssent une variante du nom (frontière de mot absente).
+    parts, surnames = _name_parts(ident_pairs)
+    out += _detect_pseudo_variants(text, parts, surnames)
     return out

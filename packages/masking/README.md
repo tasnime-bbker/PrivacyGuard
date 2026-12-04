@@ -22,7 +22,10 @@ Architecture : [ADR-0003](../../docs/adr/0003-architecture-du-masquage.md).
      Noms, lieux, pseudonymes, numéros aux formats locaux.
    - **Couche 3 — variantes connues de l'utilisateur.** Recherche directe (et floue,
      pour l'arabizi contracté) des identifiants vérifiés et de leurs variantes
-     (translittération, arabizi `ح→7 ق→9 ع→3`, formats de téléphone). Déterministe.
+     (translittération, arabizi `ح→7 ق→9 ع→3`, formats de téléphone). Reconnaît aussi
+     les **pseudonymes qui enchâssent une variante du nom** (ex. `sahar_bz`,
+     `sbougares`) et masque alors le jeton entier — un pseudo tout entier identifie.
+     Déterministe.
 3. **Fusion** — `fuse()`. Union des couches. Les empans qui se chevauchent sont
    masqués dans tous les cas (ADR-0003) ; le type retenu suit la priorité : couche 1
    pour les formes fixes qui ne se discutent pas (e-mail, IBAN), couche 3 pour les
@@ -69,10 +72,11 @@ pytest
 
 Les tests couvrent : les dix cas en échec de Presidio seul
 ([spike S1](../../eval/reports/spike_presidio_semaine1.txt)), le portillon d'occurrence,
-les variantes de la couche 3 (arabizi exact et contracté), la réversibilité `mask`/`unmask`
-sur les 220 captures, le schéma des jetons, la reproductibilité, la non-persistance de la
-table, et la garantie de non-fuite. Aucun accès réseau : les modèles sont chargés depuis
-le cache local.
+les variantes de la couche 3 (arabizi exact et contracté), les pseudonymes qui enchâssent
+le nom de l'utilisateur, les adresses précises (français et arabe), la réversibilité
+`mask`/`unmask` sur les 220 captures, le schéma des jetons, la reproductibilité, la
+non-persistance de la table, et la garantie de non-fuite. Aucun accès réseau : les modèles
+sont chargés depuis le cache local.
 
 ## Mesure du rappel
 
@@ -101,12 +105,15 @@ automatiquement par le paquet et les tests :
 Variables posées par le paquet : `KMP_DUPLICATE_LIB_OK`, `OMP_NUM_THREADS`,
 `HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`.
 
-## Décisions à valider
+## Décisions tranchées et limites
 
-- **Lieux et organisations non masqués.** Alignés sur `a_masquer=false` (signaux d'ER).
-  L'ADR-0003 cite pourtant `location` parmi les libellés masqués : à trancher.
-- **Arabizi des tiers.** La couche 3 ne connaît que l'utilisateur ; l'arabizi d'un tiers
-  (ex. `sou3ad la3roussi`) est mal étiqueté par GLiNER (lieu) et échappe au masquage.
-  C'est la limite connue de l'ADR ; à lever par un détecteur d'arabizi générique.
+- **Lieux et organisations non masqués** (tranché). Détecter n'est pas masquer :
+  GLiNER détecte les lieux, la politique de masquage ne les remplace pas (signal d'ER).
+  L'[ADR-0003](../../docs/adr/0003-architecture-du-masquage.md) l'explicite.
+- **Arabizi d'un tiers** (limite documentée). La couche 3 ne connaît que l'utilisateur ;
+  l'arabizi d'un tiers (ex. `sou3ad la3roussi`, 41 des 49 échecs mesurés) échappe aux
+  trois couches. Aucune heuristique arabizi générique n'est ajoutée — elle agirait au
+  mauvais endroit ; la piste retenue est une normalisation arabizi *en amont* de GLiNER
+  (voir ADR-0003, section Limites).
 - **Seuil flou de la couche 3** (80) et **seuil GLiNER** (0,4) : provisoires, à calibrer
-  sur un jeu annoté plus large (courbe rappel / sur-masquage).
+  en semaine 13 sur un jeu annoté plus large (courbe rappel / sur-masquage publiée).

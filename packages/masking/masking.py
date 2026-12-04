@@ -147,8 +147,6 @@ def detect(
     *,
     lang: str = "en",
     use_gliner: bool = True,
-    use_arabizi: bool = True,
-    use_handle: bool = True,
 ) -> list[Detection]:
     """Union brute des détections des trois couches (empans possiblement redondants)."""
     # GLiNER (PyTorch) doit être chargé AVANT spaCy (couche 1) : sur Windows, charger
@@ -156,7 +154,7 @@ def detect(
     if use_gliner:
         load_gliner()
     detections = detect_layer1(text, lang)
-    detections += detect_layer1_patterns(text, use_arabizi=use_arabizi, use_handle=use_handle)
+    detections += detect_layer1_patterns(text)
     if use_gliner:
         detections += detect_layer2(text)
     detections += detect_layer3(text, _ident_pairs(identifiers))
@@ -240,12 +238,9 @@ def masked_spans(
     *,
     lang: str = "en",
     use_gliner: bool = True,
-    use_arabizi: bool = True,
-    use_handle: bool = True,
 ) -> list[MaskSpan]:
     """Empans finaux à masquer (détection + fusion), triés par position."""
-    detections = detect(text, identifiers, lang=lang, use_gliner=use_gliner,
-                        use_arabizi=use_arabizi, use_handle=use_handle)
+    detections = detect(text, identifiers, lang=lang, use_gliner=use_gliner)
     spans = fuse(text, detections, identifiers)
     return sorted(spans, key=lambda s: s.start)
 
@@ -269,8 +264,6 @@ def mask(
     *,
     lang: str = "en",
     use_gliner: bool = True,
-    use_arabizi: bool = True,
-    use_handle: bool = True,
 ) -> tuple[str, dict[str, str]]:
     """Masque le texte et renvoie (texte_masqué, table_de_correspondance_en_mémoire).
 
@@ -279,8 +272,7 @@ def mask(
     ce qui rend la numérotation reproductible. La table renvoyée ne doit jamais
     être persistée.
     """
-    spans = masked_spans(text, identifiers, lang=lang, use_gliner=use_gliner,
-                         use_arabizi=use_arabizi, use_handle=use_handle)
+    spans = masked_spans(text, identifiers, lang=lang, use_gliner=use_gliner)
 
     mapping: dict[str, str] = {}  # jeton -> valeur d'origine
     token_of: dict[tuple[str, str, str], str] = {}  # (owner, type, surface) -> jeton
@@ -319,13 +311,10 @@ def process(
     *,
     lang: str = "en",
     use_gliner: bool = True,
-    use_arabizi: bool = True,
-    use_handle: bool = True,
 ) -> tuple[str, dict[str, str]] | None:
     """Portillon puis masquage : renvoie (texte_masqué, table) ou None si le
     document ne contient aucune donnée de l'utilisateur (il ne part alors nulle part).
     """
     if occurrence_gate(text, identifiers) is None:
         return None
-    return mask(text, identifiers, lang=lang, use_gliner=use_gliner,
-                use_arabizi=use_arabizi, use_handle=use_handle)
+    return mask(text, identifiers, lang=lang, use_gliner=use_gliner)

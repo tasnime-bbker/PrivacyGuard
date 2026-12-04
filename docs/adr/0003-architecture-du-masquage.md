@@ -84,6 +84,16 @@ L'échantillon comporte un à six cas par type d'entité. Un résultat comme `1/
 
 Le rappel réel sera mesuré en semaine 13 sur le jeu de données étendu, avec un nombre de cas permettant une analyse par type et par langue, et c'est ce chiffre-là qui sera confronté aux objectifs de 98 % et 90 %.
 
+### Limite connue — l'arabizi d'un tiers
+
+La mesure de la semaine 3 donne un rappel de **57,3 % sur la forme arabizi**. Presque tout l'écart tient à **un seul nom de tiers écrit en arabizi** — « sou3ad la3roussi » — qui compte pour **41 des 49 échecs** du rapport. Les trois couches le manquent par construction :
+
+- la **couche 3** ne connaît que les variantes de l'utilisateur vérifié ; un tiers inconnu lui échappe ;
+- **GLiNER** n'identifie pas l'arabizi comme un nom (il l'étiquette « lieu » ou rien) ;
+- la **couche 1** ne traite que des formes fixes.
+
+Une **heuristique arabizi générique en couche 1** — masquer tout mot latin portant un chiffre interne 3/7/9 — a été **écartée** : elle agirait au mauvais endroit (une règle de surface pour un problème de reconnaissance de nom), masquerait des jetons non identifiants et dégraderait la lisibilité sans traiter la cause. La piste retenue pour plus tard est une **normalisation arabizi *en amont* de GLiNER** (replier `7→ح`, `9→ق`, `3→ع` avant l'inférence, pour que le modèle voie une graphie arabe qu'il sait lire), à étudier en même temps que la calibration des seuils. D'ici là, l'arabizi d'un tiers est une limite documentée, et non un échec silencieux.
+
 ## Suivi
 
 Les trois couches sont implémentées en semaine 3, chacune avec ses tests écrits avant le code à partir des cas aujourd'hui en échec. La mesure du rappel est intégrée au harnais d'évaluation et rejouée à chaque modification.

@@ -96,7 +96,7 @@ def pct(numerator: int, denominator: int) -> float:
     return round(100.0 * numerator / denominator, 1) if denominator else 0.0
 
 
-def evaluate(captures, identities, gliner_threshold, *, use_arabizi=True, use_handle=True):
+def evaluate(captures, identities, gliner_threshold):
     """Mesure le rappel du moteur complet et le compare au moteur sans GLiNER."""
     by_type = defaultdict(lambda: {"found": 0, "total": 0})
     by_form = defaultdict(lambda: {"found": 0, "total": 0})
@@ -119,13 +119,11 @@ def evaluate(captures, identities, gliner_threshold, *, use_arabizi=True, use_ha
             gate_passed += 1
 
         started = time.perf_counter()
-        spans = masked_spans(text, identifiers, lang=lang, use_gliner=True,
-                             use_arabizi=use_arabizi, use_handle=use_handle)
+        spans = masked_spans(text, identifiers, lang=lang, use_gliner=True)
         times_with.append(time.perf_counter() - started)
 
         started = time.perf_counter()
-        spans_without = masked_spans(text, identifiers, lang=lang, use_gliner=False,
-                                     use_arabizi=use_arabizi, use_handle=use_handle)
+        spans_without = masked_spans(text, identifiers, lang=lang, use_gliner=False)
         times_without.append(time.perf_counter() - started)
 
         covered = _covered_positions(spans, len(text))
@@ -258,39 +256,6 @@ def markdown_report(results, meta) -> str:
     return "\n".join(lines)
 
 
-def _extract(results) -> dict[str, float]:
-    """Chiffres clés d'une configuration, pour le tableau comparatif."""
-    return {
-        "global": results["recall_global"]["pct"],
-        "arabizi": results["recall_par_forme"].get("arabizi", {}).get("pct", 0.0),
-        "handle": results["recall_par_type"].get("HANDLE", {}).get("pct", 0.0),
-        "person": results["recall_par_type"].get("PERSON", {}).get("pct", 0.0),
-        "address": results["recall_par_type"].get("ADDRESS", {}).get("pct", 0.0),
-        "over": results["sur_masquage"]["pct"],
-    }
-
-
-def comparison_markdown(rows) -> str:
-    """Tableau avant/après des recogniseurs expérimentaux (arabizi, pseudonymes)."""
-    lines = [
-        "## Avant / après — heuristique arabizi (couche 1) et recogniseur de pseudonymes",
-        "",
-        "Chaque ligne active un recogniseur de plus, GLiNER inclus. On lit le gain de "
-        "rappel face au coût en sur-masquage.",
-        "",
-        "| Configuration | Rappel arabizi | Rappel HANDLE | Rappel PERSON | "
-        "Rappel ADDRESS | Rappel global | Sur-masquage |",
-        "|---|---|---|---|---|---|---|",
-    ]
-    for label, e in rows:
-        lines.append(
-            f"| {label} | {e['arabizi']} % | {e['handle']} % | {e['person']} % | "
-            f"{e['address']} % | {e['global']} % | {e['over']} % |"
-        )
-    lines.append("")
-    return "\n".join(lines)
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -299,21 +264,8 @@ def main(argv=None) -> int:
                         help="n'évaluer que les N premières captures (essai rapide)")
     parser.add_argument("--seuil-gliner", type=float, default=0.4, dest="gliner_threshold",
                         help="seuil de confiance GLiNER (défaut 0.4)")
-    parser.add_argument("--compare", action="store_true",
-                        help="mesurer en un seul processus l'avant/après arabizi et pseudonymes "
-                             "(lourd : quatre passes GLiNER ; préférer --no-arabizi/--no-handle "
-                             "en processus séparés si le chargement natif est instable)")
-    parser.add_argument("--no-arabizi", action="store_true", dest="no_arabizi",
-                        help="désactiver l'heuristique arabizi (couche 1) pour cette passe")
-    parser.add_argument("--no-handle", action="store_true", dest="no_handle",
-                        help="désactiver le recogniseur de pseudonymes (couche 1) pour cette passe")
-    parser.add_argument("--label", default=None,
-                        help="étiquette de configuration inscrite dans les métadonnées")
     parser.add_argument("--out", default=str(ROOT / "eval" / "reports" / "resultats_masquage_semaine3"))
     args = parser.parse_args(argv)
-
-    use_arabizi = not args.no_arabizi
-    use_handle = not args.no_handle
 
     captures = load_captures(args.limit)
     identities = load_identities()
@@ -323,30 +275,9 @@ def main(argv=None) -> int:
     print(f"GLiNER chargé en {gliner_load_s} s.", flush=True)
     print(f"Masquage de {len(captures)} capture(s)…", flush=True)
 
-    results = evaluate(captures, identities, args.gliner_threshold,
-                       use_arabizi=use_arabizi, use_handle=use_handle)
-    meta = {
-        "date": time.strftime("%Y-%m-%d %H:%M"),
-        "gliner_load_s": gliner_load_s,
-        "use_arabizi": use_arabizi,
-        "use_handle": use_handle,
-        "label": args.label,
-    }
+    results = evaluate(captures, identities, args.gliner_threshold)
+    meta = {"date": time.strftime("%Y-%m-%d %H:%M"), "gliner_load_s": gliner_load_s}
     report = markdown_report(results, meta)
-
-    if args.compare:
-        rows = []
-        configs = [
-            ("base (sans arabizi ni pseudos)", {"use_arabizi": False, "use_handle": False}),
-            ("+ heuristique arabizi", {"use_arabizi": True, "use_handle": False}),
-            ("+ recogniseur de pseudonymes", {"use_arabizi": False, "use_handle": True}),
-        ]
-        for label, flags in configs:
-            print(f"[compare] {label}…", flush=True)
-            rows.append((label, _extract(
-                evaluate(captures, identities, args.gliner_threshold, **flags))))
-        rows.append(("final (tout activé)", _extract(results)))
-        report = report + "\n" + comparison_markdown(rows)
 
     out_json = Path(f"{args.out}.json")
     out_md = Path(f"{args.out}.md")
