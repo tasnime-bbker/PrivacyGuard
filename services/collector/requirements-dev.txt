@@ -1,4 +1,4 @@
 # Outillage de dev commun a tous les projets Python (epingle pour une CI reproductible).
-ruff==0.6.9
+ruff==0.17.6
 pytest==8.3.3
 pytest-cov==5.0.0
