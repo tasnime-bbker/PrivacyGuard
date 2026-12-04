@@ -10,6 +10,7 @@ const labels: Record<string, string> = {
   IDCrawl: "Profile discovery",
   Serper: "Public search",
   Apify: "LinkedIn",
+  Instagram: "Instagram",
   "Facebook scraper": "Facebook",
   "Facebook Google search": "Facebook mentions",
 };

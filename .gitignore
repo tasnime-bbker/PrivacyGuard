@@ -32,6 +32,10 @@ fixtures/**/*.real.*
 # Sessions et profils de navigateur - contiennent des identifiants
 # ------------------------------------------------------------------ #
 fb_cookies.json
+ig_cookies.json
+ig_cookies.json.tmp
+ig_chrome_profile/
+ig_output/
 fb_chrome_profile/
 apify-profile/
 gs_cache/

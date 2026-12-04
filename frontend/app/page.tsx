@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRightRegular, ShieldCheckmarkRegular } from "@fluentui/react-icons";
+import { ArrowRightRegular } from "@fluentui/react-icons/svg/arrow-right";
+import { ShieldCheckmarkRegular } from "@fluentui/react-icons/svg/shield-checkmark";
 import { AppShell } from "../components/AppShell";
 
 export default function LandingPage() {

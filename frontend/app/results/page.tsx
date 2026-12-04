@@ -20,14 +20,18 @@ const runStatuses: Record<PlatformAgentRun["state"], string> = {
 function profileDetails(run: PlatformAgentRun) {
   const fields = run.platform === "LinkedIn"
     ? [["Name", "fullName"], ["Headline", "headline"], ["Company", "companyName"], ["Location", "addressWithCountry"], ["About", "about"]]
-    : [["Name", "name"], ["About", "about"], ["Work and education", "about_work_and_education"], ["Places", "about_places"]];
+    : run.platform === "Instagram"
+      ? [["Name", "name"], ["Username", "username"], ["Bio", "bio"], ["Category", "category"], ["Followers", "followers"],
+         ["Following", "following"], ["Posts", "post_count"]]
+      : [["Name", "name"], ["About", "about"], ["Work and education", "about_work_and_education"], ["Places", "about_places"]];
   const records = run.platform === "LinkedIn" ? run.records ?? [] : [run.profileData];
   return records.flatMap((item, index) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return [];
     const values = item as Record<string, unknown>;
     const details = fields.flatMap(([label, key]) => {
       const value = values[key];
-      return typeof value === "string" && value.trim() ? [<p key={key}><strong>{label}</strong> {value}</p>] : [];
+      return typeof value === "number" || (typeof value === "string" && value.trim())
+        ? [<p key={key}><strong>{label}</strong> {value}</p>] : [];
     });
     return details.length ? [<div key={index} aria-label={run.platform + " profile"}>{details}</div>] : [];
   });
@@ -61,17 +65,17 @@ export default function ResultsPage() {
 
   useEffect(() => { void load(); }, []);
 
-  async function download() {
+  async function download(getFile: () => Promise<Blob>, filename: string) {
     setError("");
     try {
-      const blob = await api.downloadWorkbook();
+      const blob = await getFile();
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = "privacyguard-results.xlsx";
+      link.download = filename;
       link.click();
       URL.revokeObjectURL(link.href);
     } catch {
-      setError("The Excel file could not be downloaded.");
+      setError("The file could not be downloaded.");
     }
   }
 
@@ -114,9 +118,25 @@ export default function ResultsPage() {
               </div>
               {run.profile && <a href={run.profile} target="_blank" rel="noreferrer">View profile</a>}
               {run.facebookProfileAccess && <p>This Facebook profile is {run.facebookProfileAccess}.</p>}
+              {run.platform === "Instagram" && run.message && <p>{run.message}</p>}
               {run.recordCount !== undefined && <p>{run.recordCount} items found</p>}
               {profileDetails(run)}
               {run.platform === "LinkedIn" && !run.records?.length && <p>LinkedIn profile details are unavailable.</p>}
+              {run.instagramPosts?.length ? (
+                <>
+                  <h3>Instagram posts</h3>
+                  <Table>
+                    <TableHeader><TableRow><TableHeaderCell>Post</TableHeaderCell><TableHeaderCell>Date</TableHeaderCell><TableHeaderCell>Caption</TableHeaderCell></TableRow></TableHeader>
+                    <TableBody>{run.instagramPosts.map((post) => (
+                      <TableRow key={post.url}>
+                        <TableCell><a href={post.url} target="_blank" rel="noreferrer">{post.kind || "View post"}</a></TableCell>
+                        <TableCell>{post.date?.slice(0, 10)}</TableCell>
+                        <TableCell style={{ whiteSpace: "pre-wrap" }}>{post.caption}</TableCell>
+                      </TableRow>
+                    ))}</TableBody>
+                  </Table>
+                </>
+              ) : null}
               {run.linkedinInteractions?.length ? (
                 <>
                   <h3>LinkedIn interactions</h3>
@@ -174,7 +194,12 @@ export default function ResultsPage() {
         </section>}
         <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
           <Button appearance="primary" icon={<ArrowLeftRegular />} onClick={() => { window.location.href = "/check"; }}>Run another self-check</Button>
-          <Button icon={<ArrowDownloadRegular />} disabled={loading} onClick={() => void download()}>Download all as Excel</Button>
+          <Button icon={<ArrowDownloadRegular />} disabled={loading} onClick={() => void download(api.downloadWorkbook, "privacyguard-results.xlsx")}>Download all as Excel</Button>
+          {agentRuns.some((run) => run.imageCount) && (
+            <Button icon={<ArrowDownloadRegular />} onClick={() => void download(api.downloadInstagramImages, "instagram-images.zip")}>
+              Download Instagram images
+            </Button>
+          )}
         </div>
       </main>
     </AppShell>

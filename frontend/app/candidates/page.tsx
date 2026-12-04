@@ -99,7 +99,7 @@ export default function CandidatesPage() {
       <main>
         <p className="landing-kicker">PERSONAL REVIEW / ACCOUNT MATCHES</p>
         <Text size={900} weight="semibold" block style={{ fontFamily: "Arial Narrow, Segoe UI", textTransform: "uppercase" }}>Confirm your accounts</Text>
-        <p className="check-intro">Review possible matches and confirm your profiles. You can also check public activity on Facebook and LinkedIn.</p>
+        <p className="check-intro">Review possible matches and confirm your profiles. You can check activity on Facebook, Instagram, and LinkedIn.</p>
         <WorkflowProgress enabled working={loading || running} onStopRequested={markStopRequested}
           scrollIntoView={running} startingMessage={running ? "Preparing your account checks." : "Finding possible social profiles."} />
         {error && <MessageBar intent="error" style={{ marginBottom: 16 }}>{error}<Button onClick={() => void load(true)}>Retry discovery</Button></MessageBar>}

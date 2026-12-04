@@ -20,7 +20,8 @@ from .facebook_dork import find_candidate_posts
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _SCRIPTS_DIR = _BACKEND_ROOT / "scripts"
-SCRAPER_PLATFORMS = {"Facebook", "LinkedIn"}
+SCRAPER_PLATFORMS = {"Facebook", "LinkedIn", "Instagram"}
+PLATFORM_PROGRESS = {"Facebook": "Facebook scraper", "LinkedIn": "Apify", "Instagram": "Instagram"}
 
 
 def _session_output(root: Path, session_id: str, agent: str) -> Path:
@@ -52,8 +53,9 @@ def _valid_profile_url(value: str, platform: str) -> bool:
     except ValueError:
         return False
     hostname = (parsed.hostname or "").lower().removeprefix("www.")
-    expected = "linkedin.com" if platform == "LinkedIn" else "facebook.com"
-    return parsed.scheme == "https" and (hostname == expected or hostname.endswith(f".{expected}"))
+    expected = {"LinkedIn": "linkedin.com", "Facebook": "facebook.com", "Instagram": "instagram.com"}.get(platform)
+    return bool(expected and parsed.scheme == "https" and not parsed.username
+                and (hostname == expected or hostname.endswith(f".{expected}")))
 
 
 def _linkedin_link(value: object, prefixes: tuple[str, ...]) -> str | None:
@@ -359,6 +361,51 @@ async def _run_facebook(
     return result
 
 
+async def _run_instagram(
+    candidate: dict, session_id: str, root: Path, on_progress: Callable[[dict], None] | None = None,
+) -> dict:
+    profile_url = candidate["profile"]
+    result = {"source": "instagram", "platform": "Instagram", "profile": profile_url}
+    if not _valid_profile_url(profile_url, "Instagram"):
+        return {**result, "state": "rejected", "message": "The selected link is not an Instagram profile."}
+    if not (root / "ig_cookies.json").is_file():
+        return {**result, "state": "missing_config", "message": "Sign in to Instagram once to check this profile."}
+
+    output = Path(mkdtemp(dir=_session_output(root, session_id, "instagram")))
+    progress_file = output / "progress.json"
+    environment = {**os.environ, "PYTHONIOENCODING": "utf-8", "IG_SCRAPER_OUTPUT_DIR": str(output),
+                   "IG_SCRAPER_PROGRESS_FILE": str(progress_file)}
+    completed = await _run([sys.executable, str(_SCRIPTS_DIR / "ig_scraper.py"), "--account", profile_url],
+                           root, environment, None, progress_file, on_progress, PLATFORM_PROGRESS["Instagram"])
+    payload = _load_json(output / "instagram.json", None)
+    if completed is None or completed.returncode or not isinstance(payload, dict):
+        return {**result, "state": "failed", "message": "The Instagram check could not be completed."}
+
+    messages = {
+        "login_required": "Sign in to Instagram again to check this profile.",
+        "private": "This Instagram profile is private.",
+        "unavailable": "Some Instagram results could not be accessed.",
+        "images_incomplete": "Some Instagram images could not be downloaded.",
+        "details_incomplete": "Some Instagram post details could not be read.",
+        "posts_incomplete": "Some posts listed on this Instagram profile could not be read.",
+    }
+    status = payload.get("status")
+    posts = payload["posts"]
+    images = payload["images"]
+    image_count = sum(bool(image.get("file")) for image in images)
+    return {
+        **result,
+        "state": "missing_config" if status == "login_required" else "partial" if status else "complete",
+        "message": messages.get(status),
+        "profile_data": payload["profile"],
+        "records": posts,
+        "record_count": len(posts),
+        "image_count": image_count,
+        "images": images,
+        "output_file": (output / "instagram.json").relative_to(root).as_posix(),
+    }
+
+
 async def run_platforms(
     selected_candidates: list[dict],
     allowed_platform_ids: list[str],
@@ -375,7 +422,7 @@ async def run_platforms(
         groups.setdefault(candidate["platform"], []).append((index, candidate))
 
     async def run_group(platform: str, group: list[tuple[int, dict]]) -> None:
-        agent_name = "Apify" if platform == "LinkedIn" else "Facebook scraper"
+        agent_name = PLATFORM_PROGRESS.get(platform, platform)
         name_to_search = full_name
         for position, (index, candidate) in enumerate(group):
             def report(update: dict) -> None:
@@ -390,6 +437,8 @@ async def run_platforms(
                 result = await _run_facebook(candidate, session_id, root, report, name_to_search)
                 if "dork" in result:
                     name_to_search = None
+            elif platform == "Instagram":
+                result = await _run_instagram(candidate, session_id, root, report)
             else:
                 result = {"source": "platform", "platform": platform, "state": "unsupported", "message": "No local agent is configured for this platform."}
             collected[index] = result

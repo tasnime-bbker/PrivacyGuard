@@ -1,6 +1,7 @@
 "use client";
 
 import { createLightTheme, FluentProvider, type BrandVariants } from "@fluentui/react-components";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const brandRamp: BrandVariants = {
@@ -20,9 +21,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="topbar">
           <div className="brand"><span className="brand-mark">PG</span>privacyGuard</div>
           <nav className="topnav" aria-label="Main navigation">
-            <a href="/" aria-current={pathname === "/" ? "page" : undefined}>Home</a>
-            <a href="/check" aria-current={pathname === "/check" ? "page" : undefined}>Self-check</a>
-            <a href="/results" aria-current={pathname === "/results" ? "page" : undefined}>Results</a>
+            <Link href="/" aria-current={pathname === "/" ? "page" : undefined}>Home</Link>
+            <Link href="/check" aria-current={pathname === "/check" ? "page" : undefined}>Self-check</Link>
+            <Link href="/results" aria-current={pathname === "/results" ? "page" : undefined}>Results</Link>
           </nav>
         </header>
         {children}

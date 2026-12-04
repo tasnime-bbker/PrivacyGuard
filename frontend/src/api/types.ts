@@ -50,6 +50,8 @@ export type PlatformAgentRun = {
   message?: string;
   profile?: string;
   recordCount?: number;
+  imageCount?: number;
+  instagramPosts?: { url: string; caption?: string; date?: string; kind?: string }[];
   records?: unknown[];
   profileData?: Record<string, unknown>;
   outputFile?: string;
@@ -104,6 +106,7 @@ export type ApiClient = {
   searchExposure(consent: boolean): Promise<ExposureFinding[]>;
   getExposureResults(): Promise<ExposureFinding[]>;
   downloadWorkbook(): Promise<Blob>;
+  downloadInstagramImages(): Promise<Blob>;
   discoverCandidates(authorizedScope: boolean, retry?: boolean): Promise<{ candidates: Candidate[]; lockedPlatformIds: string[]; scraperPlatformIds: string[]; incomplete: boolean }>;
   confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
   searchPlatforms(allowedPlatformIds: string[]): Promise<PlatformAgentRun[]>;

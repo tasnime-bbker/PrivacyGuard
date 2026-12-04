@@ -1,14 +1,122 @@
 import asyncio
 import json
 import subprocess
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from app.agents.idcrawl_agent import _candidate, discover
-from app.agents.platform_agents import _run_linkedin, _valid_profile_url, run_platforms
-from scripts import fb_scraper
+from app.agents.platform_agents import _run_instagram, _run_linkedin, _valid_profile_url, run_platforms
+from scripts import fb_scraper, ig_scraper
+
+
+def test_instagram_login_opens_installed_chrome_and_waits_for_sign_in(monkeypatch, tmp_path):
+    profile = tmp_path / "chrome-profile"
+    cookie_file = tmp_path / "ig_cookies.json"
+    endpoint_file = profile / "DevToolsActivePort"
+    events = []
+    process = SimpleNamespace(poll=lambda: None, wait=lambda timeout: events.append("wait"))
+
+    def start(arguments, **kwargs):
+        assert arguments[0] == "installed-chrome.exe"
+        assert f"--user-data-dir={profile}" in arguments
+        assert arguments[-1] == "https://www.instagram.com/accounts/login/"
+        assert "--remote-debugging-port=0" in arguments
+        assert not any(arg.startswith("--headless") for arg in arguments)
+        endpoint_file.write_text("9000\n/devtools/browser/0123-abcd\n", encoding="utf-8")
+        events.append("open")
+        return process
+
+    browser = SimpleNamespace(new_browser_cdp_session=lambda: SimpleNamespace(send=lambda command: events.append(command)))
+
+    def connect(endpoint, *, timeout):
+        assert endpoint == "ws://127.0.0.1:9000/devtools/browser/0123-abcd"
+        events.append("connect")
+        return browser
+
+    cookie = {"name": "sessionid", "value": "fixture", "domain": ".instagram.com"}
+    captures = iter([[], [cookie]])
+    monkeypatch.setattr(ig_scraper, "LOGIN_PROFILE", profile)
+    monkeypatch.setattr(ig_scraper, "COOKIES", cookie_file)
+    monkeypatch.setattr(ig_scraper, "find_chrome", lambda: "installed-chrome.exe")
+    monkeypatch.setattr(ig_scraper.subprocess, "Popen", start)
+    monkeypatch.setattr(ig_scraper, "sync_playwright", lambda: nullcontext(
+        SimpleNamespace(chromium=SimpleNamespace(connect_over_cdp=connect)),
+    ))
+    monkeypatch.setattr(ig_scraper, "instagram_cookies", lambda browser: next(captures))
+    monkeypatch.setattr("builtins.input", lambda prompt: events.append("enter"))
+    ig_scraper.login()
+    assert events == ["open", "enter", "connect", "enter", "Browser.close", "wait"]
+    assert json.loads(cookie_file.read_text(encoding="utf-8")) == [cookie]
+
+
+def test_instagram_login_reads_only_instagram_cookies_from_the_open_chrome_tab(tmp_path):
+    (tmp_path / "DevToolsActivePort").write_text("9000\n/devtools/browser/0123-abcd\n", encoding="utf-8")
+    assert ig_scraper.chrome_debug_endpoint(tmp_path) == "ws://127.0.0.1:9000/devtools/browser/0123-abcd"
+    instagram_tab = SimpleNamespace(url="https://www.instagram.com/")
+    calls = []
+
+    def send(method, params):
+        calls.append((method, params))
+        return {"cookies": [
+            {"name": "sessionid", "value": "fixture", "domain": ".instagram.com", "path": "/", "size": 100},
+            {"name": "other", "value": "fixture", "domain": ".example.org", "path": "/"},
+        ]}
+
+    def debug(page):
+        assert page is instagram_tab
+        return SimpleNamespace(send=send, detach=lambda: calls.append("detached"))
+
+    context = SimpleNamespace(pages=[SimpleNamespace(url="https://example.org/"), instagram_tab], new_cdp_session=debug)
+    cookies = ig_scraper.instagram_cookies(SimpleNamespace(contexts=[context]))
+    assert calls == [("Network.getCookies", {"urls": ["https://www.instagram.com/"]}), "detached"]
+    assert cookies == [{"name": "sessionid", "value": "fixture", "domain": ".instagram.com", "path": "/"}]
+    assert ig_scraper.authenticated(cookies)
+
+
+def test_instagram_collects_profile_caption_and_carousel_images():
+    collector = ig_scraper.InstagramProfile("example.self")
+    first = "https://images.cdninstagram.com/photo-one.jpg"
+    second = "https://images.fbcdn.net/photo-two.jpg"
+    collector.ingest({"user": {"username": "example.self", "id": "100", "biography": "Example bio",
+                              "edge_owner_to_timeline_media": {"edges": [{"node": {
+                                  "shortcode": "Matching", "taken_at_timestamp": 1700000000,
+                                  "edge_media_to_caption": {"edges": [{"node": {"text": "Example caption"}}]},
+                                  "carousel_media": [{"display_url": first}, {"display_url": second}],
+                              }}]}}})
+    collector.ingest({"code": "Other", "caption": "Suggested post", "user": {"username": "another.user"}})
+    collector.grid["Other"] = {"url": "https://www.instagram.com/p/Other/"}
+    assert collector.profile["bio"] == "Example bio"
+    post, = collector.records()
+    assert post["caption"] == "Example caption"
+    assert post["image_urls"] == [first, second]
+    assert ig_scraper.image_url("https://cdninstagram.com.example.org/not-instagram.jpg") is None
+
+
+def test_instagram_runner_uses_the_confirmed_profile_and_saved_login(monkeypatch, tmp_path):
+    candidate = {"profile": "https://www.instagram.com/example.self/"}
+    missing = asyncio.run(_run_instagram(candidate, "session", tmp_path))
+    assert missing["state"] == "missing_config"
+    (tmp_path / "ig_cookies.json").write_text("[]", encoding="utf-8")
+
+    async def fake_run(command, root, environment, timeout, progress_file, on_progress, agent_name):
+        assert command[-2:] == ["--account", candidate["profile"]]
+        assert timeout is None and agent_name == "Instagram"
+        output = Path(environment["IG_SCRAPER_OUTPUT_DIR"])
+        output.joinpath("instagram.json").write_text(json.dumps({
+            "status": None, "profile": {"name": "Example Person"},
+            "posts": [{"url": "https://www.instagram.com/p/Example/", "caption": "Example caption"}],
+            "images": [{"file": "images/post-Example-1.jpg"}],
+        }), encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr("app.agents.platform_agents._run", fake_run)
+    result = asyncio.run(_run_instagram(candidate, "session", tmp_path))
+    assert result["state"] == "complete"
+    assert result["records"][0]["caption"] == "Example caption"
+    assert result["image_count"] == 1
 
 
 def test_facebook_timeline_ignores_home_feed_and_other_authors():

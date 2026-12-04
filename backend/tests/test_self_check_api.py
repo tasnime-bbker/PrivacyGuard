@@ -1,12 +1,13 @@
 import asyncio
 import json
 from io import BytesIO
+from zipfile import ZipFile
 
 import httpx
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
-from app.agents import idcrawl_agent
+from app.agents import idcrawl_agent, platform_agents
 from app.main import app
 from app.services.session_store import session_store
 
@@ -310,26 +311,52 @@ def test_platform_agents_receive_only_session_discovered_and_confirmed_profiles(
         })
         unsupported = client.post("/api/search/platforms", json={
             "session_id": session_id,
-            "allowed_platform_ids": ["Instagram"],
+            "allowed_platform_ids": ["TikTok"],
         })
         ran = client.post("/api/search/platforms", json={
             "session_id": session_id,
-            "allowed_platform_ids": ["Facebook"],
+            "allowed_platform_ids": ["Facebook", "Instagram"],
         })
         progress = client.get(f"/api/progress/{session_id}")
 
     assert denied.status_code == 403
     assert discovered.json()["candidates"] == [candidate, instagram]
-    assert discovered.json()["scraper_platform_ids"] == ["Facebook"]
+    assert discovered.json()["scraper_platform_ids"] == ["Facebook", "Instagram"]
     assert rejected.status_code == 400
     assert confirmed.json()["ownership_status"] == "self_attested"
     assert confirmed.json()["confirmed_urls"] == [candidate["profile"], instagram["profile"]]
-    assert confirmed.json()["allowed_platform_ids"] == ["Facebook"]
+    assert confirmed.json()["allowed_platform_ids"] == ["Facebook", "Instagram"]
     assert unsupported.status_code == 403
     assert ran.json()["runs"][0]["state"] == "complete"
-    assert calls == [([candidate], ["Facebook"], session_id)]
+    assert calls == [([candidate, instagram], ["Facebook", "Instagram"], session_id)]
     assert progress.json()["phase"] == "platform_agents_complete"
     assert progress.json()["agents"][0]["state"] == "complete"
+
+
+def test_instagram_results_export_posts_and_only_images_for_the_session(monkeypatch, tmp_path):
+    monkeypatch.setattr("app.main.__file__", str(tmp_path / "backend/app/main.py"))
+    with TestClient(app) as client:
+        session_id = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "j@example.com"}).json()["session_id"]
+        output = platform_agents._session_output(tmp_path, session_id, "instagram") / "run"
+        (output / "images").mkdir(parents=True)
+        (output / "images/profile.jpg").write_bytes(b"fixture image")
+        (output / "private.json").write_bytes(b"not an image")
+        session_store.get(session_id)["agent_runs"] = [{
+            "source": "instagram", "platform": "Instagram", "state": "complete", "profile_data": {"bio": "Example bio"},
+            "records": [{"url": "https://www.instagram.com/p/Example123/", "caption": "Example caption"}],
+            "images": [{"file": "images/profile.jpg"}, {"file": "private.json"}], "image_count": 1,
+            "output_file": (output / "instagram.json").relative_to(tmp_path).as_posix(),
+        }]
+        workbook = client.get(f"/api/results/{session_id}/workbook")
+        images = client.get(f"/api/results/{session_id}/instagram-images")
+
+    assert workbook.status_code == images.status_code == 200
+    book = load_workbook(BytesIO(workbook.content))
+    assert {"Instagram Profile", "Instagram Posts", "Instagram Images"} <= set(book.sheetnames)
+    assert list(book["Instagram Posts"].values)[1][1] == "Example caption"
+    with ZipFile(BytesIO(images.content)) as bundle:
+        assert bundle.namelist() == ["instagram-1/images/profile.jpg"]
+        assert bundle.read(bundle.namelist()[0]) == b"fixture image"
 
 
 def test_confirmation_prunes_unconfirmed_idcrawl_accounts(monkeypatch, tmp_path):

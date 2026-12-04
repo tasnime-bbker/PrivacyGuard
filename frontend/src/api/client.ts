@@ -122,7 +122,17 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
     message: typeof item.message === "string" ? item.message : undefined,
     profile: typeof item.profile === "string" ? item.profile : undefined,
     recordCount: typeof item.record_count === "number" ? item.record_count : undefined,
+    imageCount: typeof item.image_count === "number" ? item.image_count : undefined,
     records: Array.isArray(item.records) ? item.records : undefined,
+    instagramPosts: item.source === "instagram" && Array.isArray(item.records) ? item.records.map((value) => {
+      const post = record(value);
+      return {
+        url: string(post.url, "Instagram post URL"),
+        caption: typeof post.caption === "string" ? post.caption : undefined,
+        date: typeof post.date === "string" ? post.date : undefined,
+        kind: typeof post.kind === "string" ? post.kind : undefined,
+      };
+    }) : undefined,
     profileData: item.profile_data && typeof item.profile_data === "object" && !Array.isArray(item.profile_data)
       ? item.profile_data as Record<string, unknown>
       : undefined,
@@ -252,6 +262,12 @@ export const liveClient: ApiClient = {
     const sessionId = readSession();
     const response = await fetch(`${apiBase}/results/${encodeURIComponent(sessionId)}/workbook`);
     if (!response.ok) throw new Error(`Workbook download failed (${response.status}).`);
+    return response.blob();
+  },
+
+  async downloadInstagramImages() {
+    const response = await fetch(`${apiBase}/results/${encodeURIComponent(readSession())}/instagram-images`);
+    if (!response.ok) throw new Error("Instagram images could not be downloaded.");
     return response.blob();
   },
 

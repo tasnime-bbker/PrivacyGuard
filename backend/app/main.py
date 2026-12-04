@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import re
 from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryFile
 from typing import Any, Callable, Coroutine
 from urllib.parse import urlparse
 from uuid import uuid4
+from zipfile import ZipFile
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -554,7 +557,19 @@ async def download_workbook(session_id: str):
 
     root = Path(__file__).resolve().parents[2]
     for run in session.get("agent_runs", []):
-        if run.get("source") == "apify":
+        if run.get("source") == "instagram":
+            profile = run.get("profile_data", {})
+            profile_rows = [{"Field": key.replace("_", " ").capitalize(), "Value": value} for key, value in profile.items()]
+            if run.get("message"):
+                profile_rows.append({"Field": "Status", "Value": run["message"]})
+            append_records(create_unique_sheet(workbook, "Instagram Profile"), profile_rows, link_columns=("Value",))
+            append_records(create_unique_sheet(workbook, "Instagram Posts"), run.get("records", []), link_columns=("url",),
+                           column_labels={"url": "Post link", "date": "Date (UTC)", "image_urls": "Image links",
+                                          "caption": "Caption", "accessibility_text": "Image description"})
+            append_records(create_unique_sheet(workbook, "Instagram Images"), run.get("images", []),
+                           link_columns=("post_url", "image_url"),
+                           column_labels={"post_url": "Source", "image_url": "Image link", "file": "Downloaded file"})
+        elif run.get("source") == "apify":
             sheet = create_unique_sheet(workbook, "LinkedIn Profile")
             records = run.get("records", [])
             append_records(sheet, [record for record in records if isinstance(record, dict)])
@@ -624,6 +639,47 @@ async def download_workbook(session_id: str):
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": 'attachment; filename="privacyguard-results.xlsx"'},
     )
+
+
+@app.get("/api/results/{session_id}/instagram-images")
+def download_instagram_images(session_id: str):
+    session = session_store.get(session_id)
+    if session is None:
+        raise HTTPException(404, "Transient session not found")
+    root = Path(__file__).resolve().parents[2]
+    session_key = hashlib.sha256(session_id.encode()).hexdigest()[:20]
+    session_root = (root / "fb_output" / "sessions" / session_key / "instagram").resolve()
+    bundle = TemporaryFile()
+    try:
+        with ZipFile(bundle, "w") as archive:
+            for index, run in enumerate(session.get("agent_runs", []), 1):
+                if run.get("source") != "instagram" or not run.get("image_count"):
+                    continue
+                output = (root / run["output_file"]).resolve().parent
+                images = (output / "images").resolve()
+                if session_root not in output.parents or images.parent != output:
+                    continue
+                for row in run["images"]:
+                    if not row.get("file"):
+                        continue
+                    image = (output / row["file"]).resolve()
+                    if image.parent == images and image.is_file():
+                        archive.write(image, arcname=f"instagram-{index}/images/{image.name}")
+            count = len(archive.namelist())
+        if not count:
+            raise HTTPException(404, "No Instagram images are available to download.")
+        bundle.seek(0)
+    except BaseException:
+        bundle.close()
+        raise
+
+    def chunks():
+        with bundle:
+            while data := bundle.read(64 * 1024):
+                yield data
+
+    return StreamingResponse(chunks(), media_type="application/zip",
+                             headers={"Content-Disposition": 'attachment; filename="instagram-images.zip"'})
 
 
 @app.delete("/api/session/{session_id}")
