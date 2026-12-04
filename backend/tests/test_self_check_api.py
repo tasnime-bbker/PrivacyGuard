@@ -1,0 +1,300 @@
+import asyncio
+import json
+from io import BytesIO
+
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
+
+from app.agents import idcrawl_agent
+from app.main import app
+from app.services.session_store import session_store
+
+
+def test_exposure_search_requires_explicit_consent():
+    with TestClient(app) as client:
+        response = client.post("/api/search/exposure", json={"session_id": "missing", "consent": False})
+
+    assert response.status_code == 403
+
+
+def test_exposure_search_requires_a_session():
+    with TestClient(app) as client:
+        response = client.post("/api/search/exposure", json={"session_id": "missing", "consent": True})
+
+    assert response.status_code == 404
+
+
+def test_exposure_search_stores_findings_in_its_session(monkeypatch):
+    calls = 0
+
+    async def fake_search(identity, on_progress=None):
+        nonlocal calls
+        calls += 1
+        assert identity["email"] == "jordan@example.com"
+        if on_progress:
+            on_progress({"phase": "searching", "message": "Searching submitted email", "percentage": 50})
+        return [{
+            "searched": "jordan@example.com",
+            "searched_type": "email",
+            "category": "other website",
+            "domain": "example.org",
+            "exact_match": True,
+            "title": "Example result",
+            "url": "https://example.org/result",
+            "snippet": "jordan@example.com",
+        }]
+
+    monkeypatch.setattr("app.main.search_self", fake_search)
+    with TestClient(app) as client:
+        created = client.post("/api/identity/verify", json={
+            "name": "Jordan Lee",
+            "email": "jordan@example.com",
+            "phone": "+216 00 000 000",
+        })
+        session_id = created.json()["session_id"]
+        searched = client.post("/api/search/exposure", json={"session_id": session_id, "consent": True})
+        repeated = client.post("/api/search/exposure", json={"session_id": session_id, "consent": True})
+        results = client.get(f"/api/results/{session_id}")
+
+    assert created.json()["verification_status"] == "self_attestation_required"
+    assert searched.status_code == 200
+    assert searched.json()["exact_match_count"] == 1
+    assert repeated.json() == searched.json()
+    assert calls == 1
+    assert results.json()["results"][0]["url"] == "https://example.org/result"
+
+
+def test_background_public_search_starts_once_and_records_completion(monkeypatch):
+    calls = 0
+
+    async def fake_search(identity, on_progress=None):
+        nonlocal calls
+        calls += 1
+        if on_progress:
+            on_progress({
+                "phase": "searching",
+                "message": "Searching submitted name",
+                "percentage": 50,
+                "query_type": "name",
+                "query_index": 1,
+                "query_total": 1,
+                "state": "complete",
+                "result_count": 0,
+            })
+        return [{
+            "searched": identity["name"],
+            "searched_type": "name",
+            "category": "other website",
+            "domain": "example.org",
+            "exact_match": True,
+            "title": "Example result",
+            "url": "https://example.org/result",
+            "snippet": identity["name"],
+        }]
+
+    monkeypatch.setattr("app.main.search_self", fake_search)
+    with TestClient(app) as client:
+        created = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "jordan@example.com"})
+        session_id = created.json()["session_id"]
+        started = client.post("/api/search/exposure/start", json={"session_id": session_id, "consent": True})
+        results = client.post("/api/search/exposure", json={"session_id": session_id, "consent": True})
+        progress = client.get(f"/api/progress/{session_id}")
+        diagnostics = client.get(f"/api/results/{session_id}")
+
+    assert started.status_code == 200
+    assert started.json()["status"] == "started"
+    assert results.json()["findings"][0]["exact_match"] is True
+    assert calls == 1
+    assert {agent["name"] for agent in progress.json()["agents"]} >= {"Serper"}
+    assert diagnostics.json()["search_queries"][0]["result_count"] == 0
+
+
+def test_missing_idcrawl_script_is_reported_as_a_discovery_failure(monkeypatch, tmp_path):
+    monkeypatch.setattr(idcrawl_agent, "_BACKEND_ROOT", tmp_path)
+
+    with TestClient(app) as client:
+        session_id = client.post(
+            "/api/identity/verify", json={"name": "Jordan Lee", "email": "jordan@example.com"}
+        ).json()["session_id"]
+        response = client.post("/api/discovery/idcrawl", json={"session_id": session_id, "authorized_scope": True})
+
+        assert response.status_code == 503
+        assert response.json()["error"]["message"] == "error"
+        assert client.get(f"/api/progress/{session_id}").json()["phase"] == "failed"
+
+
+def test_candidate_discovery_finishes_while_public_search_is_still_running(monkeypatch):
+    candidate = {
+        "id": "linkedin-1",
+        "platform": "LinkedIn",
+        "profile": "https://linkedin.com/in/example",
+        "display_name": "Jordan Lee",
+        "confidence": 95,
+        "status": "needs_confirmation",
+    }
+
+    async def slow_search(identity, on_progress=None):
+        if on_progress:
+            on_progress({
+                "phase": "searching",
+                "message": "Searching submitted name",
+                "percentage": 20,
+                "query_type": "name",
+                "query_index": 1,
+                "query_total": 1,
+                "state": "complete",
+                "result_count": 0,
+            })
+        await asyncio.sleep(0.08)
+        return []
+
+    async def quick_discovery(full_name, session_id, on_progress=None):
+        await asyncio.sleep(0.005)
+        return {"source": "idcrawl", "state": "complete", "candidates": [candidate], "raw_data": {"sections": {}}}
+
+    monkeypatch.setattr("app.main.search_self", slow_search)
+    monkeypatch.setattr("app.main.discover_idcrawl", quick_discovery)
+    with TestClient(app) as client:
+        created = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "jordan@example.com"})
+        session_id = created.json()["session_id"]
+        started = client.post("/api/search/exposure/start", json={"session_id": session_id, "consent": True})
+        discovered = client.post("/api/discovery/idcrawl", json={"session_id": session_id, "authorized_scope": True})
+        progress = client.get(f"/api/progress/{session_id}")
+        completed = client.post("/api/search/exposure", json={"session_id": session_id, "consent": True})
+
+    assert started.status_code == 200
+    assert discovered.json()["candidates"] == [candidate]
+    assert progress.json()["agents"]
+    assert completed.json()["findings"] == []
+
+
+def test_platform_agents_receive_only_session_discovered_and_confirmed_profiles(monkeypatch):
+    candidate = {
+        "id": "facebook-account-1",
+        "platform": "Facebook",
+        "profile": "https://www.facebook.com/example-self",
+        "display_name": "Jordan Lee",
+        "confidence": 95,
+        "status": "needs_confirmation",
+    }
+    calls = []
+
+    async def fake_discover(full_name, session_id, on_progress=None):
+        assert full_name == "Jordan Lee"
+        assert session_id
+        if on_progress:
+            on_progress({"phase": "complete", "message": "Found one profile", "percentage": 100})
+        return {"source": "idcrawl", "state": "complete", "candidates": [candidate]}
+
+    async def fake_platforms(selected, allowed, session_id, on_progress=None):
+        calls.append((selected, allowed, session_id))
+        if on_progress:
+            on_progress({"agent": "Facebook scraper", "state": "complete", "message": "Done", "percentage": 75})
+        return [{"source": "facebook", "platform": "Facebook", "state": "complete"}]
+
+    monkeypatch.setattr("app.main.discover_idcrawl", fake_discover)
+    monkeypatch.setattr("app.main.run_platforms", fake_platforms)
+    with TestClient(app) as client:
+        created = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "jordan@example.com"})
+        session_id = created.json()["session_id"]
+        denied = client.post("/api/discovery/idcrawl", json={"session_id": session_id, "authorized_scope": False})
+        discovered = client.post("/api/discovery/idcrawl", json={"session_id": session_id, "authorized_scope": True})
+        rejected = client.post("/api/candidates/confirm", json={
+            "session_id": session_id,
+            "candidate_ids": ["not-discovered"],
+            "authorized_scope_confirmed": True,
+        })
+        confirmed = client.post("/api/candidates/confirm", json={
+            "session_id": session_id,
+            "candidate_ids": [candidate["id"]],
+            "authorized_scope_confirmed": True,
+        })
+        ran = client.post("/api/search/platforms", json={
+            "session_id": session_id,
+            "allowed_platform_ids": ["Facebook"],
+        })
+        progress = client.get(f"/api/progress/{session_id}")
+
+    assert denied.status_code == 403
+    assert discovered.json()["candidates"] == [candidate]
+    assert rejected.status_code == 400
+    assert confirmed.json()["ownership_status"] == "self_attested"
+    assert ran.json()["runs"][0]["state"] == "complete"
+    assert calls == [([candidate], ["Facebook"], session_id)]
+    assert progress.json()["phase"] == "platform_agents_complete"
+    assert progress.json()["agents"][0]["state"] == "complete"
+
+
+def test_confirmation_prunes_unconfirmed_idcrawl_accounts(monkeypatch, tmp_path):
+    monkeypatch.setattr(idcrawl_agent, "_WORKSPACE_ROOT", tmp_path)
+    chosen = "https://m.facebook.com/chosen.user/"
+    other = "https://www.facebook.com/other.user"
+    post = "https://www.facebook.com/chosen.user/posts/1"
+    raw = {
+        "profiles": [
+            {"platform": "Facebook", "url": chosen},
+            {"platform": "Facebook", "url": other},
+        ],
+        "profileLinks": {"Facebook": [{"url": post}, {"url": f"{other}/posts/2"}]},
+        "sections": {
+            "Facebook": {"items": [{"handle": "other.user"}, {"handle": "chosen.user"}]},
+            "Images": {"items": [{"caption": "Public image result"}]},
+        },
+    }
+
+    with TestClient(app) as client:
+        session_id = client.post(
+            "/api/identity/verify", json={"name": "Jordan Lee", "email": "jordan@example.com"}
+        ).json()["session_id"]
+        session = session_store.get(session_id)
+        session["candidates"] = [
+            {"id": "chosen", "platform": "Facebook", "profile": chosen, "display_name": "Jordan Lee"},
+            {"id": "other", "platform": "Facebook", "profile": other, "display_name": "Another Jordan Lee"},
+        ]
+        session["idcrawl_data"] = raw
+        output = idcrawl_agent._session_output(session_id)
+        output.mkdir(parents=True)
+        parsed = output / "parse-idcrawl-results.json"
+        parsed.write_text(json.dumps(raw), encoding="utf-8")
+        for name in ("idcrawl-raw.json", "before-submit.png", "debug.png"):
+            (output / name).write_text(other, encoding="utf-8")
+
+        payload = {
+            "session_id": session_id,
+            "candidate_ids": ["chosen"],
+            "authorized_scope_confirmed": True,
+        }
+        assert client.post("/api/candidates/confirm", json=payload).status_code == 200
+        assert client.post("/api/candidates/confirm", json=payload).status_code == 200
+
+        data = session["idcrawl_data"]
+        assert [candidate["id"] for candidate in session["candidates"]] == ["chosen"]
+        assert data["profiles"] == [raw["profiles"][0]]
+        assert data["interactions"] == [{"url": post, "platform": "Facebook"}]
+        assert data["sections"]["Facebook"]["items"] == [{"handle": "chosen.user"}]
+        assert data["sections"]["Images"] == raw["sections"]["Images"]
+        assert json.loads(parsed.read_text(encoding="utf-8")) == data
+        assert list(output.iterdir()) == [parsed]
+
+
+def test_workbook_export_keeps_each_source_on_its_own_sheet():
+    with TestClient(app) as client:
+        created = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "jordan@example.com"})
+        session_id = created.json()["session_id"]
+        session = session_store.get(session_id)
+        session["candidates"] = [{"platform": "LinkedIn", "profile": "https://linkedin.com/in/example"}]
+        session["idcrawl_data"] = {"sections": {
+            "LinkedIn": {"items": [{"name": "Jordan Lee"}]},
+            "Images": {"items": [{"caption": "Public image result", "source": "example.org"}]},
+        }}
+        session["results"] = [{"domain": "example.org", "title": "Example"}]
+        session["search_completed"] = True
+        session["agent_runs"] = [
+            {"source": "apify", "platform": "LinkedIn", "state": "complete", "record_count": 1, "records": [{"name": "Jordan Lee"}]},
+            {"source": "facebook", "platform": "Facebook", "state": "complete", "profile_data": {"name": "Jordan Lee"}},
+        ]
+        response = client.get(f"/api/results/{session_id}/workbook")
+
+    workbook = load_workbook(BytesIO(response.content), read_only=True)
+    assert response.status_code == 200
+    assert {"Summary", "IDCrawl Candidates", "IDCrawl Images", "Serper Search", "LinkedIn Apify", "Facebook Profile"}.issubset(workbook.sheetnames)

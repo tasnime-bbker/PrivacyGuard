@@ -1,5 +1,5 @@
 # ------------------------------------------------------------------ #
-# Secrets & environnement — NE JAMAIS committer (voir .env.example)
+# Secrets et environnement - NE JAMAIS committer (voir .env.example)
 # ------------------------------------------------------------------ #
 .env
 .env.*
@@ -13,7 +13,7 @@ infra/vault/data/
 infra/vault/*.hcl.local
 
 # ------------------------------------------------------------------ #
-# Sécurité PrivacyGuard — données personnelles JAMAIS versionnées
+# Securite PrivacyGuard - donnees personnelles JAMAIS versionnees
 # Table de correspondance du masquage + captures brutes (en clair)
 # ------------------------------------------------------------------ #
 *.mapping
@@ -24,12 +24,39 @@ raw-captures/
 *.raw
 captures/
 pii/
-# fixtures contenant de VRAIES données (seules les synthétiques sont suivies)
+# fixtures contenant de VRAIES donnees (seules les synthetiques sont suivies)
 fixtures/real/
 fixtures/**/*.real.*
 
 # ------------------------------------------------------------------ #
-# Modèles Ollama / LLM locaux (volumineux, hors dépôt)
+# Sessions et profils de navigateur - contiennent des identifiants
+# ------------------------------------------------------------------ #
+fb_cookies.json
+fb_chrome_profile/
+apify-profile/
+gs_cache/
+
+# ------------------------------------------------------------------ #
+# Sorties de collecte et rapports generes
+# ------------------------------------------------------------------ #
+fb_output/
+fb_probe_output/
+/results.json
+/actors.json
+/interactions.json
+/posts.json
+/backend/results.json
+/backend/actors.json
+/backend/interactions.json
+/backend/posts.json
+exposure_report.xlsx
+privacyguard-results*.xlsx
+debug-profile.png
+debug-interactions.png
+debug-posts.png
+
+# ------------------------------------------------------------------ #
+# Modeles Ollama / LLM locaux (volumineux, hors depot)
 # ------------------------------------------------------------------ #
 .ollama/
 ollama/

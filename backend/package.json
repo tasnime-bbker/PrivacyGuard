@@ -1,0 +1,11 @@
+{
+  "name": "privacyguard-local-agents",
+  "private": true,
+  "scripts": {
+    "idcrawl": "node scripts/idcrawl.js",
+    "apify:login": "node scripts/apify-ui-run.js --login"
+  },
+  "dependencies": {
+    "playwright": "^1.61.1"
+  }
+}
