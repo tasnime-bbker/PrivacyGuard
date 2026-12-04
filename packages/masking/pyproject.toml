@@ -1,9 +1,10 @@
-# Remplace les donnees personnelles par des jetons REVERSIBLES avant tout envoi a un modele. La table de correspondance vit en memoire et n'est JAMAIS persistee ni versionnee. Chemin sensible. Proprietaires : A, B (2 approbations).
-# Proprietaire : Membres A, B (chemin sensible — 2 approbations). Configuration outillage uniquement (squelette).
+# Moteur de masquage réversible en trois couches (ADR-0003). La table de
+# correspondance vit en mémoire et n'est JAMAIS persistée ni versionnée.
+# Chemin sensible. Propriétaires : A, B (2 approbations).
 [project]
 name = "pg-masking"
-version = "0.0.0"
-description = "Remplace les donnees personnelles par des jetons REVERSIBLES avant tout envoi a un modele. La table de correspondance vit en memoire et n'est JAMAIS persistee ni versionnee. Chemin sensible. Proprietaires : A, B (2 approbations)."
+version = "0.1.0"
+description = "Masquage réversible des données personnelles (trois couches) avant envoi à un modèle."
 requires-python = ">=3.11"
 
 [tool.ruff]
@@ -13,15 +14,13 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 
+# La couverture est VOLONTAIREMENT désactivée pour ce paquet : le traceur de
+# coverage (C comme Python) fait planter la désérialisation des poids PyTorch de
+# GLiNER (access violation sous Windows). La fiabilité de la suite prime ici sur
+# la mesure de couverture. À réactiver si GLiNER est isolé dans un sous-processus.
 [tool.pytest.ini_options]
-addopts = "-ra --cov=. --cov-report=term-missing --cov-fail-under=0"
+# Capture désactivée (--capture=no) : la capture de sortie de pytest fait planter
+# le chargement natif des poids PyTorch de GLiNER sur Windows (access violation).
+# La fiabilité de la suite prime ici sur la propreté des journaux.
+addopts = "-ra --capture=no"
 testpaths = ["tests"]
-
-[tool.coverage.run]
-branch = true
-omit = ["tests/*"]
-
-[tool.coverage.report]
-# Seuil provisoire a 0 % sur le squelette ; a RELEVER (p. ex. 80) des que du code reel existe.
-fail_under = 0
-show_missing = true

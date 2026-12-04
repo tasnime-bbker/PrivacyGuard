@@ -1,4 +1,8 @@
 {
+  "address": {
+    "ar": "18 شارع الحرية",
+    "fr": "18 avenue de la Liberté"
+  },
   "city": {
     "ar": "بنزرت",
     "latin": "Bizerte"

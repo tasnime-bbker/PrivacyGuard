@@ -1,4 +1,15 @@
-# Dependances d'execution prevues (non epinglees au stade squelette ; a epingler a l'integration).
+# Dépendances d'exécution du moteur de masquage (ADR-0003).
+# Couche 1 (formes fixes) :
 presidio-analyzer
-presidio-anonymizer
 spacy
+# Couche 2 (reconnaissance neuronale) ; gliner installe PyTorch :
+gliner
+# Portillon d'occurrence et couche 3 (comparaison exacte et floue) :
+rapidfuzz
+# Contrat de données (validateur anti-fuite, MaskedDocument) : paquet local
+# packages/contracts_models (pg-contracts-models), installé depuis le dépôt.
+#
+# Modèles à télécharger une fois (hors index PyPI, non épinglés ici) :
+#   python -m spacy download fr_core_news_md
+#   python -m spacy download en_core_web_md
+#   modèle GLiNER : urchade/gliner_multi-v2.1 (cache Hugging Face)

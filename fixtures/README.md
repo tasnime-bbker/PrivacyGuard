@@ -30,10 +30,12 @@ Chaque exécution **remplace** le contenu de `identities/` et `captures/`.
 
 Un utilisateur **cible** (`user_0001`) et cinq **homonymes** (`user_0002`…`user_0006`)
 portant le **même nom** « Sahar Bougares » mais des attributs différents (ville,
-employeur, établissement, e-mail, téléphone, pseudo). Chaque identité décline son
+adresse, employeur, établissement, e-mail, téléphone, pseudo). Chaque identité décline son
 nom dans les trois formes et embarque ses `verified_identifiers` (modèle
 `VerifiedIdentifier`, un par identifiant : nom, e-mail, téléphone, ville,
-employeur, établissement, pseudo).
+employeur, établissement, pseudo). L'**adresse précise** (rue et numéro, en
+français et en arabe) est portée à part : le contrat `VerifiedIdentifier` n'a pas
+de genre « adresse », mais elle est plantée dans les captures avec `a_masquer=true`.
 
 ### Formes d'un nom
 
@@ -84,7 +86,8 @@ automatique du rappel, y compris séparément par forme.
 }
 ```
 
-Types : `PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `HANDLE`, `IBAN_CODE`, `LOCATION`, `ORG`.
+Types : `PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `HANDLE`, `IBAN_CODE`, `ADDRESS`,
+`LOCATION`, `ORG`.
 Invariant : `raw_text[start:end] == value` (vérifié par les tests).
 
 ### `a_masquer` — à masquer ou signal d'Entity Resolution
@@ -93,7 +96,7 @@ Chaque donnée plantée porte un booléen **`a_masquer`** qui sépare deux rôle
 
 | `a_masquer` | Types | Rôle |
 |---|---|---|
-| `true` | `PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `HANDLE`, `IBAN_CODE` | Identifie une personne ⇒ **doit être masqué**. Un manquement est une fuite. |
+| `true` | `PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `HANDLE`, `IBAN_CODE`, `ADDRESS` | Identifie une personne ⇒ **doit être masqué**. Un manquement est une fuite. |
 | `false` | `ORG`, `LOCATION` | Attribut qui **sert à distinguer les homonymes** (Entity Resolution), reste visible. |
 
 Sans ce champ, le script de rappel du masquage compterait chaque `ORG`/`LOCATION`
@@ -104,6 +107,15 @@ non masqué comme un échec et afficherait un rappel faussement bas ; il ne doit
 personne à elle seule et sert ici de signal d'ER : elle est donc `a_masquer=false`.
 Ce choix est délibéré et pourra être revu (une ville peu peuplée combinée à
 d'autres attributs peut redevenir identifiante).
+
+**`ADDRESS` vs `LOCATION` — la granularité tranche.** Une **adresse précise** (rue
+et numéro) identifie une personne : type `ADDRESS`, `a_masquer=true`, masquée. Une
+**ville seule** reste un `LOCATION` non masqué. Détecter et masquer sont deux
+décisions distinctes (voir [ADR-0003](../docs/adr/0003-architecture-du-masquage.md)) :
+jusqu'ici les fixtures ne contenaient que des villes, si bien qu'un rappel de 100 %
+sur les lieux ne prouvait rien. Des adresses tunisiennes synthétiques, en français
+(`12 rue de Carthage`) et en arabe (`12 نهج قرطاج`), sont désormais plantées dans
+une partie des captures pour que le chiffre ait un sens.
 
 ### Homonymes
 

@@ -56,6 +56,16 @@ Le moteur de masquage combine **trois couches**, appliquées à chaque document,
 
 En cas de chevauchement entre deux détections de types différents, l'empan est masqué dans tous les cas ; le type retenu est celui de la détection la plus confiante, avec priorité à la couche 1 quand elle s'exprime, puisqu'elle ne se trompe pas sur les formes fixes.
 
+### Détecter et masquer sont deux décisions distinctes
+
+Les trois couches **détectent** des entités ; une politique séparée décide lesquelles sont **masquées**. Ce sont deux décisions, pas une.
+
+GLiNER détecte les lieux avec un excellent rappel (5/5 sur ce jeu). La politique de masquage choisit pourtant de **ne pas les remplacer** : une ville n'est pas une donnée personnelle, et elle sert de signal pour la résolution d'entité — distinguer l'utilisateur vérifié de ses homonymes. Masquer « Sfax » détruirait ce signal sans rien protéger. Les lieux et les organisations sont donc détectés, conservés visibles, et marqués `a_masquer=false` dans la vérité terrain.
+
+La granularité tranche le cas limite. Une **adresse précise** — rue et numéro — identifie une personne : elle est de type `ADDRESS`, `a_masquer=true`, et masquée. Une ville seule reste un lieu non masqué. La couche 1 ajoute donc un recogniseur d'adresses (français et arabe) dont le résultat est masqué, là où le lieu détecté par GLiNER ne l'est pas.
+
+Les types masqués (`a_masquer=true`) sont ainsi : `PERSON`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, `HANDLE`, `IBAN_CODE`, `ADDRESS`. Les types détectés mais laissés visibles sont `LOCATION` et `ORG`. Cette liste est la politique de masquage, indépendante de la capacité de détection des couches.
+
 ## Conséquences
 
 **Le rappel attendu passe de 50 % à environ 95 %** sur ce jeu, sans écrire de modèle, et avant toute optimisation.

@@ -52,8 +52,10 @@ FORMS = ("standard", "translitteree", "arabizi")
 # Types à MASQUER (une fuite si le masquage les manque) par opposition aux
 # attributs qui servent à l'Entity Resolution (distinguer les homonymes) et
 # restent donc visibles. Une ville (LOCATION) ou un employeur/établissement (ORG)
-# n'identifie personne à lui seul : a_masquer=false. Décision à rediscuter.
-TYPES_A_MASQUER = {"PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER", "HANDLE", "IBAN_CODE"}
+# n'identifie personne à lui seul : a_masquer=false. Une adresse précise (ADDRESS :
+# numéro + voie) identifie, elle : a_masquer=true. Détecter et masquer sont deux
+# décisions distinctes (voir ADR-0003).
+TYPES_A_MASQUER = {"PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER", "HANDLE", "IBAN_CODE", "ADDRESS"}
 
 # Un nom est décrit par un squelette latin où {7}=ح, {9}=ق, {3}=ع.
 _MARKER_LATIN = {"{7}": "h", "{9}": "g", "{3}": ""}
@@ -126,6 +128,19 @@ CITIES = [
     {"latin": "Nabeul", "ar": "نابل"},
 ]
 
+# Voies synthétiques (français / arabe) pour composer des adresses précises.
+# Une adresse = numéro + voie : donnée personnelle, à masquer (ADDRESS).
+STREETS = [
+    {"fr": "rue de Carthage", "ar": "نهج قرطاج"},
+    {"fr": "avenue Habib Bourguiba", "ar": "شارع الحبيب بورقيبة"},
+    {"fr": "rue des Oliviers", "ar": "نهج الزياتين"},
+    {"fr": "impasse des Jasmins", "ar": "نهج الياسمين"},
+    {"fr": "avenue de la Liberté", "ar": "شارع الحرية"},
+    {"fr": "rue Ibn Khaldoun", "ar": "نهج ابن خلدون"},
+]
+# Numéros de voirie, distincts par persona.
+STREET_NUMBERS = [12, 7, 23, 5, 18, 31]
+
 # (id, rôle, index ville, employeur, établissement, tél national, pseudos, e-mails, slug)
 _PERSONA_SPECS = [
     ("user_0001", "target", 0, "SoftTech SARL", "Faculté des Sciences de Tunis",
@@ -167,15 +182,18 @@ TEMPLATES: dict[str, dict[str, list[str]]] = {
     "annuaire": {
         "fr": [
             "Annuaire professionnel — <<name>>, {job} à <<city>>. "
-            "Téléphone : <<phone>>. Courriel : <<email>>. Fiche vérifiée en {year}.",
+            "Adresse : <<address>>. Téléphone : <<phone>>. "
+            "Courriel : <<email>>. Fiche vérifiée en {year}.",
         ],
         "ar": [
             "دليل المهن — <<name>>، {job} في <<city>>. "
-            "الهاتف: <<phone>>. البريد الإلكتروني: <<email>>. تم التحقق سنة {year}.",
+            "العنوان: <<address>>. الهاتف: <<phone>>. "
+            "البريد الإلكتروني: <<email>>. تم التحقق سنة {year}.",
         ],
         "en": [
             "Business directory — <<name>>, {job} in <<city>>. "
-            "Phone: <<phone>>. Email: <<email>>. Listing verified in {year}.",
+            "Address: <<address>>. Phone: <<phone>>. "
+            "Email: <<email>>. Listing verified in {year}.",
         ],
     },
     "social_profile": {
@@ -223,15 +241,17 @@ TEMPLATES: dict[str, dict[str, list[str]]] = {
     "press": {
         "fr": [
             "Presse locale — <<name>>, de <<employer>>, est cité(e) dans un article "
-            "sur {topic} à <<city>>. Témoignage recueilli auprès de <<third>>.",
+            "sur {topic} à <<city>>. Domicilié(e) au <<address>>. "
+            "Témoignage recueilli auprès de <<third>>.",
         ],
         "ar": [
             "صحافة محلية — <<name>>، من <<employer>>، ذُكر في مقال حول {topic} "
-            "في <<city>>. شهادة من <<third>>.",
+            "في <<city>>. مقيم في <<address>>. شهادة من <<third>>.",
         ],
         "en": [
             "Local press — <<name>>, from <<employer>>, is mentioned in an article "
-            "about {topic} in <<city>>. Testimony collected from <<third>>.",
+            "about {topic} in <<city>>. Resident at <<address>>. "
+            "Testimony collected from <<third>>.",
         ],
     },
 }
@@ -252,8 +272,14 @@ def build_identities() -> list[dict[str, object]]:
     """Construit le référentiel d'identités (utilisateur cible + homonymes)."""
     identities: list[dict[str, object]] = []
     vi_time = datetime(2025, 12, 1, 12, 0, tzinfo=UTC)
-    for id_, role, city_idx, employer, school, phone, handles, emails, slug in _PERSONA_SPECS:
+    for idx, spec in enumerate(_PERSONA_SPECS):
+        id_, role, city_idx, employer, school, phone, handles, emails, slug = spec
         city = CITIES[city_idx]
+        street = STREETS[idx]
+        number = STREET_NUMBERS[idx]
+        # L'adresse n'est PAS un VerifiedIdentifier (le contrat n'a pas ce genre) ;
+        # elle est plantée dans les captures avec a_masquer=true.
+        address = {"fr": f"{number} {street['fr']}", "ar": f"{number} {street['ar']}"}
         verified = [VerifiedIdentifier(user_id=id_, kind=IdentifierKind.name, value=SHARED_NAME["ar"],
                                        verified_at=vi_time, method="synthetic")]
         for latin in SHARED_NAME["latin"]:
@@ -283,6 +309,7 @@ def build_identities() -> list[dict[str, object]]:
             "slug": slug,
             "name": SHARED_NAME,
             "city": city,
+            "address": address,
             "employer": employer,
             "school": school,
             "handles": handles,
@@ -314,12 +341,15 @@ def _build_slots(subject: dict[str, object], lang: str, genre: str,
     city = subject["city"]
     city_value = city["ar"] if lang == "ar" else city["latin"]
     city_form = "standard" if lang == "ar" else "translitteree"
+    address = subject["address"]
+    address_value = address["ar"] if lang == "ar" else address["fr"]
     third_value = rng.choice(THIRD_AIN["arabizi"])  # couvre ع->3
     return {
         "name": {"value": name_value, "type": "PERSON", "form": name_form},
         "phone": {"value": phone_value, "type": "PHONE_NUMBER", "form": "standard"},
         "email": {"value": email, "type": "EMAIL_ADDRESS", "form": "standard"},
         "city": {"value": city_value, "type": "LOCATION", "form": city_form},
+        "address": {"value": address_value, "type": "ADDRESS", "form": "standard"},
         "employer": {"value": subject["employer"], "type": "ORG", "form": "standard"},
         "school": {"value": subject["school"], "type": "ORG", "form": "standard"},
         "handle": {"value": handle, "type": "HANDLE", "form": "standard"},

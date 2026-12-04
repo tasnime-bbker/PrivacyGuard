@@ -82,7 +82,7 @@ def test_ground_truth_positions_match(tmp_path: Path) -> None:
 
 def test_a_masquer_flag_matches_type(tmp_path: Path) -> None:
     gen.generate(42, tmp_path, 40)
-    to_mask = {"PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER", "HANDLE", "IBAN_CODE"}
+    to_mask = gen.TYPES_A_MASQUER
     truths = sorted((tmp_path / "captures").glob("*.truth.json"))
     assert truths
     seen_true = seen_false = False
@@ -92,6 +92,23 @@ def test_a_masquer_flag_matches_type(tmp_path: Path) -> None:
             seen_true |= item["a_masquer"]
             seen_false |= not item["a_masquer"]
     assert seen_true and seen_false  # les deux cas sont réellement présents
+
+
+def test_address_planted_fr_and_ar(tmp_path: Path) -> None:
+    # Une adresse précise (numéro + voie) est une donnée à masquer (a_masquer=true),
+    # plantée en français et en arabe dans une partie des captures.
+    gen.generate(42, tmp_path, 220)
+    langs_with_address = set()
+    count = 0
+    for truth_path in sorted((tmp_path / "captures").glob("*.truth.json")):
+        truth = _load(truth_path)
+        for item in truth["planted"]:
+            if item["type"] == "ADDRESS":
+                assert item["a_masquer"] is True
+                langs_with_address.add(truth["lang"])
+                count += 1
+    assert count >= 20, "trop peu d'adresses plantées"
+    assert {"fr", "ar"} <= langs_with_address
 
 
 # --- Homonymes et volume -----------------------------------------------------
