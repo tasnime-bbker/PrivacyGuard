@@ -8,7 +8,7 @@
 
 ## Contexte et problème
 
-Le chantier B0 implémente `packages/llm_gateway/`, seule porte du projet vers un modèle de langage. Un squelette de ce paquet avait été committé en amont — signatures et docstrings, sans logique. En écrivant le corps, deux écarts avec ce squelette se sont imposés. Cet ADR les fige, car le paquet est co-détenu A et B et chaque appelant futur (B2, B4, B6, B7) dépendra de cette interface.
+Le chantier B0 implémente `backend/app/llm_gateway/`, seule porte du projet vers un modèle de langage. Un squelette de ce paquet avait été committé en amont — signatures et docstrings, sans logique. En écrivant le corps, deux écarts avec ce squelette se sont imposés. Cet ADR les fige, car le paquet est co-détenu A et B et chaque appelant futur (B2, B4, B6, B7) dépendra de cette interface.
 
 Il ne s'agit pas de rediscuter le choix du modèle : il est tranché en ADR-0002 (qwen2.5:7b via Ollama, température 0, graine 42, sortie JSON forcée, un seul appel par message). Cet ADR porte uniquement sur l'**interface** de la passerelle et sa **mise en œuvre**.
 
@@ -36,20 +36,20 @@ La politique est volontairement minimale — **une seule** nouvelle tentative, s
 
 **Validation : `pydantic`, pas `jsonschema`.**
 
-Le dépôt valide avec `pydantic` : `packages/contracts_models` définit les modèles, et `contracts/jsonschema/*.json` en est **exporté** (`export_schemas.py`). Aucun code du dépôt n'importe `jsonschema` et il n'est déclaré nulle part. Réutiliser `pydantic` — déjà présent — respecte la consigne « aucune dépendance nouvelle » et aligne la passerelle sur les contrats du projet. Le `schema` attendu est donc un **modèle pydantic**, dont `model_json_schema()` sert aussi à contraindre Ollama.
+Le dépôt valide avec `pydantic` : `backend/app/contracts_models` définit les modèles, et `contracts/jsonschema/*.json` en est **exporté** (`export_schemas.py`). Aucun code du dépôt n'importe `jsonschema` et il n'est déclaré nulle part. Réutiliser `pydantic` — déjà présent — respecte la consigne « aucune dépendance nouvelle » et aligne la passerelle sur les contrats du projet. Le `schema` attendu est donc un **modèle pydantic**, dont `model_json_schema()` sert aussi à contraindre Ollama.
 
 **Rejet sans boucle.** Conformément à ADR-0002 (« rejeter sans réessai infini ce qui reste non conforme »), une sortie non conforme au schéma n'est **jamais** une occasion de relancer le modèle : elle lève `SortieNonConforme`. La reprise ne concerne que le transport, pas le contenu.
 
 ## Conséquences
 
 - Les appelants utilisent `interroger_modele_valide` avec un modèle pydantic décrivant leur sortie attendue (par ex. un modèle de `contracts_models`). `interroger_modele` reste disponible pour les cas qui veulent gérer la sortie eux-mêmes.
-- `packages/llm_gateway/requirements.txt` déclare `pydantic` (dépendance existante du dépôt) et rien d'autre ; `httpx`, `tenacity` et `jsonschema` ne sont pas introduits.
+- Les dépendances de la passerelle se réduisent à `pydantic` (déjà présent dans `backend/requirements.txt`) ; `httpx`, `tenacity` et `jsonschema` ne sont pas introduits. Depuis la réorganisation (ADR-0005), elles ne sont plus déclarées dans un `requirements.txt` propre au paquet.
 - Le squelette `gateway.py` et son test placeholder sont supprimés (rien ne les importait).
 - Le paquet est co-détenu A et B : ces choix passent en revue à deux approbations.
 
 ## Limite assumée et datée — l'injection de prompt n'est pas encore traitée
 
-La défense contre l'**injection de prompt** n'est **pas** mise en œuvre dans B0 à la date de cet ADR (2026-12-04). La passerelle transmet le prompt tel quel ; elle suppose que l'entrée est déjà masquée (responsabilité de `packages/masking`, en amont) mais ne se défend pas contre un contenu hostile cherchant à détourner la consigne.
+La défense contre l'**injection de prompt** n'est **pas** mise en œuvre dans B0 à la date de cet ADR (2026-12-04). La passerelle transmet le prompt tel quel ; elle suppose que l'entrée est déjà masquée (responsabilité de `backend/app/masking`, en amont) mais ne se défend pas contre un contenu hostile cherchant à détourner la consigne.
 
 Ce traitement relèvera du chantier **B2** : **délimiteurs** encadrant le contenu non fiable et **consigne système** explicite isolant les instructions des données. C'est une limite **assumée et datée**, consignée ici pour qu'elle soit traitée au bon endroit, pas un oubli.
 

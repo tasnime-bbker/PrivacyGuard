@@ -2,7 +2,7 @@
 """Générateur de données synthétiques — fixtures PrivacyGuard. Propriétaire : B.
 
 Produit des identités synthétiques et des captures (objets RawCapture valides au
-regard de packages/contracts_models) accompagnées de leur VÉRITÉ TERRAIN, pour
+regard de backend/app/contracts_models) accompagnées de leur VÉRITÉ TERRAIN, pour
 mesurer automatiquement le rappel du moteur de masquage à trois couches
 (voir docs/adr/0003-architecture-du-masquage.md).
 
@@ -30,9 +30,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "packages"))
+sys.path.insert(0, str(ROOT / "backend"))
 
-from contracts_models import (  # noqa: E402
+from app.contracts_models import (  # noqa: E402
     CaptureMode,
     CaptureSource,
     IdentifierKind,

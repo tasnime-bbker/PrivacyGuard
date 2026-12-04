@@ -1,0 +1,32 @@
+# Outillage des paquets Python d'exécution rejoints au backend lors de la
+# réorganisation du dépôt (ADR-0005) : contracts_models, masking et llm_gateway,
+# déplacés de packages/ vers backend/app/. UNE SEULE configuration ruff pour ces
+# trois paquets, en remplacement de leurs pyproject.toml individuels.
+#
+# masking et llm_gateway sont des CHEMINS SENSIBLES : propriétaires A + B, deux
+# approbations (voir .github/CODEOWNERS, à mettre à jour par A après le déplacement).
+#
+# Portée VOLONTAIREMENT limitée (« include ») au code déplacé : le reste de
+# backend/ (main.py, agents/, services/, tests/) n'est pas concerné par ce lint,
+# pour ne pas imposer de règles au code existant (décision B, réorganisation). Les
+# squelettes er/persona/risk/simulation_engine gardent leur propre pyproject tant
+# qu'ils n'ont pas de code réel.
+#
+# pytest n'est PAS configuré ici : la suite masking exige --capture=no (plantage
+# natif GLiNER sous capture de sortie). On lance donc les suites explicitement
+# depuis backend/ : python -m pytest app/<paquet>/tests [--capture=no].
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+include = [
+    "app/contracts_models/**/*.py",
+    "app/masking/**/*.py",
+    "app/llm_gateway/**/*.py",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+# app/ est le code de premier niveau : garantit un regroupement d'imports stable.
+known-first-party = ["app"]

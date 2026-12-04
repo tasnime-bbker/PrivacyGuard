@@ -1,5 +1,0 @@
-# Outils de développement et de test (la passerelle elle-même n'a aucune
-# dépendance d'exécution). Les tests simulent la couche HTTP : Ollama n'est pas
-# requis pour les lancer.
-pytest
-ruff

@@ -20,11 +20,11 @@ Pile technique : **FastAPI** (Python 3.11), **Next.js**, **Supabase** (PostgreSQ
 | Membre | Rôle | Périmètre principal |
 |--------|------|---------------------|
 | **A** | Plateforme, confiance et collecte | `services/{api,collector,connectors,safe_inspect,remediation}`, `services/guardian` (avec B), `infra/`, `tools/trace`, `migrations/a`, `docs/security`, `docs/traceability`, `.github/` |
-| **B** (moi) | IA, pipeline de confidentialité et évaluation | `services/analysis`, `packages/{er,persona,risk,simulation_engine}`, `eval/`, `fixtures/`, `migrations/b`, `docs/evaluation` |
+| **B** (moi) | IA, pipeline de confidentialité et évaluation | `services/analysis`, `backend/app/{er,persona,risk,simulation_engine}`, `eval/`, `fixtures/`, `migrations/b`, `docs/evaluation` |
 | **C** | Produit, sensibilisation et conformité | `apps/`, `services/{letters,reports,form_analyzer,tutor,simulation_delivery}`, `packages/{ui,api-client}`, `migrations/c`, `docs/{ethics,dpia,legal,register}` |
 
 **Chemins partagés (double revue A + B) :** `services/guardian/` (contrôleur de politique),
-`packages/masking/`, `packages/llm_gateway/`. **Contrats (triple revue A + B + C) :** `contracts/`.
+`backend/app/masking/`, `backend/app/llm_gateway/`. **Contrats (triple revue A + B + C) :** `contracts/`.
 L'autorité par chemin est définie dans [`.github/CODEOWNERS`](.github/CODEOWNERS) et chaque
 dossier porte un `README.md` d'une ligne précisant son but et son propriétaire.
 
@@ -116,7 +116,8 @@ privacyguard-ai/
 ├─ services/       12 services à plat :
 │                  api·collector·connectors·safe_inspect·remediation (A), guardian (A·B),
 │                  analysis (B), letters·reports·form_analyzer·tutor·simulation_delivery (C)
-├─ packages/       masking·llm_gateway (A·B), er·persona·risk·simulation_engine (B), ui·api-client (C)
+├─ backend/app/    contracts_models·masking·llm_gateway·er·persona·risk·simulation_engine (B ; masking·llm_gateway A·B)
+├─ packages/       ui·api-client (C)
 ├─ migrations/     a (A), b (B), c (C)  — Alembic
 ├─ eval/           datasets, metrics, reports                            (B)
 ├─ fixtures/       personas/pages/.eml synthétiques                      (B)

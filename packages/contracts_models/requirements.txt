@@ -1,2 +1,0 @@
-# Dependances d'execution du paquet de contrats.
-pydantic>=2.6,<3

@@ -130,7 +130,7 @@ décompte exact.
 
 ```bash
 cd fixtures
-pip install -r ../packages/contracts_models/requirements-dev.txt
+pip install -r ../backend/requirements.txt
 ruff check .
 pytest
 ```

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from contracts_models import RawCapture
+from app.contracts_models import RawCapture
 
 import generer_fixtures as gen
 

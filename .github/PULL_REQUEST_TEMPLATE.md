@@ -26,7 +26,7 @@
 ## Revue & propriétaires (CODEOWNERS)
 
 - [ ] Le·s propriétaire·s du/des chemin(s) sont demandés en revue
-- [ ] Chemin sensible (`services/guardian`, `packages/masking`, `packages/llm_gateway`) → **2 approbations**
+- [ ] Chemin sensible (`services/guardian`, `backend/app/masking`, `backend/app/llm_gateway`) → **2 approbations**
 - [ ] Changement de `contracts/` → **3 approbations** (A + B + C)
 
 ## Checklist sécurité & conformité (obligatoire)

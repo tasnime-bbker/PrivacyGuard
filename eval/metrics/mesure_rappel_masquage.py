@@ -42,10 +42,10 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "packages"))
+sys.path.insert(0, str(ROOT / "backend"))
 
-from contracts_models import VerifiedIdentifier  # noqa: E402
-from masking import load_gliner, masked_spans, occurrence_gate  # noqa: E402
+from app.contracts_models import VerifiedIdentifier  # noqa: E402
+from app.masking import load_gliner, masked_spans, occurrence_gate  # noqa: E402
 
 FORMS = ("standard", "translitteree", "arabizi")
 
