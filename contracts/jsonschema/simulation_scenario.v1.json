@@ -1,0 +1,16 @@
+{
+  "$id": "https://privacyguard.local/contracts/simulation_scenario.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["id", "scenario_type", "difficulty", "fictional_brand", "subject", "body_text", "simulation_marker", "clues"],
+  "properties": {
+    "id": {"type": "string"},
+    "scenario_type": {"type": "string"},
+    "difficulty": {"type": "integer", "minimum": 1, "maximum": 5},
+    "fictional_brand": {"type": "string"},
+    "subject": {"type": "string"},
+    "body_text": {"type": "string"},
+    "simulation_marker": {"type": "string", "const": "[PRIVACYGUARD-SIMULATION]"},
+    "clues": {"type": "array", "items": {"type": "string"}}
+  }
+}

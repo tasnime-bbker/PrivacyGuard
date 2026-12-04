@@ -1,0 +1,17 @@
+{
+  "$id": "https://privacyguard.local/contracts/raw_capture.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["id", "user_id", "source_url", "domain", "mode", "capture_hash", "text_content", "captured_at"],
+  "properties": {
+    "id": {"type": "string", "format": "uuid"},
+    "user_id": {"type": "string", "format": "uuid"},
+    "source_url": {"type": "string"},
+    "domain": {"type": "string"},
+    "mode": {"enum": ["search_api", "public_page", "export_import", "oauth", "breach_api"]},
+    "capture_hash": {"type": "string"},
+    "text_content": {"type": "string"},
+    "metadata": {"type": "object"},
+    "captured_at": {"type": "string", "format": "date-time"}
+  }
+}

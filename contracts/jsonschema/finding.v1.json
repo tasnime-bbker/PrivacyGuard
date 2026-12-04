@@ -1,0 +1,32 @@
+{
+  "$id": "https://privacyguard.local/contracts/finding.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["id", "user_id", "source", "capture_hash", "category", "severity", "er", "status"],
+  "properties": {
+    "id": {"type": "string", "format": "uuid"},
+    "user_id": {"type": "string", "format": "uuid"},
+    "source": {
+      "type": "object",
+      "required": ["url", "domain", "mode"],
+      "properties": {
+        "url": {"type": "string"},
+        "domain": {"type": "string"},
+        "mode": {"enum": ["search_api", "public_page", "export_import", "oauth", "breach_api"]}
+      }
+    },
+    "capture_hash": {"type": "string", "description": "SHA-256 of encrypted raw capture"},
+    "masked_excerpt": {"type": "string", "description": "Only masked text; never raw PII"},
+    "category": {"enum": ["contact", "identity", "photo", "old_account", "leaked_password", "other"]},
+    "severity": {"enum": ["low", "medium", "high", "critical"]},
+    "er": {
+      "type": "object",
+      "required": ["probability", "signals"],
+      "properties": {
+        "probability": {"type": "number", "minimum": 0, "maximum": 1},
+        "signals": {"type": "object"}
+      }
+    },
+    "status": {"enum": ["new", "to_review", "confirmed", "rejected", "archived", "removed"]}
+  }
+}

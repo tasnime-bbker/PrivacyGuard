@@ -1,0 +1,12 @@
+{
+  "name": "@pg/extension",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.280",
+    "typescript": "^5.7.2"
+  }
+}

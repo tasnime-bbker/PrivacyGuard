@@ -1,0 +1,18 @@
+{
+  "$id": "https://privacyguard.local/contracts/fraud_verdict.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["id", "risk_score", "risk_level", "signals", "explanation", "recommendations", "confidence", "limits"],
+  "properties": {
+    "id": {"type": "string"},
+    "risk_score": {"type": "number", "minimum": 0, "maximum": 100},
+    "risk_level": {"enum": ["low", "moderate", "high", "critical"]},
+    "signals": {"type": "array", "items": {"type": "object"}},
+    "explanation": {"type": "array", "items": {"type": "string"}},
+    "recommendations": {"type": "array", "items": {"type": "string"}},
+    "already_clicked_steps": {"type": "array", "items": {"type": "string"}},
+    "tutor_lesson_id": {"type": "string"},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "limits": {"type": "string"}
+  }
+}
