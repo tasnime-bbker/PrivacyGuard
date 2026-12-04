@@ -1,4 +1,3 @@
-
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
@@ -90,7 +89,8 @@ function profileFromUrl(value) {
   switch (platform) {
     case "Facebook":
       if (first === "profile.php" && /^\d+$/.test(url.searchParams.get("id") || "")) handle = url.searchParams.get("id");
-      else if (first === "people" && parts.length === 3 && /^\d+$/.test(third)) handle = third;
+      else if (first === "people" && parts.length >= 2) handle = /^\d+$/.test(parts[parts.length - 1]) ? parts[parts.length - 1] : second;
+      else if ((first === "p" || first === "public") && parts.length === 2) handle = second; // /p/Name-1000123 and /public/Name
       else if (parts.length === 1 && !["groups", "pages", "watch", "photo", "photos", "posts", "videos", "share", "events", "reels", "people", "public", "login", "search"].includes(first) && !first.endsWith(".php")) handle = first;
       break;
     case "LinkedIn":
@@ -122,6 +122,19 @@ function profileFromUrl(value) {
   return handle ? { platform, handle } : null;
 }
 
+// Last resort for links that IDCrawl lists under its Facebook heading but whose URL shape profileFromUrl() does not know:
+// keep them (as a Facebook profile) instead of silently dropping them.
+function looseFacebookProfile(value) {
+  let url;
+  try { url = new URL(value); } catch { return null; }
+  if (!["https:", "http:"].includes(url.protocol) || url.username) return null;
+  if (siteFor(url.hostname) !== "Facebook") return null;
+  const id = url.searchParams.get("id");
+  const parts = url.pathname.split("/").filter(Boolean).map(decoded);
+  const handle = id || parts[parts.length - 1];
+  return handle ? { platform: "Facebook", handle } : null;
+}
+
 function buildProfiles(links, socialItems, linkedinLines, fullName) {
   const words = fullName.toLowerCase().split(/\s+/).filter(Boolean);
   const last = words[words.length - 1] || "";
@@ -141,7 +154,7 @@ function buildProfiles(links, socialItems, linkedinLines, fullName) {
   };
 
   for (const l of links) {
-    const pf = profileFromUrl(l.url);
+    const pf = profileFromUrl(l.url) || (l.section === "Facebook" ? looseFacebookProfile(l.url) : null);
     if (!pf) continue;
     const key = pf.platform + ":" + pf.handle.toLowerCase();
     const imageUrl = /^https:\/\//i.test(l.imageUrl || "") ? l.imageUrl : null;
@@ -273,6 +286,45 @@ function collectSectionLinks({ sectionNames, platformSections, hosts }) {
   return out;
 }
 
+// Runs INSIDE the browser page. Clicks every "Show more ... (N more)" control that sits under a platform heading
+// (Facebook, Instagram, ...), so the cards hidden behind it are in the page before the links are collected.
+function clickShowMore({ sectionNames, platformSections }) {
+  const RESET = ["Latest Searches", "Popular Searches", "Follow us", "Related Searches"];
+  const MORE = /^Show more\b/i;
+  const norm = (t) => (t || "").replace(/[\u200e\u200f\u202a-\u202e]/g, "").replace(/\s+/g, " ").trim();
+  let current = null;
+  let clicked = 0;
+  for (const el of document.body.querySelectorAll("*")) {
+    if (!el.closest("a")) {
+      const own = norm(Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""));
+      if (sectionNames.includes(own)) { current = own; continue; }
+      if (RESET.includes(own)) { current = null; continue; }
+    }
+    if (!platformSections.includes(current)) continue;
+    if (!MORE.test(norm(el.innerText))) continue;
+    if ([...el.children].some((child) => MORE.test(norm(child.innerText)))) continue; // act on the innermost element only
+    const target = el.closest("button, a, [role='button']") || el;
+    if (target.dataset.pgExpanded || target.disabled || target.offsetParent === null) continue;
+    if (target.tagName === "A" && /^https?:/i.test(target.href || "") && !target.href.includes("idcrawl.com")) continue; // never leave the page
+    target.dataset.pgExpanded = "1";
+    target.click();
+    clicked++;
+  }
+  return clicked;
+}
+
+async function expandShowMore(page) {
+  let total = 0;
+  for (let round = 0; round < 12; round++) {
+    const clicked = await page.evaluate(clickShowMore, { sectionNames: SECTIONS, platformSections: PLATFORM_SECTIONS }).catch(() => 0);
+    if (!clicked) break;
+    total += clicked;
+    await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(900);
+  }
+  console.log(`Expanded ${total} "Show more" control(s) under the platform sections`);
+}
+
 function keepPlatformLinks(all) {
   const kept = all.filter((l) => PLATFORM_SECTIONS.includes(l.section));
   const dropped = {};
@@ -314,11 +366,14 @@ function trackImageRequests(page) {
 }
 
 async function collectProfilesFromPage(page, loaded) {
+  // Open everything hidden behind "Show more (N more)" first, so those cards are part of the page.
+  await expandShowMore(page);
+
   // Let ordinary lazy-loading observers see each visible part of the result page.
   await page.evaluate(async () => {
     const start = window.scrollY;
     const step = Math.max(1, Math.floor(window.innerHeight * 0.85));
-    for (let top = 0, i = 0; i < 45 && top < document.body.scrollHeight; top += step, i++) {
+    for (let top = 0, i = 0; i < 150 && top < document.body.scrollHeight; top += step, i++) {
       window.scrollTo({ top, behavior: "instant" });
       await new Promise((resolve) => setTimeout(resolve, 85));
     }
@@ -496,8 +551,18 @@ async function parseFile(file) {
   }
 
   const socialItems = SOCIAL.flatMap((platform) => out.sections[platform]?.items || []).filter((item) => item.handle);
-  const handleLinks = socialItems.filter((item) => item.url).map((item) => ({ url: item.url, text: item.title }));
+  const handleLinks = socialItems.filter((item) => item.url).map((item) => ({ url: item.url, text: item.title, section: item.platform }));
   out.profiles = buildProfiles([...LINKS, ...handleLinks], socialItems, sections["LinkedIn"] || [], REQUESTED || searchedName || "");
+
+  // Facebook completeness check: what IDCrawl says it has vs. what we kept.
+  const fb = out.sections.Facebook;
+  const fbKept = out.profiles.filter((p) => p.platform === "Facebook").length;
+  if (fb) {
+    out.facebookCheck = { foundOnSite: fb.foundOnSite, textCards: fb.captured, stillHiddenBehindShowMore: fb.hiddenBehindShowMore, profilesKept: fbKept };
+    console.log("Facebook check:", JSON.stringify(out.facebookCheck));
+    if (fb.hiddenBehindShowMore > 0) console.warn(`WARNING: ${fb.hiddenBehindShowMore} Facebook result(s) are still behind "Show more".`);
+    if (fb.foundOnSite != null && fbKept < fb.foundOnSite) console.warn(`WARNING: IDCrawl lists ${fb.foundOnSite} Facebook profile(s) but only ${fbKept} were kept.`);
+  }
   if (LINKS.length) {
     const strongP = out.profiles.filter((x) => x.match === "strong");
     console.log(`\nProfiles: ${out.profiles.length} found, ${strongP.length} match the full name "${REQUESTED || searchedName}":`);
@@ -641,7 +706,7 @@ async function searchIdcrawl(query) {
 
     const raw = {
       query, queryMatchesPage, pageUrl: page.url(), title: await page.title(), links: unique,
-      pageText: (await page.locator("main, body").first().innerText()).slice(0, 60000),
+      pageText: (await page.locator("main, body").first().innerText()).slice(0, 250000),
     };
     fs.writeFileSync(RAW_FILE, JSON.stringify(raw, null, 2));
     reportProgress("parsing", "Search finished; parsing profile candidates", 82);
