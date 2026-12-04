@@ -113,6 +113,7 @@ export default function ResultsPage() {
                 <span className="status-stamp">{runStatuses[run.state]}</span>
               </div>
               {run.profile && <a href={run.profile} target="_blank" rel="noreferrer">View profile</a>}
+              {run.facebookProfileAccess && <p>This Facebook profile is {run.facebookProfileAccess}.</p>}
               {run.recordCount !== undefined && <p>{run.recordCount} items found</p>}
               {profileDetails(run)}
               {run.platform === "LinkedIn" && !run.records?.length && <p>LinkedIn profile details are unavailable.</p>}
@@ -120,13 +121,14 @@ export default function ResultsPage() {
                 <>
                   <h3>LinkedIn interactions</h3>
                   <Table>
-                    <TableHeader><TableRow><TableHeaderCell>Post owner</TableHeaderCell><TableHeaderCell>Post</TableHeaderCell><TableHeaderCell>Interaction</TableHeaderCell></TableRow></TableHeader>
+                    <TableHeader><TableRow><TableHeaderCell>Post owner</TableHeaderCell><TableHeaderCell>Post link</TableHeaderCell><TableHeaderCell>Post caption</TableHeaderCell><TableHeaderCell>Interaction</TableHeaderCell></TableRow></TableHeader>
                     <TableBody>{run.linkedinInteractions.map((interaction, index) => (
                       <TableRow key={index}>
                         <TableCell>{interaction.ownerUrl
                           ? <a href={interaction.ownerUrl} target="_blank" rel="noreferrer">{interaction.ownerName || "LinkedIn profile"}</a>
                           : interaction.ownerName || "Unavailable"}</TableCell>
                         <TableCell>{interaction.postUrl && <a href={interaction.postUrl} target="_blank" rel="noreferrer">View post</a>}</TableCell>
+                        <TableCell style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{interaction.postCaption}</TableCell>
                         <TableCell>{interaction.commentary}</TableCell>
                       </TableRow>
                     ))}</TableBody>

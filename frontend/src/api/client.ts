@@ -95,11 +95,13 @@ function mapLinkedInInteractions(actors: unknown): PlatformAgentRun["linkedinInt
     const post = asRecord(item.post);
     const author = asRecord(post?.author);
     const name = item.post_owner_name ?? author?.name;
+    const postCaption = item.post_caption ?? post?.content;
     const postPaths = ["/posts/", "/feed/update/"];
     return {
       ownerName: typeof name === "string" ? name : undefined,
       ownerUrl: linkedinLink(item.post_owner_linkedin_url ?? author?.linkedinUrl, ["/in/", "/company/", "/school/", "/showcase/"]),
       postUrl: linkedinLink(item.post_linkedin_url ?? post?.linkedinUrl, postPaths) ?? linkedinLink(post?.shareLinkedinUrl, postPaths),
+      postCaption: typeof postCaption === "string" ? postCaption : undefined,
       commentary: typeof item.commentary === "string" ? item.commentary : undefined,
     };
   });
@@ -112,6 +114,7 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
     throw new Error("The API returned an invalid platform-agent status.");
   }
   const previews = item.dork && typeof item.dork === "object" ? record(item.dork).previews : undefined;
+  const access = item.facebook_profile_access;
   return {
     source: string(item.source, "agent source"),
     platform: string(item.platform, "platform"),
@@ -124,6 +127,7 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
       ? item.profile_data as Record<string, unknown>
       : undefined,
     outputFile: typeof item.output_file === "string" ? item.output_file : undefined,
+    facebookProfileAccess: access === "locked" || access === "private" || access === "unavailable" ? access : undefined,
     linkedinInteractions: mapLinkedInInteractions(item.actors),
     linkedinPostComments: Array.isArray(item.linkedin_post_comments) ? item.linkedin_post_comments.map((value) => {
       const comment = record(value);

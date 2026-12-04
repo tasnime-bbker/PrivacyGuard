@@ -31,6 +31,7 @@ export type LinkedInInteraction = {
   ownerName?: string;
   ownerUrl?: string;
   postUrl?: string;
+  postCaption?: string;
   commentary?: string;
 };
 
@@ -52,6 +53,7 @@ export type PlatformAgentRun = {
   records?: unknown[];
   profileData?: Record<string, unknown>;
   outputFile?: string;
+  facebookProfileAccess?: "locked" | "private" | "unavailable";
   facebookPreviews?: FacebookPreview[];
   linkedinInteractions?: LinkedInInteraction[];
   linkedinPostComments?: LinkedInPostComment[];

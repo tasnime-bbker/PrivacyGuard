@@ -20,7 +20,8 @@ from dotenv import load_dotenv
 from .agents.google_dork_agent import ExposureSearchError, search_self
 from .agents.idcrawl_agent import discover as discover_idcrawl, filter_idcrawl_data, prune_session_files
 from .agents.platform_agents import (
-    SCRAPER_PLATFORMS, linkedin_interaction_row, linkedin_post_comment_rows, run_platforms, stop_linkedin_runs,
+    SCRAPER_PLATFORMS, filter_linkedin_post_records, linkedin_interaction_row, linkedin_post_comment_rows,
+    run_platforms, stop_linkedin_runs,
 )
 from .services.preview_cleaner import clean_previews
 from .services.session_store import session_store
@@ -554,8 +555,9 @@ async def download_workbook(session_id: str):
                 if actor.get("key") == "interactions" or actor.get("label") == "LinkedIn Interactions":
                     append_records(actor_sheet, [linkedin_interaction_row(record) for record in actor_records],
                                    link_columns=("post_owner_linkedin_url", "post_linkedin_url"),
-                                   column_labels={"post_owner_name": "Post owner name"})
+                                   column_labels={"post_owner_name": "Post owner name", "post_caption": "Post caption"})
                 elif actor.get("key") == "posts" or actor.get("label") == "LinkedIn Posts":
+                    actor_records = filter_linkedin_post_records(actor_records)
                     append_records(actor_sheet, [record for record in actor_records if record.get("type") != "comment"])
                     comment_sheet = create_unique_sheet(workbook, "LinkedIn Post Comments")
                     append_records(

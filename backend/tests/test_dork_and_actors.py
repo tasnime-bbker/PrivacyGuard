@@ -149,7 +149,13 @@ def test_linkedin_runs_three_actors_and_survives_one_failure(monkeypatch, tmp_pa
     async def fake_run(command, root, environment, timeout, progress_file, on_progress, agent_name, *, stop_file):
         folder = Path(environment["APIFY_OUTPUT_FILE"]).parent
         Path(environment["APIFY_OUTPUT_FILE"]).write_text(json.dumps([{"name": "Me"}]), encoding="utf-8")
-        (folder / "posts.json").write_text(json.dumps([{"text": f"post {i}"} for i in range(30)]), encoding="utf-8")
+        posts = [{"text": f"post {i}"} for i in range(27)] + [
+            {"type": "post", "id": "original"},
+            {"type": "post", "entityId": "repost", "repostedBy": {"name": "Example user"}},
+            {"type": "comment", "postId": "original", "actor": {"name": "Example commenter"}},
+            {"type": "comment", "postId": "repost", "actor": {"name": "Example repost commenter"}},
+        ]
+        (folder / "posts.json").write_text(json.dumps(posts), encoding="utf-8")
         (folder / "actors.json").write_text(json.dumps([
             {"key": "profile", "label": "LinkedIn Profile", "status": "ok", "count": 1, "file": "items.json"},
             {"key": "interactions", "label": "LinkedIn Interactions", "status": "failed", "count": 0, "file": None, "error": "run ended FAILED"},
@@ -159,6 +165,8 @@ def test_linkedin_runs_three_actors_and_survives_one_failure(monkeypatch, tmp_pa
 
     monkeypatch.setattr("app.agents.platform_agents._run", fake_run)
     result = asyncio.run(_run_linkedin({"platform": "LinkedIn", "profile": "https://tn.linkedin.com/in/x"}, "s", tmp_path))
+    assert [comment["commenter_name"] for comment in result["linkedin_post_comments"]] == ["Example commenter"]
+    assert any(post.get("repostedBy") for post in result["actors"][0]["records"])
 
     assert result["state"] == "partial"
     assert result["records"] == [{"name": "Me"}]
@@ -203,6 +211,20 @@ def test_facebook_saves_google_previews_when_profile_scrape_fails(monkeypatch, t
     assert json.loads(saved.read_text(encoding="utf-8"))["previews"] == [preview]
 
 
+def test_facebook_locked_profile_returns_status_without_a_profile_workbook(monkeypatch, tmp_path):
+    (tmp_path / "fb_cookies.json").write_text("[]", encoding="utf-8")
+
+    async def fake_run(command, root, environment, timeout, progress_file, on_progress, agent_name):
+        progress_file.write_text(json.dumps({"phase": "profile_locked"}), encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(platform_agents, "_run", fake_run)
+    result = asyncio.run(_run_facebook({"platform": "Facebook", "profile": CHOSEN}, "s", tmp_path))
+    assert result["facebook_profile_access"] == "locked"
+    assert result["profile_data"] == {"Status": "This Facebook profile is locked."}
+    assert "output_file" not in result
+
+
 def test_workbook_exports_facebook_google_previews():
     with TestClient(app) as client:
         session_id = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "j@example.com"}).json()["session_id"]
@@ -243,11 +265,17 @@ def test_workbook_has_the_new_actor_and_facebook_interaction_sheets():
                   "actor": {"name": "Example commenter"}, "replies": [
                       {"id": "reply1", "commentary": "Thank you", "actor": {"name": "Example reply author"}},
                   ]},
+                 {"type": "post", "id": "repost1", "repostedAt": {"timestamp": 1700000000000},
+                  "text": "Example repost", "commentIds": ["linked-comment"], "comments": [
+                      {"id": "nested-comment", "commentary": "Nested repost comment"},
+                  ]},
+                 {"type": "comment", "id": "flat-comment", "postId": "repost1", "commentary": "Repost comment"},
+                 {"type": "comment", "id": "linked-comment", "commentary": "Repost comment linked by ID"},
              ]},
                         {"label": "LinkedIn Interactions", "records": [
                             {"actor": {"linkedinUrl": "https://www.linkedin.com/in/commenter"},
                              "post": {"author": {"linkedinUrl": "https://www.linkedin.com/company/sample-org", "name": "Sample organization"},
-                                      "linkedinUrl": "https://www.linkedin.com/posts/sample"},
+                                      "linkedinUrl": "https://www.linkedin.com/posts/sample", "content": "Example original caption"},
                              "commentary": "Thank you"},
                             {"actor": {"linkedinUrl": "https://www.linkedin.com/in/commenter"},
                              "post": {"author": {}, "header": {"imageLink": "https://www.linkedin.com/in/commenter"}}},
@@ -266,11 +294,17 @@ def test_workbook_has_the_new_actor_and_facebook_interaction_sheets():
     assert comments.cell(2, columns["Commenter name"]).value == "Example commenter"
     assert comments.cell(3, columns["Commenter name"]).value == "Example reply author"
     assert comments.cell(3, columns["Post"]).hyperlink.target == "https://www.linkedin.com/posts/sample"
+    assert comments.max_row == 3
+    posts = list(book["LinkedIn Posts"].values)
+    assert posts[2][posts[0].index("text")] == "Example repost"
+    assert "comments" not in posts[0] and "commentIds" not in posts[0]
     linkedin = book["LinkedIn Interactions"]
     columns = {cell.value: cell.column for cell in linkedin[1]}
     assert linkedin.cell(2, columns["Post owner name"]).value == "Sample organization"
     assert linkedin.cell(2, columns["post_owner_linkedin_url"]).hyperlink.target == "https://www.linkedin.com/company/sample-org"
     assert linkedin.cell(2, columns["post_linkedin_url"]).hyperlink.target == "https://www.linkedin.com/posts/sample"
+    assert linkedin.cell(2, columns["Post caption"]).value == "Example original caption"
+    assert linkedin.cell(3, columns["Post caption"]).value is None
     assert linkedin.cell(3, columns["post_owner_linkedin_url"]).value is None
     sheet = book["FB Interactions"]
     header = [c.value for c in sheet[1]]

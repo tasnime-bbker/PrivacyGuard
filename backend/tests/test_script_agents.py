@@ -2,11 +2,58 @@ import asyncio
 import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app.agents.idcrawl_agent import _candidate, discover
 from app.agents.platform_agents import _run_linkedin, _valid_profile_url, run_platforms
+from scripts import fb_scraper
+
+
+def test_facebook_timeline_ignores_home_feed_and_other_authors():
+    callbacks = {}
+    page = SimpleNamespace(on=lambda event, callback: callbacks.update({event: callback}))
+    collector = fb_scraper.Collector(timeline=True)
+    fb_scraper.attach(page, collector)
+
+    def receive(query, post_id, actor_id):
+        story = {"post_id": post_id, "creation_time": 1700000000, "actors": [{"id": actor_id}]}
+        callbacks["response"](SimpleNamespace(
+            url="https://www.facebook.com/api/graphql/", status=200,
+            request=SimpleNamespace(headers={"x-fb-friendly-name": query}),
+            text=lambda: json.dumps(story),
+        ))
+
+    receive("CometHomeContentQuery", "home-feed", "123")
+    receive("ProfileCometTimelineFeedRefetchQuery", "other-author", "456")
+    receive("ProfileCometTimelineFeedRefetchQuery", "profile-post", "123")
+    assert "home-feed" not in collector.stories
+    assert [key for key, story in collector.stories.items() if fb_scraper.profile_story(story, {"123"})] == ["profile-post"]
+
+
+@pytest.mark.parametrize(("destination", "notice", "status"), [
+    ("https://www.facebook.com/", "", "profile_unavailable"),
+    ("https://www.facebook.com/example.friend", "", "profile_unavailable"),
+    ("https://www.facebook.com/people/Example/123", "This profile is locked.", "profile_locked"),
+    ("https://www.facebook.com/people/Example/123", "This profile is private.", "profile_private"),
+])
+def test_facebook_timeline_stops_when_redirected_or_restricted(monkeypatch, destination, notice, status):
+    target = "https://www.facebook.com/people/Example/123"
+    closed = []
+    page = SimpleNamespace(
+        url=destination, on=lambda *args: None, goto=lambda *args, **kwargs: None,
+        inner_text=lambda *args, **kwargs: notice, wait_for_function=lambda *args, **kwargs: None,
+        locator=lambda *args: SimpleNamespace(evaluate_all=lambda *args: []),
+        eval_on_selector_all=lambda *args: [], evaluate=lambda *args: notice,
+        is_closed=lambda: bool(closed), close=lambda: closed.append(True),
+    )
+    monkeypatch.setattr(fb_scraper, "new_page", lambda _: page)
+    monkeypatch.setattr(fb_scraper, "scroll_loop", lambda *args: pytest.fail("The scraper must stop before scrolling."))
+    with pytest.raises(fb_scraper.ProfileAccess) as denied:
+        fb_scraper.run_timeline(None, target, [])
+    assert denied.value.state == status
+    assert closed
 
 
 def test_idcrawl_candidates_are_limited_to_supported_profile_hosts():

@@ -77,8 +77,29 @@ def linkedin_interaction_row(record: dict) -> dict:
         "post_owner_name": author.get("name"),
         "post_owner_linkedin_url": owner_url,
         "post_linkedin_url": post_url,
+        "post_caption": post.get("content") if isinstance(post.get("content"), str) else record.get("post_caption"),
     }
     return {**fields, **{key: value for key, value in record.items() if key not in fields}}
+
+
+def filter_linkedin_post_records(records: list[dict]) -> list[dict]:
+    reposts = {
+        index for index, record in enumerate(records)
+        if record.get("type") != "comment" and (record.get("repostedBy") or record.get("repostedAt"))
+    }
+    repost_ids = {str(records[index][key]) for index in reposts for key in ("id", "entityId") if records[index].get(key)}
+    repost_comment_ids = {str(identifier) for index in reposts for identifier in (records[index].get("commentIds") or [])}
+
+    retained = []
+    for index, record in enumerate(records):
+        if record.get("type") == "comment" and (
+            str(record.get("postId")) in repost_ids or str(record.get("id")) in repost_comment_ids
+        ):
+            continue
+        if index in reposts:
+            record = {key: value for key, value in record.items() if key not in {"comments", "commentIds"}}
+        retained.append(record)
+    return retained
 
 
 def linkedin_post_comment_rows(records: list[dict]) -> list[dict]:
@@ -219,6 +240,8 @@ async def _run_linkedin(
         if isinstance(records, list):
             if entry.get("key") == "interactions":
                 records = [linkedin_interaction_row(record) if isinstance(record, dict) else record for record in records]
+            elif entry.get("key") == "posts":
+                records = filter_linkedin_post_records([record for record in records if isinstance(record, dict)])
             extra_actors.append({
                 "key": entry.get("key"),
                 "label": entry.get("label", entry.get("key")),
@@ -259,7 +282,7 @@ async def _collect_facebook_profile(
     script = _SCRIPTS_DIR / "fb_scraper.py"
     python = os.environ.get("FB_SCRAPER_PYTHON") or sys.executable
     progress_file = _session_output(root, session_id, "facebook") / "progress.json"
-    output_dir = _session_output(root, session_id, "facebook-data")
+    output_dir = Path(mkdtemp(dir=_session_output(root, session_id, "facebook-data")))
     progress_file.unlink(missing_ok=True)
     environment = {
         **os.environ,
@@ -276,6 +299,13 @@ async def _collect_facebook_profile(
         [python, str(script), "--account", profile_url], root, environment,
         None, progress_file, on_progress, "Facebook scraper",
     )
+    progress = _load_json(progress_file, {})
+    phase = progress.get("phase")
+    if phase in {"profile_locked", "profile_private", "profile_unavailable"}:
+        access = phase.removeprefix("profile_")
+        message = f"This Facebook profile is {access}."
+        return {"state": "failed", "facebook_profile_access": access, "message": message,
+                "profile_data": {"Status": message}}
     if completed is None or completed.returncode != 0 or not workbook.is_file():
         state, message = "failed", "The Facebook scraper did not finish the profile workbook."
 
