@@ -1,4 +1,7 @@
-# Dependances d'execution prevues (non epinglees au stade squelette ; a epingler a l'integration).
-httpx
+# La passerelle parle à Ollama avec la bibliothèque standard (urllib) : aucun
+# client HTTP tiers. Seule `interroger_modele_valide` a besoin de pydantic, pour
+# valider la sortie contre un schéma — pydantic est DÉJÀ utilisé par le dépôt
+# (packages/contracts_models, source des schémas de contracts/jsonschema). Aucune
+# dépendance NOUVELLE n'est introduite. Ollama et le modèle qwen2.5:7b doivent
+# être installés et lancés séparément pour un usage réel (voir README).
 pydantic
-tenacity

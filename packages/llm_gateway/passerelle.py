@@ -1,0 +1,233 @@
+"""Passerelle vers le modèle de langage local (Ollama) — chantier B0.
+
+Expose une fonction unique, `interroger_modele`, qui envoie un prompt au modèle
+local et renvoie sa réponse BRUTE (le texte du modèle, non analysé). Les valeurs
+par défaut sont celles de la décision ADR-0002 (qwen2.5:7b, température 0, graine
+42, sortie JSON forcée, un seul appel au modèle par message).
+
+Politique de reprise :
+- une seule nouvelle tentative sur erreur réseau, délai dépassé ou erreur serveur
+  5xx (toutes passagères) ;
+- aucune reprise sur une erreur 4xx (modèle absent, requête invalide) : la faute
+  vient de l'appel, pas du serveur ;
+- aucune reprise sur un contenu mal formé : valider la sortie (JSON, schéma) est
+  le rôle de l'appelant.
+
+Journalisation : le modèle, la durée et le numéro de tentative — JAMAIS le contenu
+d'un prompt ni d'une réponse.
+
+Noms de variables et d'API en français (convention du chantier B0).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+import urllib.error
+import urllib.request
+from typing import TypeVar
+
+from pydantic import BaseModel, ValidationError
+
+# Validation par pydantic, déjà utilisé par le dépôt (packages/contracts_models,
+# source des schémas de contracts/jsonschema). Aucune dépendance nouvelle.
+_ModeleSortie = TypeVar("_ModeleSortie", bound=BaseModel)
+
+# Valeurs par défaut — décision ADR-0002, non rediscutée ici.
+MODELE_DEFAUT = "qwen2.5:7b"
+TEMPERATURE_DEFAUT = 0.0
+GRAINE_DEFAUT = 42
+HOTE_DEFAUT = "http://localhost:11434"
+FORMAT_DEFAUT: str | dict | None = "json"  # sortie JSON forcée au niveau de l'API Ollama
+# Garde-fou contre un processus bloqué, PAS un engagement de performance : le
+# budget de 30 s par message (cahier des charges) est à la charge de l'appelant.
+DELAI_DEFAUT_S = 60.0
+
+_journal = logging.getLogger("llm_gateway")
+
+
+class ErreurPasserelle(RuntimeError):
+    """Base de toutes les erreurs de la passerelle."""
+
+
+class ModeleIndisponible(ErreurPasserelle):
+    """Ollama répond par une erreur 4xx (modèle absent, requête invalide). Aucune reprise."""
+
+
+class ErreurServeur(ErreurPasserelle):
+    """Ollama répond par une erreur 5xx, y compris après l'unique reprise."""
+
+
+class DelaiDepasse(ErreurPasserelle):
+    """Délai d'attente dépassé, y compris après l'unique reprise."""
+
+
+class ErreurReseau(ErreurPasserelle):
+    """Connexion à Ollama impossible, y compris après l'unique reprise."""
+
+
+class SortieNonConforme(ErreurPasserelle):
+    """La sortie du modèle n'est pas un JSON conforme au schéma attendu. Aucune relance."""
+
+
+# Erreurs passagères : une nouvelle tentative peut réussir.
+_ERREURS_REPRISE = (ErreurServeur, DelaiDepasse, ErreurReseau)
+
+
+def _construire_charge(
+    prompt: str,
+    systeme: str | None,
+    modele: str,
+    temperature: float,
+    graine: int,
+    format_reponse: str | dict | None,
+) -> dict:
+    """Construit la charge utile de /api/chat (messages + options déterministes)."""
+    messages = []
+    if systeme:
+        messages.append({"role": "system", "content": systeme})
+    messages.append({"role": "user", "content": prompt})
+    charge: dict = {
+        "model": modele,
+        "messages": messages,
+        "stream": False,
+        "options": {"temperature": temperature, "seed": graine},
+    }
+    if format_reponse is not None:
+        charge["format"] = format_reponse
+    return charge
+
+
+def _detail_court(exc: urllib.error.HTTPError) -> str:
+    """Court extrait de l'erreur HTTP, pour le message d'exception (jamais journalisé)."""
+    try:
+        corps = exc.read().decode("utf-8", "replace").strip()
+    except (OSError, ValueError):
+        corps = ""
+    return corps[:200] if corps else f"{exc.code} {exc.msg}"
+
+
+def _appel_unique(url: str, donnees: bytes, delai_s: float) -> str:
+    """Un seul appel HTTP à Ollama. Renvoie le contenu brut, ou lève une erreur typée."""
+    requete = urllib.request.Request(
+        url, data=donnees, headers={"Content-Type": "application/json"}
+    )
+    try:
+        with urllib.request.urlopen(requete, timeout=delai_s) as reponse:
+            corps = reponse.read()
+    except urllib.error.HTTPError as exc:
+        detail = _detail_court(exc)
+        # 4xx : la faute vient de l'appel (modèle absent, requête invalide).
+        if 400 <= exc.code < 500:
+            raise ModeleIndisponible(f"HTTP {exc.code} : {detail}") from exc
+        # 5xx : le serveur a flanché ; peut être passager.
+        raise ErreurServeur(f"HTTP {exc.code} : {detail}") from exc
+    except urllib.error.URLError as exc:
+        # urllib enveloppe parfois le délai dépassé dans une URLError.
+        if isinstance(exc.reason, TimeoutError):
+            raise DelaiDepasse(f"délai dépassé au-delà de {delai_s} s") from exc
+        raise ErreurReseau(f"connexion impossible : {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise DelaiDepasse(f"délai dépassé au-delà de {delai_s} s") from exc
+
+    try:
+        enveloppe = json.loads(corps.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ErreurPasserelle("réponse d'Ollama illisible (JSON attendu)") from exc
+    return (enveloppe.get("message") or {}).get("content", "")
+
+
+def interroger_modele(
+    prompt: str,
+    *,
+    systeme: str | None = None,
+    modele: str = MODELE_DEFAUT,
+    temperature: float = TEMPERATURE_DEFAUT,
+    graine: int = GRAINE_DEFAUT,
+    format_reponse: str | dict | None = FORMAT_DEFAUT,
+    hote: str = HOTE_DEFAUT,
+    delai_s: float = DELAI_DEFAUT_S,
+) -> str:
+    """Envoie `prompt` au modèle local via Ollama (/api/chat) et renvoie la réponse BRUTE.
+
+    - Une seule nouvelle tentative sur erreur réseau, délai dépassé ou erreur 5xx.
+    - Aucune reprise sur une erreur 4xx (-> `ModeleIndisponible`) ni sur un contenu
+      mal formé : la validation (JSON, schéma) est à la charge de l'appelant.
+    - `format_reponse="json"` force une sortie JSON ; passer un dict (schéma Ollama)
+      pour une sortie structurée, ou None pour laisser le modèle libre.
+
+    Lève `ModeleIndisponible`, `ErreurServeur`, `DelaiDepasse` ou `ErreurReseau`
+    (toutes dérivées de `ErreurPasserelle`).
+    """
+    url = f"{hote}/api/chat"
+    charge = _construire_charge(prompt, systeme, modele, temperature, graine, format_reponse)
+    donnees = json.dumps(charge).encode("utf-8")
+
+    derniere_erreur: ErreurPasserelle | None = None
+    for tentative in (1, 2):  # un appel, puis au plus une reprise
+        depart = time.perf_counter()
+        try:
+            contenu = _appel_unique(url, donnees, delai_s)
+        except ModeleIndisponible:
+            # 4xx : aucune reprise. On journalise le modèle, pas le contenu.
+            _journal.warning("modèle %s indisponible (tentative %d)", modele, tentative)
+            raise
+        except _ERREURS_REPRISE as exc:
+            derniere_erreur = exc
+            _journal.warning(
+                "tentative %d vers le modèle %s en échec (%s)",
+                tentative, modele, type(exc).__name__,
+            )
+            continue
+        _journal.info(
+            "modèle %s : réponse obtenue en %.2f s (tentative %d)",
+            modele, time.perf_counter() - depart, tentative,
+        )
+        return contenu
+
+    # Les deux tentatives ont échoué sur une erreur passagère.
+    if derniere_erreur is not None:
+        raise derniere_erreur
+    raise ErreurPasserelle("échec inattendu de la passerelle")  # ne devrait pas arriver
+
+
+def interroger_modele_valide(
+    prompt: str,
+    schema: type[_ModeleSortie],
+    *,
+    systeme: str | None = None,
+    modele: str = MODELE_DEFAUT,
+    temperature: float = TEMPERATURE_DEFAUT,
+    graine: int = GRAINE_DEFAUT,
+    hote: str = HOTE_DEFAUT,
+    delai_s: float = DELAI_DEFAUT_S,
+) -> _ModeleSortie:
+    """Interroge le modèle ET valide sa sortie contre `schema` (un modèle pydantic).
+
+    Point d'entrée RECOMMANDÉ : il centralise la garantie « sortie validée par
+    schéma JSON strict » au lieu de la laisser à chaque appelant. Le schéma est
+    imposé au niveau de l'API Ollama (champ `format`), puis la sortie est validée
+    par pydantic. Aucune relance : une sortie non conforme (JSON invalide ou champs
+    manquants) lève `SortieNonConforme` — corriger n'est pas le rôle de la passerelle.
+
+    Renvoie l'instance validée du modèle `schema`.
+    """
+    brut = interroger_modele(
+        prompt,
+        systeme=systeme,
+        modele=modele,
+        temperature=temperature,
+        graine=graine,
+        format_reponse=schema.model_json_schema(),
+        hote=hote,
+        delai_s=delai_s,
+    )
+    try:
+        return schema.model_validate_json(brut)
+    except ValidationError as exc:
+        # On ne journalise QUE le nom du schéma et du modèle, jamais la sortie.
+        _journal.warning("sortie non conforme au schéma %s (modèle %s)", schema.__name__, modele)
+        raise SortieNonConforme(
+            f"sortie du modèle non conforme au schéma {schema.__name__}"
+        ) from exc
