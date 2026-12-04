@@ -1,0 +1,33 @@
+node_modules/
+.next/
+dist/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+.env.example
+fb_cookies.json
+fb_chrome_profile/
+apify-profile/
+fb_output/
+fb_probe_output/
+gs_cache/
+
+# Generated build metadata and local reports
+*.tsbuildinfo
+exposure_report.xlsx
+privacyguard-results*.xlsx
+
+# Standalone Apify outputs and browser debug screenshots
+/results.json
+/actors.json
+/interactions.json
+/posts.json
+/backend/results.json
+/backend/actors.json
+/backend/interactions.json
+/backend/posts.json
+debug-profile.png
+debug-interactions.png
+debug-posts.png
