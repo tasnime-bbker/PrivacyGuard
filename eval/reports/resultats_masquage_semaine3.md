@@ -14,6 +14,8 @@
 
 Objectifs du cahier des charges : ≥ 98 % sur e-mails et téléphones, ≥ 90 % sur les noms de tiers.
 
+> **Nouvelle référence, pas une progression.** L'ajout du type ADDRESS a porté le corpus de 484 à 572 données attendues (`a_masquer=true`). Le rappel global de 92.8 % est donc une **nouvelle référence**, à ne pas lire comme une hausse depuis les 89,9 % mesurés sur 484. La seule comparaison à dénominateur constant est **HANDLE : 80/88 → 88/88**.
+
 ## Rappel par type d'entité
 
 | Type | Rappel |

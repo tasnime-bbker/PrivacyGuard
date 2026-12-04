@@ -94,6 +94,10 @@ La mesure de la semaine 3 donne un rappel de **57,3 % sur la forme arabizi**. Pr
 
 Une **heuristique arabizi générique en couche 1** — masquer tout mot latin portant un chiffre interne 3/7/9 — a été **écartée** : elle agirait au mauvais endroit (une règle de surface pour un problème de reconnaissance de nom), masquerait des jetons non identifiants et dégraderait la lisibilité sans traiter la cause. La piste retenue pour plus tard est une **normalisation arabizi *en amont* de GLiNER** (replier `7→ح`, `9→ق`, `3→ع` avant l'inférence, pour que le modèle voie une graphie arabe qu'il sait lire), à étudier en même temps que la calibration des seuils. D'ici là, l'arabizi d'un tiers est une limite documentée, et non un échec silencieux.
 
+### Dénominateur variable — ne pas comparer les rappels globaux entre versions
+
+L'ajout du type `ADDRESS` a porté le corpus de **484 à 572 données attendues** (`a_masquer=true`). Le rappel global mesuré en semaine 3, **92,8 %**, est donc une **nouvelle référence** : il ne doit pas se lire comme une progression depuis les 89,9 % obtenus sur 484, car le dénominateur a changé. La seule comparaison honnête à dénominateur constant est **HANDLE : 80/88 → 88/88** (correction des pseudonymes). Chaque fois que la composition du corpus bouge, le rappel global repart d'une nouvelle base ; seules les métriques par type, à périmètre identique, sont comparables d'une mesure à l'autre.
+
 ## Suivi
 
 Les trois couches sont implémentées en semaine 3, chacune avec ses tests écrits avant le code à partir des cas aujourd'hui en échec. La mesure du rappel est intégrée au harnais d'évaluation et rejouée à chaque modification.
