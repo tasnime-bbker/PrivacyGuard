@@ -131,7 +131,7 @@ def fetch_brave(q):
 
 
 def fetch(q):
-    key = hashlib.md5(f"ex|{PROVIDER}|{COUNTRY}|{LANGUAGE}|{q}".encode()).hexdigest()
+    key = hashlib.sha256(f"ex|{PROVIDER}|{COUNTRY}|{LANGUAGE}|{q}".encode()).hexdigest()
     f = CACHE_DIR / f"{key}.json"
     if f.exists():
         return json.loads(f.read_text(encoding="utf-8"))
