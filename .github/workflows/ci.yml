@@ -21,11 +21,13 @@ jobs:
     name: Détection des changements
     runs-on: ubuntu-latest
     outputs:
-      projects: ${{ steps.filter.outputs.changes }}
+      projects: ${{ steps.services.outputs.changes }}
+      backend: ${{ steps.backend.outputs.backend }}
     steps:
       - uses: actions/checkout@v4
+      # Micro-services Python (chacun a son requirements-dev.txt) → matrice ci-dessous.
       - uses: dorny/paths-filter@v3
-        id: filter
+        id: services
         with:
           filters: |
             services/api: ['services/api/**']
@@ -40,12 +42,14 @@ jobs:
             services/form_analyzer: ['services/form_analyzer/**']
             services/tutor: ['services/tutor/**']
             services/simulation_delivery: ['services/simulation_delivery/**']
-            packages/masking: ['packages/masking/**']
-            packages/llm_gateway: ['packages/llm_gateway/**']
-            packages/er: ['packages/er/**']
-            packages/persona: ['packages/persona/**']
-            packages/risk: ['packages/risk/**']
-            packages/simulation_engine: ['packages/simulation_engine/**']
+      # Backend Python consolidé (app/) : les paquets packages/{masking,llm_gateway,
+      # er,persona,risk,simulation_engine} l'ont rejoint (ADR-0005) ; leurs anciens
+      # chemins packages/* ont disparu et sont donc retirés de ce filtre.
+      - uses: dorny/paths-filter@v3
+        id: backend
+        with:
+          filters: |
+            backend: ['backend/**']
 
   # --------------------------------------------------------------- #
   # Lint (ruff) + tests (pytest) + seuil de couverture, UNIQUEMENT
@@ -77,6 +81,35 @@ jobs:
       - name: Tests + couverture (pytest)
         working-directory: ${{ matrix.project }}
         run: pytest
+
+  # --------------------------------------------------------------- #
+  # Backend consolidé (backend/app/) : lint ruff + tests unitaires de
+  # integration et risk. test_chaine.py est EXCLU — il importe app.masking
+  # (Presidio/spaCy), pile volontairement différée hors de requirements.txt
+  # (décision B, ADR-0005) et absente de l'image CI standard.
+  # --------------------------------------------------------------- #
+  backend:
+    name: Backend · app/ (integration + risk)
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Installer les dépendances du backend
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Lint (ruff)
+        working-directory: backend
+        run: ruff check .
+      - name: Tests integration + risk (pytest)
+        working-directory: backend
+        run: python -m pytest app/risk/tests app/integration/tests --ignore=app/integration/tests/test_chaine.py
 
   # --------------------------------------------------------------- #
   # SAST — Semgrep (règles du registre, sans compte ni télémétrie).
