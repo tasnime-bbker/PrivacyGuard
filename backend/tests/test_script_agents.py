@@ -16,11 +16,8 @@ def test_instagram_login_launches_chrome_and_waits_for_sign_in(monkeypatch, tmp_
     profile = tmp_path / "chrome-profile"
     cookie_file = tmp_path / "ig_cookies.json"
     events = []
-    page = SimpleNamespace(url="about:blank")
-
-    def navigate(url, **kwargs):
-        page.url = url
-        events.append(url)
+    page = SimpleNamespace(url="https://www.instagram.com/accounts/login/")
+    endpoint = "ws://127.0.0.1:9229/devtools/browser/ab12"
 
     def respond(prompt):
         events.append("enter")
@@ -35,23 +32,27 @@ def test_instagram_login_launches_chrome_and_waits_for_sign_in(monkeypatch, tmp_
         return [cookie, {"name": "other", "domain": ".example.org"},
                 {"name": "partitioned", "domain": ".instagram.com", "partitionKey": "example"}]
 
-    page.goto = navigate
-    context = SimpleNamespace(pages=[page], cookies=read_cookies, close=lambda: events.append("close"))
+    context = SimpleNamespace(pages=[page], cookies=read_cookies)
 
-    def launch(*, user_data_dir, channel, headless):
-        assert user_data_dir == str(profile)
-        assert channel == "chrome" and headless is False
-        events.append("open")
-        return context
+    def launch(profile_dir, url):
+        assert profile_dir == profile and url == page.url
+        events.append("open Chrome")
+        return nullcontext(endpoint)
+
+    def connect(address, *, timeout):
+        assert address == endpoint and timeout == 5000
+        events.append("connect")
+        return SimpleNamespace(contexts=[context], new_browser_cdp_session=lambda: SimpleNamespace(send=events.append))
 
     monkeypatch.setattr(ig_scraper, "LOGIN_PROFILE", profile)
     monkeypatch.setattr(ig_scraper, "COOKIES", cookie_file)
+    monkeypatch.setattr(ig_scraper, "open_chrome_for_login", launch)
     monkeypatch.setattr(ig_scraper, "sync_playwright", lambda: nullcontext(
-        SimpleNamespace(chromium=SimpleNamespace(launch_persistent_context=launch)),
+        SimpleNamespace(chromium=SimpleNamespace(connect_over_cdp=connect)),
     ))
     monkeypatch.setattr("builtins.input", respond)
     ig_scraper.login()
-    assert events == ["open", "https://www.instagram.com/accounts/login/", "enter", "enter", "read cookies", "close"]
+    assert events == ["open Chrome", "enter", "connect", "enter", "read cookies", "Browser.close"]
     assert json.loads(cookie_file.read_text(encoding="utf-8")) == [cookie]
 
 
@@ -60,27 +61,33 @@ def test_facebook_login_launches_chrome_and_saves_the_session(monkeypatch, tmp_p
     cookie_file = tmp_path / "fb_cookies.json"
     cookies = [{"name": name, "value": "fixture", "domain": ".facebook.com"} for name in ("c_user", "xs")]
     events = []
-    page = SimpleNamespace(goto=lambda url, **kwargs: events.append(url))
+    endpoint = "ws://127.0.0.1:9230/devtools/browser/ab13"
 
     def read_cookies(urls):
         assert urls == ["https://www.facebook.com/"]
         events.append("read cookies")
         return cookies
 
-    def launch(*, user_data_dir, channel, headless):
-        assert user_data_dir == str(profile)
-        assert channel == "chrome" and headless is False
-        return SimpleNamespace(pages=[], new_page=lambda: page, cookies=read_cookies,
-                               close=lambda: events.append("close"))
+    def launch(profile_dir, url):
+        assert profile_dir == profile and url == "https://www.facebook.com/login"
+        events.append("open Chrome")
+        return nullcontext(endpoint)
+
+    def connect(address, *, timeout):
+        assert address == endpoint and timeout == 5000
+        events.append("connect")
+        return SimpleNamespace(contexts=[SimpleNamespace(cookies=read_cookies)],
+                               new_browser_cdp_session=lambda: SimpleNamespace(send=events.append))
 
     monkeypatch.setattr(fb_scraper, "PROFILE_DIR", profile)
     monkeypatch.setattr(fb_scraper, "COOKIE_FILE", cookie_file)
+    monkeypatch.setattr(fb_scraper, "open_chrome_for_login", launch)
     monkeypatch.setattr(fb_scraper, "sync_playwright", lambda: nullcontext(
-        SimpleNamespace(chromium=SimpleNamespace(launch_persistent_context=launch)),
+        SimpleNamespace(chromium=SimpleNamespace(connect_over_cdp=connect)),
     ))
     monkeypatch.setattr("builtins.input", lambda prompt: events.append("enter"))
     fb_scraper.do_login()
-    assert events == ["https://www.facebook.com/login", "enter", "read cookies", "close"]
+    assert events == ["open Chrome", "enter", "connect", "read cookies", "Browser.close"]
     assert json.loads(cookie_file.read_text(encoding="utf-8")) == cookies
 
 

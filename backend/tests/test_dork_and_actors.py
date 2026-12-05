@@ -41,7 +41,8 @@ def _client_factory(pages: dict[int, list[dict]], seen_bodies: list[dict]):
     return lambda **kwargs: real(transport=transport, **kwargs)
 
 
-def test_facebook_search_saves_google_previews_and_caps_pages(monkeypatch, tmp_path):
+@pytest.mark.parametrize(("page_override", "expected_pages"), [(None, 20), ("21", 20), ("11", 11)])
+def test_facebook_search_saves_google_previews_and_caps_pages(monkeypatch, tmp_path, page_override, expected_pages):
     bodies = []
     pages = {
         1: [
@@ -64,17 +65,20 @@ def test_facebook_search_saves_google_previews_and_caps_pages(monkeypatch, tmp_p
             {"link": f"{CHOSEN}/posts/10?comment_id=99", "snippet": "Text without a full name."},
             {"link": f"{CHOSEN}/posts/12", "title": "Post with no text"},
         ],
-        **{page: [{"link": f"https://www.facebook.com/groups/group-{page}"}] for page in range(5, 12)},
+        **{page: [{"link": f"https://www.facebook.com/groups/group-{page}"}] for page in range(5, 22)},
     }
     monkeypatch.setenv("SEARCH_API_KEY", "k")
-    monkeypatch.setenv("FB_DORK_PAGES", "11")
+    if page_override is None:
+        monkeypatch.delenv("FB_DORK_PAGES", raising=False)
+    else:
+        monkeypatch.setenv("FB_DORK_PAGES", page_override)
     monkeypatch.setattr(facebook_dork.httpx, "AsyncClient", _client_factory(pages, bodies))
 
     result = asyncio.run(find_candidate_posts("Jordan Lee", CHOSEN, tmp_path))
 
-    assert [body["q"] for body in bodies] == ['"Jordan Lee" site facebook'] * 10
-    assert [body["page"] for body in bodies] == list(range(1, 11))
-    assert result["pages_searched"] == 10
+    assert [body["q"] for body in bodies] == ['"Jordan Lee" site facebook'] * expected_pages
+    assert [body["page"] for body in bodies] == list(range(1, expected_pages + 1))
+    assert result["pages_searched"] == expected_pages
     previews = {item["url"]: item for item in result["previews"]}
     post = previews["https://www.facebook.com/other.page/posts/1"]
     assert post["snippet"] == "@Jordan Lee was tagged."
@@ -88,8 +92,8 @@ def test_facebook_search_saves_google_previews_and_caps_pages(monkeypatch, tmp_p
     assert f"{CHOSEN}/photos/9" not in previews
     assert previews[f"{CHOSEN}/posts/10?comment_id=99"]["snippet"] == "Text without a full name."
     assert previews[f"{CHOSEN}/posts/12"]["snippet"] == ""
-    assert "https://www.facebook.com/groups/group-10" in previews
-    assert len(previews) == 15
+    assert f"https://www.facebook.com/groups/group-{expected_pages}" in previews
+    assert len(previews) == expected_pages + 5
 
 
 @pytest.mark.parametrize("last_requested_page", [8, 9])
@@ -222,6 +226,29 @@ def test_facebook_locked_profile_returns_status_without_a_profile_workbook(monke
     result = asyncio.run(_run_facebook({"platform": "Facebook", "profile": CHOSEN}, "s", tmp_path))
     assert result["facebook_profile_access"] == "locked"
     assert result["profile_data"] == {"Status": "This Facebook profile is locked."}
+    assert "output_file" not in result
+
+
+def test_facebook_access_restriction_is_reported_with_saved_google_previews(monkeypatch, tmp_path):
+    (tmp_path / "fb_cookies.json").write_text("[]", encoding="utf-8")
+    previews = [{"url": "https://www.facebook.com/groups/example"}]
+
+    async def fake_run(command, root, environment, timeout, progress_file, on_progress, agent_name):
+        progress_file.write_text('{"phase": "platform_blocked"}', encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0)
+
+    async def fake_search(*args, **kwargs):
+        return {"state": "complete", "message": "Saved 1 preview.", "previews": previews}
+
+    monkeypatch.setattr(platform_agents, "_run", fake_run)
+    monkeypatch.setattr(platform_agents, "find_candidate_posts", fake_search)
+
+    result = asyncio.run(_run_facebook({"platform": "Facebook", "profile": CHOSEN}, "s", tmp_path, full_name="Jordan Lee"))
+
+    assert result["state"] == "partial"
+    assert result["facebook_profile_access"] == "blocked"
+    assert "Open Facebook manually" in result["message"]
+    assert result["dork"]["previews"] == previews
     assert "output_file" not in result
 
 

@@ -51,7 +51,10 @@ def run_preview(run: dict) -> dict:
                     ]}]
                 break
     if isinstance(dork := run.get("dork"), dict) and "previews" in dork:
-        preview["dork"] = {"previews": select_rows(dork["previews"], PREVIEW_FIELDS)}
+        preview["dork"] = {
+            **select_fields(dork, ("pages_searched", "results_seen", "state", "message")),
+            "previews": select_rows(dork["previews"], PREVIEW_FIELDS),
+        }
     return preview
 
 

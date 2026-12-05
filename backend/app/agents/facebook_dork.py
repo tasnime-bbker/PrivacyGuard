@@ -13,7 +13,7 @@ from dotenv import dotenv_values
 
 from ..services.preview_cleaner import facebook_group_or_page_name
 
-MAX_PAGES = 10
+MAX_PAGES = 20
 _CONTENT_PARTS = {"posts", "photos", "photo", "videos", "video", "permalink", "reel", "reels"}
 _CONTENT_FIRST = {"photo", "photo.php", "permalink.php", "story.php", "watch", "reel", "reels", "share", "video.php"}
 _KEEP_QUERY = {"id", "fbid", "story_fbid", "v", "set", "comment_id", "reply_comment_id"}

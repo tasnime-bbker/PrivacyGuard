@@ -113,7 +113,8 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
   if (state !== "complete" && state !== "partial" && state !== "missing_config" && state !== "failed" && state !== "rejected" && state !== "unsupported") {
     throw new Error("The API returned an invalid platform-agent status.");
   }
-  const previews = item.dork && typeof item.dork === "object" ? record(item.dork).previews : undefined;
+  const facebookSearch = item.dork && typeof item.dork === "object" ? record(item.dork) : undefined;
+  const previews = facebookSearch?.previews;
   const access = item.facebook_profile_access;
   return {
     source: string(item.source, "agent source"),
@@ -137,7 +138,7 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
       ? item.profile_data as Record<string, unknown>
       : undefined,
     outputFile: typeof item.output_file === "string" ? item.output_file : undefined,
-    facebookProfileAccess: access === "locked" || access === "private" || access === "unavailable" ? access : undefined,
+    facebookProfileAccess: access === "locked" || access === "private" || access === "unavailable" || access === "blocked" ? access : undefined,
     linkedinInteractions: mapLinkedInInteractions(item.actors),
     linkedinPostComments: Array.isArray(item.linkedin_post_comments) ? item.linkedin_post_comments.map((value) => {
       const comment = record(value);
@@ -150,6 +151,12 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
         commentUrl: linkedinLink(comment.comment_url, postPaths),
       };
     }) : undefined,
+    facebookSearch: facebookSearch ? {
+      pagesSearched: typeof facebookSearch.pages_searched === "number" ? facebookSearch.pages_searched : undefined,
+      resultsSeen: typeof facebookSearch.results_seen === "number" ? facebookSearch.results_seen : undefined,
+      state: typeof facebookSearch.state === "string" ? facebookSearch.state : undefined,
+      message: typeof facebookSearch.message === "string" ? facebookSearch.message : undefined,
+    } : undefined,
     facebookPreviews: Array.isArray(previews) ? previews.map((value) => {
       const preview = record(value);
       return {

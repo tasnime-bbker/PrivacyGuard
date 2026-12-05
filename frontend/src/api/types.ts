@@ -55,8 +55,9 @@ export type PlatformAgentRun = {
   records?: unknown[];
   profileData?: Record<string, unknown>;
   outputFile?: string;
-  facebookProfileAccess?: "locked" | "private" | "unavailable";
+  facebookProfileAccess?: "locked" | "private" | "unavailable" | "blocked";
   facebookPreviews?: FacebookPreview[];
+  facebookSearch?: { pagesSearched?: number; resultsSeen?: number; state?: string; message?: string };
   linkedinInteractions?: LinkedInInteraction[];
   linkedinPostComments?: LinkedInPostComment[];
 };

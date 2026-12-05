@@ -22,7 +22,9 @@ const terminalStates: Record<string, string> = {
   rejected: "Rejected",
   unsupported: "Unavailable",
   stopped: "Stopped",
+  platform_blocked: "Blocked",
 };
+const failureStates = new Set(["partial", "failed", "missing_config", "rejected", "platform_blocked"]);
 const isRunning = (state: string) => !terminalStates[state] && state !== "waiting";
 const formatNames = new Intl.ListFormat("en", { type: "conjunction" });
 const STALL_MS = 20_000;
@@ -39,6 +41,7 @@ type Props = {
   onStopRequested?: () => void;
   onStopped?: () => void;
   showResultsLink?: boolean;
+  showFailureDetails?: boolean;
 };
 
 export function WorkflowProgress({
@@ -50,6 +53,7 @@ export function WorkflowProgress({
   onStopRequested,
   onStopped,
   showResultsLink = true,
+  showFailureDetails = true,
 }: Props) {
   const headingId = useId();
   const panel = useRef<HTMLElement>(null);
@@ -161,6 +165,7 @@ export function WorkflowProgress({
                 </div>
                 {activeAgent && <progress value={agent.percentage > 0 && agent.percentage < 100 ? agent.percentage : undefined}
                   max="100" aria-label={name + " progress"} />}
+                {showFailureDetails && failureStates.has(agent.state) && agent.message && <p className="workflow-agent-message">{agent.message}</p>}
               </li>
             );
           })}

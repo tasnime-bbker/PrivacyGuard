@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Button, MessageBar, ProgressBar, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text } from "@fluentui/react-components";
 import { ArrowDownloadRegular, ArrowLeftRegular } from "@fluentui/react-icons";
@@ -17,6 +17,8 @@ const runStatuses: Record<PlatformAgentRun["state"], string> = {
   rejected: "Account unavailable",
   unsupported: "Unavailable",
 };
+
+const queryLabels: Record<string, string> = { name: "Name", email: "Email", phone: "Phone" };
 
 function profileDetails(run: PlatformAgentRun) {
   const fields = run.platform === "LinkedIn"
@@ -55,6 +57,20 @@ function ResultsTable<T>({ heading, items, renderRow }: {
   </>;
 }
 
+function FacebookSearchSummary({ run }: { run: PlatformAgentRun }) {
+  const previews = run.facebookPreviews ?? [];
+  const matching = previews.filter((preview) => preview.nameInPreview || preview.tagged).length;
+  const coverage = run.facebookSearch;
+  return <>
+    {coverage?.pagesSearched !== undefined && <p><strong>Google pages fetched</strong> {coverage.pagesSearched}</p>}
+    <p>{previews.length} Facebook links saved. {matching} show the name or tag in the Google preview.</p>
+    {coverage?.resultsSeen !== undefined && (
+      <p>Google returned {coverage.resultsSeen} search results.</p>
+    )}
+    {(coverage?.state === "partial" || coverage?.state === "failed") && coverage.message && <p>{coverage.message}</p>}
+  </>;
+}
+
 export default function ResultsPage() {
   const [findings, setFindings] = useState<ExposureFinding[]>([]);
   const [agentRuns, setAgentRuns] = useState<PlatformAgentRun[]>([]);
@@ -65,22 +81,27 @@ export default function ResultsPage() {
   const [emailChecks, setEmailChecks] = useState<{ provider: string; status: string; items: unknown[] }[]>([]);
   const [inventory, setInventory] = useState<{ platform: string; profile: string; priority: string; procedure: { help_url: string | null; steps: string[] } }[]>([]);
 
-  async function load() {
-    setLoading(true);
+  const load = useCallback(async (showProgress = true) => {
+    if (showProgress) setLoading(true);
     setError("");
     try {
       const { findings, agentRuns, diagnostics } = await api.getResultsPage();
       setFindings(findings);
       setAgentRuns(agentRuns);
       setSearchDiagnostics(diagnostics);
-    } catch {
-      setError("Results could not be loaded.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Results could not be loaded.");
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (searchDiagnostics?.status !== "running" || error) return;
+    const timer = window.setTimeout(() => void load(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [searchDiagnostics, error, load]);
   useEffect(() => {
     fetch("/api/auth/status").then((response) => response.json()).then((status) => setVerifiedEmail(status.verified === true)).catch(() => {});
   }, []);
@@ -100,24 +121,42 @@ export default function ResultsPage() {
   }
 
   const exactMatches = findings.filter((finding) => finding.exactMatch).length;
+  const facebookIssues = agentRuns.filter((run) => run.platform === "Facebook" && run.state !== "complete" && run.message);
 
   return (
     <AppShell>
       <main>
-        <WorkflowProgress enabled showResultsLink={false} onStopped={() => void load()} />
         <p className="landing-kicker">PERSONAL REVIEW / RESULTS</p>
         <Text size={900} weight="semibold" block style={{ fontFamily: "Arial Narrow, Segoe UI", textTransform: "uppercase" }}>Your self-check results</Text>
-        {!loading && !error && <p className="results-summary">{exactMatches} exact matches across {findings.length} returned results</p>}
-        {error && <MessageBar intent="error" style={{ marginTop: 20 }}>{error}<Button onClick={load}>Retry</Button></MessageBar>}
-        {!loading && searchDiagnostics?.status === "failed" && <MessageBar intent="error" style={{ marginTop: 16 }}>
-          The public search could not be completed.
-        </MessageBar>}
-        {!loading && searchDiagnostics?.status === "complete" && findings.length === 0 && <MessageBar intent="info" style={{ marginTop: 16 }}>
-          Public search completed successfully and returned no results.
-        </MessageBar>}
-        {loading ? <ProgressBar style={{ marginTop: 20 }} /> : findings.length === 0 && agentRuns.length === 0 && !error ? (
-          <MessageBar intent="info" style={{ marginTop: 20 }}>No public results were returned for this self-check.</MessageBar>
-        ) : !error && findings.length ? (
+        {error && <MessageBar intent="error" style={{ marginTop: 20 }}>{error}<Button onClick={() => void load()}>Retry</Button></MessageBar>}
+        {facebookIssues.map((run, index) => <MessageBar key={index} intent="warning" style={{ marginTop: 16 }}>
+          <strong>Facebook profile scan</strong> {run.message}
+        </MessageBar>)}
+        <WorkflowProgress enabled showResultsLink={false} showFailureDetails={false} onStopped={() => void load()} />
+        <section aria-labelledby="public-search-heading">
+          <h2 id="public-search-heading">Public Search</h2>
+          {loading && <ProgressBar />}
+          {searchDiagnostics?.status === "failed" && <MessageBar intent="error">
+            {searchDiagnostics.error || "The public search could not be completed."}
+          </MessageBar>}
+          {searchDiagnostics?.status === "running" && <p role="status">Public Search is still running.</p>}
+          {searchDiagnostics?.status === "stopped" && <p>Public Search was stopped.</p>}
+          {searchDiagnostics?.status === "not_started" && <p>Public Search has not started.</p>}
+          {searchDiagnostics && searchDiagnostics.queries.length > 0 && <ul className="search-query-summary" aria-label="Public Search outcomes">
+            {searchDiagnostics.queries.map((query, index) => (
+              <li key={index}>
+                <strong>{queryLabels[query.type] ?? query.type}</strong>{" "}
+                {query.state === "complete" && query.resultCount !== undefined
+                  ? `${query.resultCount} ${query.resultCount === 1 ? "result" : "results"}`
+                  : query.state === "failed" ? "Failed" : query.state === "running" ? "Searching…" : query.state}
+                {query.state === "failed" && query.message && query.message !== searchDiagnostics.error && <p>{query.message}</p>}
+              </li>
+            ))}
+          </ul>}
+          {!loading && searchDiagnostics?.status === "complete" && <p className="results-summary">
+            {exactMatches} exact matches across {findings.length} returned results
+          </p>}
+          {findings.length > 0 && (
           <Table style={{ marginTop: 20 }}>
             <TableHeader><TableRow><TableHeaderCell>Match</TableHeaderCell><TableHeaderCell>Type</TableHeaderCell><TableHeaderCell>Domain</TableHeaderCell><TableHeaderCell>Result</TableHeaderCell></TableRow></TableHeader>
             <TableBody>{findings.map((item) => <TableRow key={`${item.url}-${item.searched}`}>
@@ -127,7 +166,8 @@ export default function ResultsPage() {
               <TableCell><a href={item.url} target="_blank" rel="noreferrer">{item.title || item.url}</a><p className="result-snippet">{item.snippet}</p></TableCell>
             </TableRow>)}</TableBody>
           </Table>
-        ) : null}
+          )}
+        </section>
         {agentRuns.length > 0 && <section className="agent-results">
           <h2>Account results</h2>
           {agentRuns.map((run, index) => (
@@ -137,7 +177,6 @@ export default function ResultsPage() {
                 <span className="status-stamp">{runStatuses[run.state]}</span>
               </div>
               {run.profile && <a href={run.profile} target="_blank" rel="noreferrer">View profile</a>}
-              {run.facebookProfileAccess && <p>This Facebook profile is {run.facebookProfileAccess}.</p>}
               {run.platform === "Instagram" && run.message && <p>{run.message}</p>}
               {run.recordCount !== undefined && <p>{run.recordCount} items found</p>}
               {profileDetails(run)}
@@ -188,9 +227,11 @@ export default function ResultsPage() {
                     )} />
                 </>
               ) : null}
-              {run.facebookPreviews?.length ? (
+              {run.facebookPreviews && (
                 <>
-                  <h3>Facebook mentions</h3>
+                  <h3>Facebook previews from Google</h3>
+                  <FacebookSearchSummary run={run} />
+                  {run.facebookPreviews.length > 0 && (
                   <Table>
                     <TableHeader><TableRow><TableHeaderCell>Result type</TableHeaderCell><TableHeaderCell>Group or page name</TableHeaderCell><TableHeaderCell>Match</TableHeaderCell><TableHeaderCell>Result</TableHeaderCell></TableRow></TableHeader>
                     <TableBody>{run.facebookPreviews.map((preview) => (
@@ -205,8 +246,9 @@ export default function ResultsPage() {
                       </TableRow>
                     ))}</TableBody>
                   </Table>
+                  )}
                 </>
-              ) : null}
+              )}
             </article>
           ))}
         </section>}

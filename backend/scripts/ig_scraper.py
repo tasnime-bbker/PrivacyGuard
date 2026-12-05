@@ -6,6 +6,7 @@ import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -14,6 +15,11 @@ import httpx
 from playwright.sync_api import Error as BrowserError
 from playwright.sync_api import TimeoutError as BrowserTimeout
 from playwright.sync_api import sync_playwright
+
+if __package__:
+    from .chrome_login import ChromeLoginError, open_chrome_for_login
+else:
+    from chrome_login import ChromeLoginError, open_chrome_for_login
 
 ROOT = Path(__file__).resolve().parents[2]
 COOKIES = ROOT / "ig_cookies.json"
@@ -93,27 +99,30 @@ def instagram_cookies(context):
 
 
 def login():
+    prompt = "Sign in in Chrome. When you see your Instagram home page, leave Chrome open and press Enter here. "
     try:
-        with sync_playwright() as playwright:
-            context = playwright.chromium.launch_persistent_context(
-                user_data_dir=str(LOGIN_PROFILE), channel="chrome", headless=False,
-            )
-            try:
-                page = context.pages[0] if context.pages else context.new_page()
-                page.goto(f"{ORIGIN}/accounts/login/", wait_until="domcontentloaded")
-                while True:
-                    input("Sign in in Chrome. When you see your Instagram home page, leave Chrome open and press Enter here. ")
-                    if not context.pages:
-                        raise SystemExit("The Instagram sign-in window was closed. Run login again and keep Chrome open.")
-                    cookies = instagram_cookies(context)
-                    if authenticated(cookies):
-                        write_json(COOKIES, cookies)
-                        break
-                    print("Instagram sign-in is still pending.")
-            finally:
-                context.close()
+        with open_chrome_for_login(LOGIN_PROFILE, f"{ORIGIN}/accounts/login/") as endpoint:
+            input(prompt)
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.connect_over_cdp(endpoint, timeout=5_000)
+                try:
+                    context = browser.contexts[0]
+                    while True:
+                        if not context.pages:
+                            raise SystemExit("The Instagram sign-in window was closed. Run login again and keep Chrome open.")
+                        cookies = instagram_cookies(context)
+                        if authenticated(cookies):
+                            write_json(COOKIES, cookies)
+                            break
+                        print("Instagram sign-in is still pending.")
+                        input(prompt)
+                finally:
+                    with suppress(BrowserError):
+                        browser.new_browser_cdp_session().send("Browser.close")
+    except ChromeLoginError as error:
+        raise SystemExit(str(error)) from error
     except BrowserError as error:
-        raise SystemExit(f"Could not complete Instagram sign-in in Chrome: {error}") from error
+        raise SystemExit("Could not save Instagram sign-in. Keep Chrome open until the session is saved.") from error
     print("Instagram sign-in saved locally.")
 
 

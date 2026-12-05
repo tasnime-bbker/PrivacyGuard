@@ -12,6 +12,7 @@ import sys
 import urllib.request
 import time
 from collections import Counter
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -21,6 +22,11 @@ from openpyxl.styles import Font
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
+
+if __package__:
+    from .chrome_login import ChromeLoginError, open_chrome_for_login
+else:
+    from chrome_login import ChromeLoginError, open_chrome_for_login
 
 sys.setrecursionlimit(20000)
 
@@ -140,25 +146,22 @@ def start_chrome(headless=False):
 
 def do_login():
     try:
-        with sync_playwright() as playwright:
-            context = playwright.chromium.launch_persistent_context(
-                user_data_dir=str(PROFILE_DIR), channel="chrome", headless=False,
-            )
-            try:
-                page = context.pages[0] if context.pages else context.new_page()
-                page.goto("https://www.facebook.com/login", wait_until="domcontentloaded")
-                input("Log in manually, wait until you see your feed, then press Enter here. Keep Chrome open. ")
-                cookies = context.cookies(["https://www.facebook.com/"])
-            finally:
-                context.close()
+        with open_chrome_for_login(PROFILE_DIR, "https://www.facebook.com/login") as endpoint:
+            input("Log in manually, wait until you see your feed, then press Enter here. Keep Chrome open. ")
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.connect_over_cdp(endpoint, timeout=5_000)
+                try:
+                    cookies = browser.contexts[0].cookies(["https://www.facebook.com/"])
+                    if not {"c_user", "xs"} <= {cookie["name"] for cookie in cookies if cookie.get("value")}:
+                        raise SystemExit("Facebook sign-in is incomplete. Wait for your feed before pressing Enter.")
+                    COOKIE_FILE.write_text(json.dumps(cookies), encoding="utf-8")
+                finally:
+                    with suppress(PlaywrightError):
+                        browser.new_browser_cdp_session().send("Browser.close")
+    except ChromeLoginError as error:
+        raise SystemExit(str(error)) from error
     except PlaywrightError as error:
-        raise SystemExit(f"[!] Could not complete Facebook sign-in in Chrome: {error}") from error
-    names = sorted({c["name"] for c in cookies})
-    print("[i] Facebook cookies found (names only):", names)
-    if "c_user" not in names or "xs" not in names:
-        sys.exit("[!] NOT logged in: login cookies (c_user, xs) are missing. "
-                 "Log in fully, wait for the feed, then press Enter.")
-    COOKIE_FILE.write_text(json.dumps(cookies), encoding="utf-8")
+        raise SystemExit("Could not save Facebook sign-in. Keep Chrome open until the session is saved.") from error
     print("[+] Login session saved to", COOKIE_FILE)
 
 
@@ -1247,6 +1250,7 @@ def main(accounts, interactions=None, by=None):
                     print(f"[!] {e}")
                     done_now += 1
                 except Blocked as e:
+                    report_progress("platform_blocked", "Facebook stopped the profile scan at a login wall or access restriction.", 100)
                     print(f"\n[!] STOPPED: {e}\n    Do NOT retry now. Open Facebook manually, "
                           f"resolve any prompt, and wait 24-48h before running again.")
                     blocked_now = True

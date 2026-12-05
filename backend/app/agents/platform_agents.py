@@ -304,6 +304,13 @@ async def _collect_facebook_profile(
     )
     progress = _load_json(progress_file, {})
     phase = progress.get("phase")
+    if phase == "platform_blocked":
+        message = (
+            "Facebook stopped the profile scan at a login wall or access restriction. "
+            "Open Facebook manually and complete any prompts. If access is limited, wait for Facebook to lift the restriction."
+        )
+        return {"state": "failed", "facebook_profile_access": "blocked", "message": message,
+                "profile_data": {"Status": message}}
     if phase in {"profile_locked", "profile_private", "profile_unavailable"}:
         access = phase.removeprefix("profile_")
         message = f"This Facebook profile is {access}."
