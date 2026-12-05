@@ -1,80 +1,58 @@
+# Dépôt PRIVÉ : chaque PR dependabot déclenche la CI et consomme nos minutes
+# GitHub Actions (facturées sur un dépôt privé). Pour contenir la dépense, cette
+# configuration :
+#   - planifie les mises à jour en MENSUEL (au lieu d'hebdomadaire) ;
+#   - GROUPE les montées de version par écosystème : une seule PR par répertoire
+#     porte plusieurs bumps, au lieu d'une PR par dépendance ;
+#   - plafonne à 3 le nombre de PR ouvertes simultanément par écosystème.
+#
+# Répertoires retirés car disparus du dépôt — paquets Python déplacés de
+# packages/ vers backend/app/ (ADR-0005) : masking, llm_gateway, er, persona,
+# risk, simulation_engine. Leur code est désormais couvert par l'entrée pip
+# « /backend ». Les autres répertoires (services/*, apps/*, packages/{api-client,
+# ui}) sont TOUJOURS suivis et restent surveillés.
 version: 2
 updates:
-  # --- GitHub Actions ---
+  # --- GitHub Actions (workflows à la racine) ---
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]
 
-  # --- Services Python (pip / requirements*.txt) ---
+  # --- Python (pip) ---
+  # /backend : backend Python consolidé (masking, llm_gateway, er, risk,
+  # integration l'ont rejoint depuis packages/). /services/* : micro-services
+  # encore suivis (périmètres A et C).
   - package-ecosystem: "pip"
-    directory: "/services/api"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/guardian"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/collector"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/connectors"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/safe_inspect"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/remediation"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/analysis"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/letters"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/reports"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/form_analyzer"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/tutor"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/services/simulation_delivery"
-    schedule: { interval: "weekly" }
+    directories:
+      - "/backend"
+      - "/services/*"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    groups:
+      pip:
+        patterns: ["*"]
 
-  # --- Packages Python ---
-  - package-ecosystem: "pip"
-    directory: "/packages/masking"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/packages/llm_gateway"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/packages/er"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/packages/persona"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/packages/risk"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "pip"
-    directory: "/packages/simulation_engine"
-    schedule: { interval: "weekly" }
-
-  # --- Projets Node / TypeScript (npm) ---
+  # --- Node / TypeScript (npm) ---
+  # /frontend : app Next.js réelle (jusqu'ici NON surveillée). apps/* et
+  # packages/{api-client,ui} restent suivis. /backend porte aussi un package.json
+  # (scripts de scraping).
   - package-ecosystem: "npm"
-    directory: "/apps/web"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "npm"
-    directory: "/apps/extension"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "npm"
-    directory: "/packages/ui"
-    schedule: { interval: "weekly" }
-  - package-ecosystem: "npm"
-    directory: "/packages/api-client"
-    schedule: { interval: "weekly" }
+    directories:
+      - "/frontend"
+      - "/backend"
+      - "/apps/web"
+      - "/apps/extension"
+      - "/packages/ui"
+      - "/packages/api-client"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    groups:
+      npm:
+        patterns: ["*"]
