@@ -1,7 +1,7 @@
 # ADR-0004 — Interface de la passerelle LLM et écart au squelette
 
 - **Statut :** Proposé
-- **Date :** 2026-12-04
+- **Date :** 2026-12-04 (révisé le 2026-12-05 : ajout du paramètre `reprise`)
 - **Décideurs :** membre B, à valider par A (chemin sensible, deux approbations)
 - **Membre porteur :** B
 - **Exigences liées :** FR-S32 (politique de choix du LLM), FR-S33 (sorties JSON validées par schéma), NFR-06 (performance), ADR-0002 (choix du modèle local)
@@ -40,12 +40,21 @@ Le dépôt valide avec `pydantic` : `backend/app/contracts_models` définit les 
 
 **Rejet sans boucle.** Conformément à ADR-0002 (« rejeter sans réessai infini ce qui reste non conforme »), une sortie non conforme au schéma n'est **jamais** une occasion de relancer le modèle : elle lève `SortieNonConforme`. La reprise ne concerne que le transport, pas le contenu.
 
+## Révision 2026-12-05 — reprise désactivable (`reprise=False`), additive
+
+Besoin venu de **B2** (classification des signalements), dont le budget par document est serré. Par défaut, la passerelle retente **une fois** sur délai dépassé, ce qui porte le pire cas à **deux** fois `delai_s`. Or l'appel est **local et déterministe** (température 0, graine fixe) : un délai dépassé se reproduit à l'identique à la reprise. On doublerait donc le pire cas **sans aucune chance** de succès — la reprise, utile sur une panne réseau passagère, n'a pas de sens ici.
+
+**Décision :** ajout d'un paramètre **`reprise: bool = True`** à `interroger_modele` et `interroger_modele_valide`. L'ajout est **purement additif** : le défaut `True` conserve exactement la politique décrite plus haut et **aucun appelant existant n'est touché**. À `reprise=False`, l'unique reprise est supprimée et l'erreur passagère (réseau, délai, 5xx) remonte au **premier** échec ; le pire cas redevient un seul `delai_s`. Une erreur 4xx et une sortie non conforme restent, comme avant, sans reprise.
+
+B2 appelle donc avec `reprise=False` et `delai_s=25`, ce qui plafonne le traitement d'un document à **25 s** — dans le budget du cahier des charges, avec une marge confortable sur la latence médiane mesurée en ADR-0002. La politique par défaut reste inchangée pour tout autre appelant.
+
 ## Conséquences
 
 - Les appelants utilisent `interroger_modele_valide` avec un modèle pydantic décrivant leur sortie attendue (par ex. un modèle de `contracts_models`). `interroger_modele` reste disponible pour les cas qui veulent gérer la sortie eux-mêmes.
 - Les dépendances de la passerelle se réduisent à `pydantic` (déjà présent dans `backend/requirements.txt`) ; `httpx`, `tenacity` et `jsonschema` ne sont pas introduits. Depuis la réorganisation (ADR-0005), elles ne sont plus déclarées dans un `requirements.txt` propre au paquet.
 - Le squelette `gateway.py` et son test placeholder sont supprimés (rien ne les importait).
-- Le paquet est co-détenu A et B : ces choix passent en revue à deux approbations.
+- Le paramètre `reprise` (révision du 2026-12-05) est additif et sans effet par défaut ; seul B2 l'active à `False`. Deux tests couvrent `reprise=False` (pas de seconde tentative sur erreur réseau et sur délai dépassé) et sa transmission par `interroger_modele_valide`.
+- Le paquet est co-détenu A et B : ces choix — y compris la révision `reprise` — passent en revue à deux approbations.
 
 ## Limite assumée et datée — l'injection de prompt n'est pas encore traitée
 

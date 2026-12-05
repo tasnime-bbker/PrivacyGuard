@@ -11,7 +11,11 @@ Politique de reprise :
 - aucune reprise sur une erreur 4xx (modèle absent, requête invalide) : la faute
   vient de l'appel, pas du serveur ;
 - aucune reprise sur un contenu mal formé : valider la sortie (JSON, schéma) est
-  le rôle de l'appelant.
+  le rôle de l'appelant ;
+- reprise désactivable par `reprise=False` : aucune nouvelle tentative, l'erreur
+  passagère remonte au premier échec. Utile pour un appel local déterministe
+  (température 0, graine fixe), où une reprise à l'identique ne peut que redoubler
+  le délai sans aucune chance de succès (voir ADR-0004).
 
 Journalisation : le modèle, la durée et le numéro de tentative — JAMAIS le contenu
 d'un prompt ni d'une réponse.
@@ -148,10 +152,14 @@ def interroger_modele(
     format_reponse: str | dict | None = FORMAT_DEFAUT,
     hote: str = HOTE_DEFAUT,
     delai_s: float = DELAI_DEFAUT_S,
+    reprise: bool = True,
 ) -> str:
     """Envoie `prompt` au modèle local via Ollama (/api/chat) et renvoie la réponse BRUTE.
 
     - Une seule nouvelle tentative sur erreur réseau, délai dépassé ou erreur 5xx.
+    - `reprise=False` supprime cette unique reprise : l'erreur passagère remonte au
+      premier échec. Le pire cas est alors un seul `delai_s` au lieu de deux. Adapté
+      à un appel local déterministe, où reprendre à l'identique ne peut pas réussir.
     - Aucune reprise sur une erreur 4xx (-> `ModeleIndisponible`) ni sur un contenu
       mal formé : la validation (JSON, schéma) est à la charge de l'appelant.
     - `format_reponse="json"` force une sortie JSON ; passer un dict (schéma Ollama)
@@ -165,7 +173,9 @@ def interroger_modele(
     donnees = json.dumps(charge).encode("utf-8")
 
     derniere_erreur: ErreurPasserelle | None = None
-    for tentative in (1, 2):  # un appel, puis au plus une reprise
+    # Un appel, puis au plus une reprise ; `reprise=False` n'en fait qu'un.
+    tentatives = (1, 2) if reprise else (1,)
+    for tentative in tentatives:
         depart = time.perf_counter()
         try:
             contenu = _appel_unique(url, donnees, delai_s)
@@ -202,14 +212,19 @@ def interroger_modele_valide(
     graine: int = GRAINE_DEFAUT,
     hote: str = HOTE_DEFAUT,
     delai_s: float = DELAI_DEFAUT_S,
+    reprise: bool = True,
 ) -> _ModeleSortie:
     """Interroge le modèle ET valide sa sortie contre `schema` (un modèle pydantic).
 
     Point d'entrée RECOMMANDÉ : il centralise la garantie « sortie validée par
     schéma JSON strict » au lieu de la laisser à chaque appelant. Le schéma est
     imposé au niveau de l'API Ollama (champ `format`), puis la sortie est validée
-    par pydantic. Aucune relance : une sortie non conforme (JSON invalide ou champs
-    manquants) lève `SortieNonConforme` — corriger n'est pas le rôle de la passerelle.
+    par pydantic. Aucune relance sur sortie non conforme : une sortie non conforme
+    (JSON invalide ou champs manquants) lève `SortieNonConforme` — corriger n'est
+    pas le rôle de la passerelle.
+
+    `reprise` est transmis tel quel à `interroger_modele` : `reprise=False` supprime
+    l'unique reprise sur erreur passagère (réseau, délai, 5xx).
 
     Renvoie l'instance validée du modèle `schema`.
     """
@@ -222,6 +237,7 @@ def interroger_modele_valide(
         format_reponse=schema.model_json_schema(),
         hote=hote,
         delai_s=delai_s,
+        reprise=reprise,
     )
     try:
         return schema.model_validate_json(brut)

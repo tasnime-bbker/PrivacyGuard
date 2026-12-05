@@ -23,6 +23,7 @@ include = [
     "app/masking/**/*.py",
     "app/llm_gateway/**/*.py",
     "app/ingestion/**/*.py",
+    "app/classification/**/*.py",
 ]
 
 [tool.ruff.lint]

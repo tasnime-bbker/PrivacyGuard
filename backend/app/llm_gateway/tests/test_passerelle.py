@@ -110,6 +110,24 @@ def test_erreur_reseau_persistante_leve_erreur_reseau(monkeypatch) -> None:
     assert len(appels) == 2  # tentative + une seule reprise, puis abandon
 
 
+def test_reprise_false_ne_retente_pas_sur_erreur_reseau(monkeypatch) -> None:
+    # Appel local déterministe : reprendre à l'identique ne peut pas réussir.
+    # reprise=False fait remonter l'erreur au premier échec, sans seconde tentative.
+    appels = _brancher(monkeypatch, [urllib.error.URLError("connexion refusée")])
+    with pytest.raises(ErreurReseau):
+        interroger_modele("un prompt", hote=HOTE, reprise=False)
+    assert len(appels) == 1  # aucune reprise
+
+
+def test_reprise_false_ne_retente_pas_sur_delai_depasse(monkeypatch) -> None:
+    # Sans reprise, le pire cas est un seul `delai_s` (et non deux) : c'est ce que
+    # la classification exige pour tenir son budget (voir ADR-0004).
+    appels = _brancher(monkeypatch, [TimeoutError("trop long")])
+    with pytest.raises(DelaiDepasse):
+        interroger_modele("un prompt", hote=HOTE, delai_s=0.1, reprise=False)
+    assert len(appels) == 1  # aucune reprise
+
+
 def test_erreur_5xx_donne_lieu_a_une_reprise(monkeypatch) -> None:
     # 5xx = panne serveur possiblement passagère : on reprend, comme pour le réseau.
     appels = _brancher(monkeypatch, [
@@ -195,3 +213,12 @@ def test_sortie_non_json_leve(monkeypatch) -> None:
     _brancher(monkeypatch, [_FausseReponse(_enveloppe("ceci n'est pas du JSON"))])
     with pytest.raises(SortieNonConforme):
         interroger_modele_valide("un prompt", _Classification, hote=HOTE)
+
+
+def test_valide_transmet_reprise_false(monkeypatch) -> None:
+    # `reprise=False` doit bien être transmis à interroger_modele : une erreur
+    # réseau ne doit déclencher aucune seconde tentative.
+    appels = _brancher(monkeypatch, [urllib.error.URLError("connexion refusée")])
+    with pytest.raises(ErreurReseau):
+        interroger_modele_valide("un prompt", _Classification, hote=HOTE, reprise=False)
+    assert len(appels) == 1  # aucune reprise
