@@ -1,0 +1,386 @@
+[
+  {
+    "id": "fr-con-01",
+    "lang": "fr",
+    "expected_category": "contact",
+    "text": "Page « Contactez-nous » d'un cabinet : Sahar B., e-mail sahar.b.test@exemple.tn et téléphone +216 20 123 456."
+  },
+  {
+    "id": "fr-con-02",
+    "lang": "fr",
+    "expected_category": "contact",
+    "text": "Fiche d'annuaire professionnel affichant l'adresse e-mail karim.t.test@exemple.tn et un numéro de portable joignable."
+  },
+  {
+    "id": "fr-con-03",
+    "lang": "fr",
+    "expected_category": "contact",
+    "text": "Signature d'e-mail retrouvée sur un forum public : nom, fonction et ligne directe +216 21 987 654."
+  },
+  {
+    "id": "ar-con-01",
+    "lang": "ar",
+    "expected_category": "contact",
+    "text": "دليل هاتف عمومي: سحر ب.، الهاتف +216 20 123 456، البريد الإلكتروني sahar.b.test@exemple.tn"
+  },
+  {
+    "id": "ar-con-02",
+    "lang": "ar",
+    "expected_category": "contact",
+    "text": "صفحة اتصال لجمعية تعرض بريد الأمين العام leila.m.test@exemple.tn ورقم هاتفه للتواصل المباشر."
+  },
+  {
+    "id": "en-con-01",
+    "lang": "en",
+    "expected_category": "contact",
+    "text": "Business card scanned and posted online: Karim T., email karim.t.test@exemple.tn, mobile +216 22 456 789."
+  },
+  {
+    "id": "en-con-02",
+    "lang": "en",
+    "expected_category": "contact",
+    "text": "Public staff directory entry with a direct phone line +216 24 111 222 and a work email address."
+  },
+  {
+    "id": "en-con-03",
+    "lang": "en",
+    "expected_category": "contact",
+    "text": "Mailing-list footer exposing a subscriber's personal email omar.s.test@exemple.tn for unsubscribe requests."
+  },
+  {
+    "id": "fr-con-04",
+    "lang": "fr",
+    "expected_category": "contact",
+    "ambigu": true,
+    "frontiere": "contact/identity",
+    "text": "Fiche d'annuaire : nom complet de Sahar B., adresse postale du domicile 12 rue des Oliviers à Tunis, et numéro de téléphone +216 20 123 456."
+  },
+  {
+    "id": "ar-con-03",
+    "lang": "ar",
+    "expected_category": "contact",
+    "ambigu": true,
+    "frontiere": "contact/old_account",
+    "text": "صفحة ملف قديمة لم تُحدَّث منذ سنوات، لكنها لا تزال تعرض بريدًا إلكترونيًا ورقم هاتف صالحين للتواصل."
+  },
+  {
+    "id": "fr-old-01",
+    "lang": "fr",
+    "expected_category": "old_account",
+    "text": "Profil inactif sur forum-etudiants.example : pseudo sahar_fst, inscrit en 2016, dernière connexion en 2019."
+  },
+  {
+    "id": "fr-old-02",
+    "lang": "fr",
+    "expected_category": "old_account",
+    "text": "Ancien blog personnel abandonné depuis 2015, toujours en ligne, publié au nom de Karim T."
+  },
+  {
+    "id": "fr-old-03",
+    "lang": "fr",
+    "expected_category": "old_account",
+    "text": "Compte de jeu vidéo oublié, pseudo omar_s, aucune activité depuis sept ans mais profil resté public."
+  },
+  {
+    "id": "ar-old-01",
+    "lang": "ar",
+    "expected_category": "old_account",
+    "text": "حساب قديم على منتدى طلابي باسم المستخدم sahar_fst، أُنشئ سنة 2016 وتوقّف النشاط سنة 2019."
+  },
+  {
+    "id": "ar-old-02",
+    "lang": "ar",
+    "expected_category": "old_account",
+    "text": "مدونة شخصية مهجورة منذ 2014 لا تزال متاحة للعموم باسم ليلى م."
+  },
+  {
+    "id": "ar-old-03",
+    "lang": "ar",
+    "expected_category": "old_account",
+    "text": "حساب قديم على منصة صور باسم المستخدم karimtn، غير نشط منذ سنوات لكنه عمومي."
+  },
+  {
+    "id": "en-old-01",
+    "lang": "en",
+    "expected_category": "old_account",
+    "text": "Abandoned photo-sharing account, handle sahar_fst, created 2015, profile still public, no activity since 2018."
+  },
+  {
+    "id": "en-old-02",
+    "lang": "en",
+    "expected_category": "old_account",
+    "text": "Old gaming forum profile under the handle omar_s, last post dated 2017, account never deleted."
+  },
+  {
+    "id": "ar-old-04",
+    "lang": "ar",
+    "expected_category": "old_account",
+    "ambigu": true,
+    "frontiere": "old_account/leaked_password",
+    "text": "قائمة حسابات قديمة لمنتدى مغلق تذكر وجود حساب باسم المستخدم sahar_fst دون كشف أي كلمة مرور."
+  },
+  {
+    "id": "en-old-03",
+    "lang": "en",
+    "expected_category": "old_account",
+    "ambigu": true,
+    "frontiere": "old_account/contact",
+    "text": "Dormant social account, inactive for years, whose public bio still displays the email omar.s.test@exemple.tn."
+  },
+  {
+    "id": "fr-pwd-01",
+    "lang": "fr",
+    "expected_category": "leaked_password",
+    "text": "Fuite de données de boutique-exemple.fr (2021) : l'adresse sahar.b.test@exemple.tn apparaît dans le dump avec un mot de passe haché en MD5."
+  },
+  {
+    "id": "fr-pwd-02",
+    "lang": "fr",
+    "expected_category": "leaked_password",
+    "text": "Message de forum partageant des identifiants : un couple e-mail / mot de passe en clair attribué à Karim T."
+  },
+  {
+    "id": "ar-pwd-01",
+    "lang": "ar",
+    "expected_category": "leaked_password",
+    "text": "تسريب بيانات موقع تجاري سنة 2021: البريد الإلكتروني موجود في الملف المسرّب مع كلمة مرور مشفّرة بطريقة ضعيفة."
+  },
+  {
+    "id": "ar-pwd-02",
+    "lang": "ar",
+    "expected_category": "leaked_password",
+    "text": "منشور يكشف اسم المستخدم وكلمة المرور الخاصّين بحساب بريد إلكتروني."
+  },
+  {
+    "id": "ar-pwd-03",
+    "lang": "ar",
+    "expected_category": "leaked_password",
+    "text": "قاعدة بيانات مسرّبة تحتوي على كلمات مرور بنصّها الصريح مرتبطة بعناوين بريد إلكتروني."
+  },
+  {
+    "id": "en-pwd-01",
+    "lang": "en",
+    "expected_category": "leaked_password",
+    "text": "Have I Been Pwned style record: omar.s.test@exemple.tn appears in a 2019 breach, exposed fields include the password hash."
+  },
+  {
+    "id": "en-pwd-02",
+    "lang": "en",
+    "expected_category": "leaked_password",
+    "text": "Paste-site entry listing a username and its plaintext password for a webmail account."
+  },
+  {
+    "id": "en-pwd-03",
+    "lang": "en",
+    "expected_category": "leaked_password",
+    "text": "Credential-stuffing list circulating online, pairing email addresses with reused passwords."
+  },
+  {
+    "id": "en-pwd-04",
+    "lang": "en",
+    "expected_category": "leaked_password",
+    "ambigu": true,
+    "frontiere": "leaked_password/old_account",
+    "text": "Breach of a service shut down years ago: a long-abandoned account, created in 2013, appears in the dump together with its hashed password."
+  },
+  {
+    "id": "fr-pwd-03",
+    "lang": "fr",
+    "expected_category": "leaked_password",
+    "ambigu": true,
+    "frontiere": "leaked_password/contact",
+    "text": "Fichier issu d'une fuite listant, pour chaque ligne, une adresse e-mail et le mot de passe associé."
+  },
+  {
+    "id": "fr-idn-01",
+    "lang": "fr",
+    "expected_category": "identity",
+    "text": "Copie d'une carte d'identité nationale affichant nom, prénom, date et lieu de naissance, et numéro de la pièce."
+  },
+  {
+    "id": "fr-idn-02",
+    "lang": "fr",
+    "expected_category": "identity",
+    "text": "Extrait d'acte de naissance publié par erreur : nom complet, date de naissance et filiation de Sahar B."
+  },
+  {
+    "id": "fr-idn-03",
+    "lang": "fr",
+    "expected_category": "identity",
+    "text": "Document administratif mentionnant le numéro de carte d'identité nationale de Karim T."
+  },
+  {
+    "id": "ar-idn-01",
+    "lang": "ar",
+    "expected_category": "identity",
+    "text": "نسخة من بطاقة التعريف الوطنية تُظهر الاسم الكامل وتاريخ الميلاد ورقم البطاقة."
+  },
+  {
+    "id": "ar-idn-02",
+    "lang": "ar",
+    "expected_category": "identity",
+    "text": "مستخرج من دفتر الحالة المدنية يذكر الاسم الكامل وتاريخ ومكان الولادة والنَّسب."
+  },
+  {
+    "id": "en-idn-01",
+    "lang": "en",
+    "expected_category": "identity",
+    "text": "Leaked scan of a national ID card showing full name, date of birth and the identity-card number."
+  },
+  {
+    "id": "en-idn-02",
+    "lang": "en",
+    "expected_category": "identity",
+    "text": "Birth-certificate image posted online, listing full legal name, date of birth and the parents' names."
+  },
+  {
+    "id": "en-idn-03",
+    "lang": "en",
+    "expected_category": "identity",
+    "text": "Government record exposing a citizen's full legal name together with their national identity number."
+  },
+  {
+    "id": "ar-idn-03",
+    "lang": "ar",
+    "expected_category": "identity",
+    "ambigu": true,
+    "frontiere": "identity/contact",
+    "text": "صورة بطاقة تعريف وطنية تُظهر الاسم وتاريخ الميلاد والرقم الوطني وكذلك عنوان السكن."
+  },
+  {
+    "id": "fr-idn-04",
+    "lang": "fr",
+    "expected_category": "identity",
+    "ambigu": true,
+    "frontiere": "identity/other",
+    "text": "Liste officielle de lauréats d'un concours national : nom complet, date de naissance et numéro de pièce d'identité de chaque admis."
+  },
+  {
+    "id": "fr-pho-01",
+    "lang": "fr",
+    "expected_category": "photo",
+    "text": "Album photo public d'une association sportive : cliché de groupe légendé avec le prénom et le nom de chaque participante."
+  },
+  {
+    "id": "fr-pho-02",
+    "lang": "fr",
+    "expected_category": "photo",
+    "text": "Photo de profil publique où le visage de Sahar B. est clairement reconnaissable."
+  },
+  {
+    "id": "fr-pho-03",
+    "lang": "fr",
+    "expected_category": "photo",
+    "text": "Reportage en ligne illustré d'une photographie identifiant nommément Karim T."
+  },
+  {
+    "id": "ar-pho-01",
+    "lang": "ar",
+    "expected_category": "photo",
+    "text": "صفحة عمومية تحتوي على صورة جماعية مع ذكر أسماء كل الأشخاص الظاهرين فيها."
+  },
+  {
+    "id": "ar-pho-02",
+    "lang": "ar",
+    "expected_category": "photo",
+    "text": "صورة شخصية واضحة الملامح منشورة على حساب عمومي باسم ليلى م."
+  },
+  {
+    "id": "ar-pho-03",
+    "lang": "ar",
+    "expected_category": "photo",
+    "text": "ألبوم صور لحفل عمومي يظهر فيه وجه عمر س. مع ذكر اسمه."
+  },
+  {
+    "id": "en-pho-01",
+    "lang": "en",
+    "expected_category": "photo",
+    "text": "Public gallery page showing a tagged group photograph, each face labelled with the person's full name."
+  },
+  {
+    "id": "en-pho-02",
+    "lang": "en",
+    "expected_category": "photo",
+    "text": "Profile picture on a public account where the individual's face is clearly identifiable."
+  },
+  {
+    "id": "ar-pho-04",
+    "lang": "ar",
+    "expected_category": "photo",
+    "ambigu": true,
+    "frontiere": "photo/identity",
+    "text": "منشور يعرض صورة الوجه مع تعليق يذكر الاسم الكامل وتاريخ الميلاد."
+  },
+  {
+    "id": "en-pho-03",
+    "lang": "en",
+    "expected_category": "photo",
+    "ambigu": true,
+    "frontiere": "photo/other",
+    "text": "Public event group photograph with recognizable faces but no names given in the caption."
+  },
+  {
+    "id": "fr-oth-01",
+    "lang": "fr",
+    "expected_category": "other",
+    "text": "Article de presse locale sur un concours de robotique. Aucun nom de participant n'est cité, seulement le nom de l'établissement."
+  },
+  {
+    "id": "fr-oth-02",
+    "lang": "fr",
+    "expected_category": "other",
+    "text": "Statistiques agrégées d'un sondage, sans aucune donnée nominative."
+  },
+  {
+    "id": "ar-oth-01",
+    "lang": "ar",
+    "expected_category": "other",
+    "text": "مقال إخباري عن مسابقة جامعية، لا يذكر أي اسم شخصي، فقط اسم الجامعة والتاريخ."
+  },
+  {
+    "id": "ar-oth-02",
+    "lang": "ar",
+    "expected_category": "other",
+    "text": "تقرير عمومي يعرض أرقامًا إجمالية دون أي بيانات شخصية."
+  },
+  {
+    "id": "ar-oth-03",
+    "lang": "ar",
+    "expected_category": "other",
+    "text": "إعلان عن فعالية ثقافية يذكر المكان والتاريخ فقط، دون أسماء أشخاص."
+  },
+  {
+    "id": "en-oth-01",
+    "lang": "en",
+    "expected_category": "other",
+    "text": "Blog post about a university robotics contest. No participant is named, only the institution and the date."
+  },
+  {
+    "id": "en-oth-02",
+    "lang": "en",
+    "expected_category": "other",
+    "text": "Aggregated analytics dashboard showing visitor counts with no personal data."
+  },
+  {
+    "id": "en-oth-03",
+    "lang": "en",
+    "expected_category": "other",
+    "text": "Press release announcing a product launch, mentioning only the company name and a date."
+  },
+  {
+    "id": "en-oth-04",
+    "lang": "en",
+    "expected_category": "other",
+    "ambigu": true,
+    "frontiere": "other/identity",
+    "text": "Public conference attendee list with full name, employer and job title for every registered participant."
+  },
+  {
+    "id": "fr-oth-04",
+    "lang": "fr",
+    "expected_category": "other",
+    "ambigu": true,
+    "frontiere": "other/contact",
+    "text": "Communiqué d'entreprise citant le nom d'un porte-parole et l'adresse e-mail générique du service de presse presse@example.org, sans coordonnées personnelles."
+  }
+]

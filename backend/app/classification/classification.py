@@ -5,10 +5,11 @@ une catégorie de `FindingCategory` + un score de confiance, par UN SEUL appel a
 modèle local via la passerelle (`app.llm_gateway`). Aucun client HTTP ici : la
 passerelle est la seule porte vers le modèle.
 
-Le gabarit de prompt vit dans `gabarits/classification_v1.txt` (versionné, modifiable
-sans toucher au code — pour re-mesurer son effet dans `eval/`). Il isole la donnée
-non fiable entre délimiteurs et pose une consigne système (défense d'injection de
-prompt annoncée en ADR-0004).
+Le gabarit de prompt est VERSIONNÉ (`gabarits/classification_vN.txt`) : chaque version
+est figée, la constante `GABARIT` désigne celle en vigueur (v2), et on re-mesure l'effet
+d'un changement dans `eval/` sans toucher au code de ce module. Il isole la donnée non
+fiable entre délimiteurs et pose une consigne système (défense d'injection de prompt
+annoncée en ADR-0004).
 
 Repli déterministe : toute sortie non exploitable — erreur passerelle, schéma non
 conforme, ou catégorie inconnue — donne la catégorie `other` avec une confiance
@@ -32,7 +33,9 @@ from app.llm_gateway import MODELE_DEFAUT, ErreurPasserelle, interroger_modele_v
 _journal = logging.getLogger("classification")
 
 # Gabarit de prompt VERSIONNÉ, lu une seule fois au chargement du module.
-GABARIT = Path(__file__).parent / "gabarits" / "classification_v1.txt"
+# v2 (2026-12-05) : la catégorie dépend de ce qui est exposé, pas du support ; v1 est
+# conservé tel quel comme trace de la définition initiale (voir README, journal).
+GABARIT = Path(__file__).parent / "gabarits" / "classification_v2.txt"
 
 # Marqueur du texte à insérer (remplacement LITTÉRAL, pas str.format : le texte
 # masqué peut contenir des accolades issues des données).
