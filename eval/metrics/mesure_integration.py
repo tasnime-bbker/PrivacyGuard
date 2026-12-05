@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Chaîne complète sur les vraies sorties amont (chantier intégration + B5).
+
+Convertit les sorties du pipeline de la collègue (`results.json` + `apify/posts.json`)
+en `RawCapture` via `app.integration`, puis fait tourner la chaîne : **masquage
+(use_gliner=False), classification (Ollama local), résolution d'entité, score de
+risque**. Produit un rapport SANS AUCUNE DONNÉE PERSONNELLE : comptes, taux, noms
+de champs. Les données d'entrée concernent une personne réelle et ne sont jamais
+recopiées ni dans le rapport ni dans le dépôt.
+
+Usage (depuis la racine du dépôt) :
+    python eval/metrics/mesure_integration.py --donnees C:/.../donnees-amont
+    python eval/metrics/mesure_integration.py --max-classif 40   # essai rapide
+
+Noms de variables en anglais quand ils sortent du domaine métier ; commentaires
+en français.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import sys
+import time
+from collections import Counter
+from datetime import UTC, datetime
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8")
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "backend"))
+
+from app.classification import classifier_signalement  # noqa: E402
+from app.contracts_models import (  # noqa: E402
+    FindingCategory,
+    IdentifierKind,
+    MaskedDocument,
+    VerifiedIdentifier,
+)
+from app.er import ProfilUtilisateur, resoudre_entite  # noqa: E402
+from app.integration import depuis_posts_apify, depuis_results_json  # noqa: E402
+from app.masking import process  # noqa: E402
+from app.risk import scorer_risque  # noqa: E402
+
+_SEUIL_EXPLOITABLE = 10  # < 10 caractères utiles = texte non exploitable (seuil B)
+_MAINTENANT = datetime.now(UTC)
+
+
+# --- Profil cible reconstruit depuis les sorties amont -----------------------
+def _vi(kind: IdentifierKind, value: object, ids: list[VerifiedIdentifier]) -> None:
+    if isinstance(value, str) and value.strip():
+        ids.append(VerifiedIdentifier(
+            user_id="amont", kind=kind, value=value.strip(),
+            verified_at=_MAINTENANT, method="amont",
+        ))
+
+
+def _handle_depuis_url(url: object) -> str | None:
+    if not isinstance(url, str):
+        return None
+    from urllib.parse import urlparse
+    try:
+        parts = [p for p in urlparse(url).path.split("/") if p]
+    except ValueError:
+        return None
+    # dernier segment non générique (ex. /in/<handle>, /<username>)
+    generiques = {"in", "posts", "feed", "people", "profile.php"}
+    for seg in reversed(parts):
+        if seg.lower() not in generiques and len(seg) > 2:
+            return seg
+    return None
+
+
+def construire_profil(data: dict) -> tuple[list[VerifiedIdentifier], ProfilUtilisateur]:
+    """Reconstruit le profil du sujet scruté à partir des fiches amont (noms, e-mails,
+    pseudos, ville, employeur, établissement). Aucune valeur n'est affichée."""
+    ids: list[VerifiedIdentifier] = []
+    villes: set[str] = set()
+    adresses: set[str] = set()
+
+    idc = data.get("idcrawl_data") or {}
+    for cle in ("requestedName", "searchedName"):
+        _vi(IdentifierKind.name, idc.get(cle), ids)
+
+    for cand in data.get("selected_candidates", []) or []:
+        if isinstance(cand, dict):
+            _vi(IdentifierKind.name, cand.get("display_name"), ids)
+            _vi(IdentifierKind.handle, _handle_depuis_url(cand.get("profile")), ids)
+
+    for run in data.get("agent_runs", []) or []:
+        if not isinstance(run, dict):
+            continue
+        prof = run.get("profile_data") if isinstance(run.get("profile_data"), dict) else {}
+        _vi(IdentifierKind.name, prof.get("name"), ids)
+        _vi(IdentifierKind.handle, _handle_depuis_url(run.get("profile")), ids)
+        for rec in run.get("records", []) or []:
+            if not isinstance(rec, dict):
+                continue
+            _vi(IdentifierKind.name, rec.get("fullName"), ids)
+            if rec.get("firstName") and rec.get("lastName"):
+                _vi(IdentifierKind.name, f"{rec['firstName']} {rec['lastName']}", ids)
+            _vi(IdentifierKind.handle, rec.get("publicIdentifier"), ids)
+            for mail in rec.get("emails", []) or []:
+                _vi(IdentifierKind.email, mail, ids)
+            loc = rec.get("location")
+            if isinstance(loc, dict):
+                villes.update(str(v) for v in (loc.get("city"), loc.get("name")) if v)
+            elif isinstance(loc, str):
+                villes.add(loc)
+            _vi(IdentifierKind.employer, rec.get("companyName"), ids)
+
+    # Sections idcrawl : e-mails (dont masqués) + anciens établissements.
+    sections = idc.get("sections") if isinstance(idc.get("sections"), dict) else {}
+    for nom, section in sections.items():
+        items = section.get("items") if isinstance(section, dict) else []
+        for item in items or []:
+            if not isinstance(item, dict):
+                continue
+            if nom == "Email Addresses" and not item.get("masked"):
+                _vi(IdentifierKind.email, item.get("email"), ids)
+            if nom == "Alumni":
+                _vi(IdentifierKind.school, item.get("school"), ids)
+                if item.get("place"):
+                    villes.add(str(item["place"]))
+
+    profil = ProfilUtilisateur.depuis_identifiants(
+        ids, adresses=adresses, villes_supplementaires=villes,
+    )
+    return ids, profil
+
+
+def rechauffer_modele(delai_s: float = 180.0) -> bool:
+    """Premier appel (chargement du modèle en mémoire), avec un délai large.
+
+    Sans réchauffement, le tout premier appel « à froid » charge qwen2.5:7b et
+    dépasse le délai par défaut (25 s) → `DelaiDepasse`, puis les appels suivants
+    pendant le chargement échouent en `ErreurServeur`. Une fois chaud, chaque appel
+    prend ~7 s.
+    """
+    doc = MaskedDocument(text="bonjour", source_capture_id="rechauffe", lang="fr")
+    try:
+        classifier_signalement(doc, delai_s=delai_s)
+        return True
+    except Exception:  # noqa: BLE001 - le réchauffement ne doit jamais interrompre la mesure
+        return False
+
+
+# --- Chaîne complète par capture --------------------------------------------
+def traiter(caps, identifiers, profil, *, max_classif=None, delai_s=60.0) -> list[dict]:
+    lignes: list[dict] = []
+    n_classif = 0
+    for amont in caps:
+        cap = amont.capture
+        texte = cap.raw_text
+        exploitable = len(texte.strip()) >= _SEUIL_EXPLOITABLE
+
+        # 1. Résolution d'entité (sur le texte en clair) — toujours.
+        res_er = resoudre_entite(cap, profil)
+
+        # 2. Masquage (portillon + masquage, GLiNER désactivé).
+        t0 = time.perf_counter()
+        masque = process(texte, identifiers, lang=cap.lang, use_gliner=False)
+        t_mask = time.perf_counter() - t0
+        gate_passed = masque is not None
+
+        # 3. Classification (uniquement si le portillon a laissé passer).
+        categorie = None
+        confiance = 0.0
+        repli = None
+        t_classif = 0.0
+        if gate_passed and (max_classif is None or n_classif < max_classif):
+            doc = MaskedDocument(text=masque[0], source_capture_id=cap.id, lang=cap.lang)
+            t1 = time.perf_counter()
+            rc = classifier_signalement(doc, delai_s=delai_s)
+            t_classif = time.perf_counter() - t1
+            categorie, confiance, repli = rc.categorie, rc.confiance, rc.repli
+            n_classif += 1
+
+        # 4. Score de risque (None si ER a rejeté, ou si pas de catégorie).
+        severity = None
+        risk = None
+        if categorie is not None:
+            rr = scorer_risque(
+                categorie, confiance, res_er,
+                source_fuite=amont.alimente_source_fuite,
+                page_active=(cap.http_status == 200 and cap.source.mode.value == "public_page"),
+            )
+            if rr is not None:
+                severity, risk = rr.severity.value, rr.score
+
+        lignes.append({
+            "id": cap.id, "kind": amont.kind.value, "domain": cap.source.domain,
+            "domain_category": amont.domain_category, "source_fuite": amont.alimente_source_fuite,
+            "page_active": cap.http_status == 200 and cap.source.mode.value == "public_page",
+            "had_base64": amont.had_base64, "has_published_at": amont.published_at is not None,
+            "raw_len": len(texte.strip()), "exploitable": exploitable, "gate_passed": gate_passed,
+            "er_decision": res_er.decision.value, "er_score": round(res_er.er.probability, 4),
+            "categorie": categorie.value if categorie else None, "confiance": round(confiance, 3),
+            "repli": repli, "severity": severity, "risk": risk,
+            "t_mask": t_mask, "t_classif": t_classif, "t_total": t_mask + t_classif,
+        })
+    return lignes
+
+
+# --- Sous-question 2a : que fait la classification d'un texte non exploitable ?
+def classifier_textes_vides(caps, *, limite=None, delai_s=60.0) -> Counter:
+    """Force la classification des captures de contenu sans texte exploitable, pour
+    montrer ce que le modèle leur attribue (hors chaîne, puisque le portillon les
+    écarterait)."""
+    compte: Counter = Counter()
+    n = 0
+    for amont in caps:
+        cap = amont.capture
+        if amont.kind.value != "content" or len(cap.raw_text.strip()) >= _SEUIL_EXPLOITABLE:
+            continue
+        if limite is not None and n >= limite:
+            break
+        doc = MaskedDocument(text=cap.raw_text, source_capture_id=cap.id, lang=cap.lang)
+        rc = classifier_signalement(doc, delai_s=delai_s)
+        compte[("repli→" + rc.categorie.value) if rc.repli else rc.categorie.value] += 1
+        n += 1
+    return compte
+
+
+def _pct(n: int, total: int) -> float:
+    return round(100.0 * n / total, 1) if total else 0.0
+
+
+def charger(donnees: Path):
+    data = json.loads((donnees / "results.json").read_text(encoding="utf-8"))
+    posts_path = next((donnees / "apify").glob("*/posts.json"), None)
+    posts = json.loads(posts_path.read_text(encoding="utf-8")) if posts_path else []
+    caps = depuis_results_json(data, date_ingestion=_MAINTENANT)
+    caps += depuis_posts_apify(posts, date_ingestion=_MAINTENANT)
+    return data, caps
+
+
+def construire_rapport(lignes, vides, test_dist, meta) -> dict:
+    content = [x for x in lignes if x["kind"] == "content"]
+    discovery = [x for x in lignes if x["kind"] == "discovery"]
+    classifies = [x for x in lignes if x["categorie"] is not None]
+    scores = [x for x in lignes if x["risk"] is not None]
+    non_exploitables = [x for x in content if not x["exploitable"]]
+
+    dist_reel = Counter(x["categorie"] for x in classifies)
+    er_dist = Counter(x["er_decision"] for x in lignes)
+    sev_dist = Counter(x["severity"] for x in scores)
+    t_classif = [x["t_classif"] for x in classifies if x["t_classif"] > 0]
+    t_total = [x["t_total"] for x in lignes]
+    t_base64 = [x["t_total"] for x in lignes if x["had_base64"]]
+
+    top = sorted(scores, key=lambda x: x["risk"], reverse=True)[:10]
+    top_vue = [{
+        "rang": i + 1, "severity": x["severity"], "score": x["risk"], "kind": x["kind"],
+        "domain": x["domain"], "domain_category": x["domain_category"],
+        "categorie": x["categorie"], "er_decision": x["er_decision"],
+        "source_fuite": x["source_fuite"], "page_active": x["page_active"],
+        "has_published_at": x["has_published_at"],
+    } for i, x in enumerate(top)]
+
+    return {
+        "meta": meta,
+        "ingestion": {
+            "total": len(lignes), "content": len(content), "discovery": len(discovery),
+            "by_domain_category": dict(Counter(x["domain_category"] for x in lignes)),
+            "source_fuite": sum(x["source_fuite"] for x in lignes),
+            "had_base64": sum(x["had_base64"] for x in lignes),
+            "published_at_present_content": sum(x["has_published_at"] for x in content),
+            "published_at_present_discovery": sum(x["has_published_at"] for x in discovery),
+        },
+        "texte": {
+            "content_total": len(content),
+            "sans_texte_exploitable": len(non_exploitables),
+            "pct_sans_texte": _pct(len(non_exploitables), len(content)),
+            "gate_passed_total": sum(x["gate_passed"] for x in lignes),
+            "non_exploitables_gated": sum(not x["gate_passed"] for x in non_exploitables),
+            "classification_forcee_textes_vides": dict(vides),
+        },
+        "classification": {
+            "captures_classifiees": len(classifies),
+            "distribution_reel": dict(dist_reel),
+            "repli_other": sum(1 for x in classifies if x["repli"]),
+            "distribution_test_48": test_dist,
+        },
+        "entite": {"distribution": dict(er_dist)},
+        "risque": {
+            "captures_scorees": len(scores),
+            "distribution_severity": dict(sev_dist),
+            "top10": top_vue,
+        },
+        "temps": {
+            "par_capture_moyenne_s": round(statistics.mean(t_total), 3) if t_total else 0.0,
+            "par_capture_mediane_s": round(statistics.median(t_total), 3) if t_total else 0.0,
+            "classification_moyenne_s": round(statistics.mean(t_classif), 3) if t_classif else 0.0,
+            "classification_mediane_s": round(statistics.median(t_classif), 3) if t_classif else 0.0,
+            "base64_moyenne_s": round(statistics.mean(t_base64), 3) if t_base64 else 0.0,
+            "n_classifications": len(t_classif),
+        },
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--donnees", default="C:/Users/sahar/Desktop/IGL4/donnees-amont")
+    parser.add_argument("--max-classif", type=int, default=None)
+    parser.add_argument("--out", default=str(ROOT / "eval" / "reports" / "resultats_integration_v1"))
+    args = parser.parse_args(argv)
+
+    donnees = Path(args.donnees)
+    data, caps = charger(donnees)
+    identifiers, profil = construire_profil(data)
+    print(f"{len(caps)} captures ; profil : {len(identifiers)} identifiants reconstruits "
+          f"({profil.user_id})", flush=True)
+
+    chaud = rechauffer_modele()
+    print(f"réchauffement du modèle : {'ok' if chaud else 'échec'}", flush=True)
+
+    t0 = time.perf_counter()
+    lignes = traiter(caps, identifiers, profil, max_classif=args.max_classif)
+    vides = classifier_textes_vides(caps)
+    duree = time.perf_counter() - t0
+
+    cases = json.loads((ROOT / "eval" / "datasets" / "cases_classification_v2.json")
+                       .read_text(encoding="utf-8"))
+    test_dist = dict(Counter(c["expected_category"] for c in cases if not c.get("ambigu")))
+
+    meta = {
+        "date": time.strftime("%Y-%m-%d %H:%M"), "donnees": donnees.name,
+        "masquage": "use_gliner=False (couche 2 neuronale désactivée)",
+        "modele_classif": "qwen2.5:7b (Ollama local)", "duree_totale_s": round(duree, 1),
+        "categories_contrat": [c.value for c in FindingCategory],
+    }
+    rapport = construire_rapport(lignes, vides, test_dist, meta)
+
+    Path(f"{args.out}.json").write_text(
+        json.dumps(rapport, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(rapport, ensure_ascii=False, indent=2))
+    print(f"\nRapport JSON : {args.out}.json")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
