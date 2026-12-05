@@ -10,15 +10,15 @@
   "dependencies": {
     "@fluentui/react-components": "^9.66.0",
     "@fluentui/react-icons": "^2.0.304",
-    "next": "^15.5.0",
+    "next": "^16.5.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.8.0"
+    "typescript": "^7.0.2"
   },
   "overrides": {
     "next": { "postcss": "8.5.34" }
