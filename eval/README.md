@@ -33,6 +33,12 @@ python eval/metrics/bench_models.py \
 - Comparer plusieurs modèles : `--models qwen2.5:3b qwen2.5:7b`.
 - Latence plus fiable : `--repeat 3`. Mesurer le plancher en mode JSON imposé : `--force-json`.
 
+## Chargement de GLiNER
+
+- **Symptôme :** charger GLiNER peut provoquer un plantage natif (access violation) à la désérialisation des poids PyTorch.
+- **Cause :** cela n'arrive **que** si l'on contourne `_get_gliner()` ([`backend/app/masking/detectors.py`](../backend/app/masking/detectors.py)), qui suspend tout traceur Python (`sys.settrace(None)`) le temps du `from_pretrained` — ce que le projet ne fait jamais.
+- **Chemin normal fiable :** via `load_gliner()`, **28 chargements sur 28** sans incident (le harnais charge GLiNER en ~12 s et termine le masquage).
+
 ## Contenu
 
 | Dossier | Rôle |
