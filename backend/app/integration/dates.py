@@ -31,7 +31,7 @@ def normaliser_date(valeur: object) -> datetime | None:
         return None
     if isinstance(valeur, bool):  # un booléen n'est pas une date (bool est un int en Python)
         return None
-    if isinstance(valeur, (int, float)):
+    if isinstance(valeur, int | float):
         return _depuis_epoch(valeur)
     if isinstance(valeur, dict):
         # Forme imbriquée : le timestamp prime (plus précis), la chaîne ISO en repli.

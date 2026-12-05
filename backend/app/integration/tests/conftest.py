@@ -9,12 +9,35 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.contracts_models import CaptureMode, CaptureSource, RawCapture
+from app.contracts_models.models import sha256_hex
+from app.integration import CaptureAmont, KindCapture
+
 _QUAND = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 @pytest.fixture
 def date_ingestion() -> datetime:
     return _QUAND
+
+
+@pytest.fixture
+def faire_amont():
+    """Fabrique une `CaptureAmont` minimale (données inventées) pour les tests."""
+    def _faire(kind: KindCapture, *, provenance_statut=None, raw_text="texte",
+               domain_category="social network") -> CaptureAmont:
+        contenu = kind is KindCapture.content
+        cap = RawCapture(
+            id="t1", user_id="amont",
+            source=CaptureSource(
+                url="https://x.example/1", domain="x.example",
+                mode=CaptureMode.public_page if contenu else CaptureMode.search_api),
+            fetched_at=_QUAND, http_status=200 if contenu else None, title="", lang="fr",
+            raw_text=raw_text, content_hash=sha256_hex(raw_text), retention_until=_QUAND,
+        )
+        return CaptureAmont(capture=cap, kind=kind, domain_category=domain_category,
+                            published_at=None, had_base64=False, provenance_statut=provenance_statut)
+    return _faire
 
 
 @pytest.fixture

@@ -62,6 +62,7 @@ class CaptureAmont:
     domain_category: str            # catégorie de domaine amont (alimente source_fuite B5)
     published_at: datetime | None   # date de publication normalisée, None si absente
     had_base64: bool                # un champ « data: » a été rencontré puis écarté
+    provenance_statut: str | None = None  # statut du profil d'origine (content) : confirmed / needs_confirmation
 
     @property
     def alimente_source_fuite(self) -> bool:
@@ -140,6 +141,7 @@ def _construire(
     domain_category: str,
     published_at: datetime | None,
     had_base64: bool,
+    provenance_statut: str | None = None,
 ) -> CaptureAmont:
     domaine = _domaine(url) or _DOMAINE_PLATEFORME.get(str(platform), "") or "inconnu.local"
     url_final = url if isinstance(url, str) and url.startswith("http") else f"https://{domaine}/"
@@ -157,8 +159,21 @@ def _construire(
     )
     return CaptureAmont(
         capture=capture, kind=kind, domain_category=domain_category,
-        published_at=published_at, had_base64=had_base64,
+        published_at=published_at, had_base64=had_base64, provenance_statut=provenance_statut,
     )
+
+
+def statuts_profils(data: dict) -> dict[str, str]:
+    """Statut (`confirmed` / `needs_confirmation`) par plateforme, depuis `selected_candidates`.
+
+    C'est le statut du profil que l'utilisateur a confirmé (ou pas encore) ; un contenu
+    scrapé de ce profil en hérite sa décision d'entité (voir `provenance.py`).
+    """
+    out: dict[str, str] = {}
+    for cand in data.get("selected_candidates", []) if isinstance(data.get("selected_candidates"), list) else []:
+        if isinstance(cand, dict) and cand.get("platform") and isinstance(cand.get("status"), str):
+            out[str(cand["platform"])] = cand["status"]
+    return out
 
 
 # --- Conversion depuis results.json -----------------------------------------
@@ -168,6 +183,10 @@ def depuis_results_json(
     """Convertit le `results.json` agrégé en captures (contenu + découverte)."""
     quand = date_ingestion or datetime.now(UTC)
     captures: list[CaptureAmont] = []
+
+    # Statut du profil par plateforme (pour la décision par provenance du contenu) :
+    # un contenu scrapé hérite du statut du candidat confirmé/en attente de même plateforme.
+    statuts = statuts_profils(data)
 
     def ajouter(**kwargs) -> None:
         captures.append(_construire(user_id=user_id, date_ingestion=quand, **kwargs))
@@ -189,6 +208,7 @@ def depuis_results_json(
                 mode=CaptureMode.public_page, http_status=200, title="", raw_text=raw,
                 kind=KindCapture.content, domain_category=categorie_domaine(dom),
                 published_at=normaliser_date(post.get("date")), had_base64=b64,
+                provenance_statut=statuts.get(str(plat)),
             )
 
         # Commentaires LinkedIn scrapés (forme aplatie, 323) : CONTENU, date ISO-Z.
@@ -205,6 +225,7 @@ def depuis_results_json(
                 mode=CaptureMode.public_page, http_status=200, title="", raw_text=raw,
                 kind=KindCapture.content, domain_category=categorie_domaine("linkedin.com"),
                 published_at=normaliser_date(com.get("comment_date")), had_base64=b64,
+                provenance_statut=statuts.get(str(plat)),
             )
 
         # Mentions et liens à revoir : trouvés par recherche → DÉCOUVERTE (pas de date canonique).
@@ -325,6 +346,7 @@ def _depuis_idcrawl(idc: object, *, user_id: str, quand: datetime) -> list[Captu
 # --- Conversion depuis apify/posts.json (structure hétérogène) --------------
 def depuis_posts_apify(
     records: list, *, user_id: str = "amont", date_ingestion: datetime | None = None,
+    statut_linkedin: str | None = None,
 ) -> list[CaptureAmont]:
     """Convertit le `posts.json` brut d'Apify : 2 sous-types MÉLANGÉS à distinguer.
 
@@ -348,5 +370,6 @@ def depuis_posts_apify(
             raw_text=raw, date_ingestion=quand, kind=KindCapture.content,
             domain_category=categorie_domaine("linkedin.com"),
             published_at=normaliser_date(rec.get("postedAt")), had_base64=b64,
+            provenance_statut=statut_linkedin,
         ))
     return out

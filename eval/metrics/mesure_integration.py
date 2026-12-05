@@ -42,7 +42,12 @@ from app.contracts_models import (  # noqa: E402
     VerifiedIdentifier,
 )
 from app.er import ProfilUtilisateur, resoudre_entite  # noqa: E402
-from app.integration import depuis_posts_apify, depuis_results_json  # noqa: E402
+from app.integration import (  # noqa: E402
+    depuis_posts_apify,
+    depuis_results_json,
+    resoudre_entite_amont,
+    statuts_profils,
+)
 from app.masking import process  # noqa: E402
 from app.risk import scorer_risque  # noqa: E402
 
@@ -158,8 +163,9 @@ def traiter(caps, identifiers, profil, *, max_classif=None, delai_s=60.0) -> lis
         texte = cap.raw_text
         exploitable = len(texte.strip()) >= _SEUIL_EXPLOITABLE
 
-        # 1. Résolution d'entité (sur le texte en clair) — toujours.
-        res_er = resoudre_entite(cap, profil)
+        # 1. Résolution d'entité — AVANT : barème sur tout ; APRÈS : provenance pour le contenu.
+        res_avant = resoudre_entite(cap, profil)
+        res_apres = resoudre_entite_amont(amont, profil)
 
         # 2. Masquage (portillon + masquage, GLiNER désactivé).
         t0 = time.perf_counter()
@@ -180,27 +186,29 @@ def traiter(caps, identifiers, profil, *, max_classif=None, delai_s=60.0) -> lis
             categorie, confiance, repli = rc.categorie, rc.confiance, rc.repli
             n_classif += 1
 
-        # 4. Score de risque (None si ER a rejeté, ou si pas de catégorie).
-        severity = None
-        risk = None
-        if categorie is not None:
-            rr = scorer_risque(
-                categorie, confiance, res_er,
-                source_fuite=amont.alimente_source_fuite,
-                page_active=(cap.http_status == 200 and cap.source.mode.value == "public_page"),
-            )
-            if rr is not None:
-                severity, risk = rr.severity.value, rr.score
+        # 4. Score de risque sous CHAQUE décision (None si rejet ER ou pas de catégorie).
+        page_active = cap.http_status == 200 and cap.source.mode.value == "public_page"
+
+        def _risque(res):
+            if categorie is None:
+                return None, None
+            rr = scorer_risque(categorie, confiance, res, source_fuite=amont.alimente_source_fuite,
+                               page_active=page_active)
+            return (rr.severity.value, rr.score) if rr is not None else (None, None)
+
+        sev_avant, risk_avant = _risque(res_avant)
+        sev_apres, risk_apres = _risque(res_apres)
 
         lignes.append({
             "id": cap.id, "kind": amont.kind.value, "domain": cap.source.domain,
             "domain_category": amont.domain_category, "source_fuite": amont.alimente_source_fuite,
-            "page_active": cap.http_status == 200 and cap.source.mode.value == "public_page",
+            "page_active": page_active, "provenance_statut": amont.provenance_statut,
             "had_base64": amont.had_base64, "has_published_at": amont.published_at is not None,
             "raw_len": len(texte.strip()), "exploitable": exploitable, "gate_passed": gate_passed,
-            "er_decision": res_er.decision.value, "er_score": round(res_er.er.probability, 4),
+            "er_avant": res_avant.decision.value, "er_apres": res_apres.decision.value,
             "categorie": categorie.value if categorie else None, "confiance": round(confiance, 3),
-            "repli": repli, "severity": severity, "risk": risk,
+            "repli": repli, "severity": sev_apres, "risk": risk_apres,
+            "severity_avant": sev_avant, "risk_avant": risk_avant,
             "t_mask": t_mask, "t_classif": t_classif, "t_total": t_mask + t_classif,
         })
     return lignes
@@ -235,7 +243,10 @@ def charger(donnees: Path):
     posts_path = next((donnees / "apify").glob("*/posts.json"), None)
     posts = json.loads(posts_path.read_text(encoding="utf-8")) if posts_path else []
     caps = depuis_results_json(data, date_ingestion=_MAINTENANT)
-    caps += depuis_posts_apify(posts, date_ingestion=_MAINTENANT)
+    caps += depuis_posts_apify(
+        posts, date_ingestion=_MAINTENANT,
+        statut_linkedin=statuts_profils(data).get("LinkedIn"),
+    )
     return data, caps
 
 
@@ -243,12 +254,11 @@ def construire_rapport(lignes, vides, test_dist, meta) -> dict:
     content = [x for x in lignes if x["kind"] == "content"]
     discovery = [x for x in lignes if x["kind"] == "discovery"]
     classifies = [x for x in lignes if x["categorie"] is not None]
-    scores = [x for x in lignes if x["risk"] is not None]
+    scores = [x for x in lignes if x["risk"] is not None]               # après correction
+    scores_avant = [x for x in lignes if x["risk_avant"] is not None]   # barème sur tout
     non_exploitables = [x for x in content if not x["exploitable"]]
 
     dist_reel = Counter(x["categorie"] for x in classifies)
-    er_dist = Counter(x["er_decision"] for x in lignes)
-    sev_dist = Counter(x["severity"] for x in scores)
     t_classif = [x["t_classif"] for x in classifies if x["t_classif"] > 0]
     t_total = [x["t_total"] for x in lignes]
     t_base64 = [x["t_total"] for x in lignes if x["had_base64"]]
@@ -257,7 +267,8 @@ def construire_rapport(lignes, vides, test_dist, meta) -> dict:
     top_vue = [{
         "rang": i + 1, "severity": x["severity"], "score": x["risk"], "kind": x["kind"],
         "domain": x["domain"], "domain_category": x["domain_category"],
-        "categorie": x["categorie"], "er_decision": x["er_decision"],
+        "categorie": x["categorie"], "er_decision": x["er_apres"],
+        "provenance_statut": x["provenance_statut"],
         "source_fuite": x["source_fuite"], "page_active": x["page_active"],
         "has_published_at": x["has_published_at"],
     } for i, x in enumerate(top)]
@@ -286,10 +297,17 @@ def construire_rapport(lignes, vides, test_dist, meta) -> dict:
             "repli_other": sum(1 for x in classifies if x["repli"]),
             "distribution_test_48": test_dist,
         },
-        "entite": {"distribution": dict(er_dist)},
+        "entite": {
+            "avant_distribution": dict(Counter(x["er_avant"] for x in lignes)),
+            "apres_distribution": dict(Counter(x["er_apres"] for x in lignes)),
+            "avant_content": dict(Counter(x["er_avant"] for x in content)),
+            "apres_content": dict(Counter(x["er_apres"] for x in content)),
+        },
         "risque": {
-            "captures_scorees": len(scores),
-            "distribution_severity": dict(sev_dist),
+            "avant_captures_scorees": len(scores_avant),
+            "avant_distribution_severity": dict(Counter(x["severity_avant"] for x in scores_avant)),
+            "apres_captures_scorees": len(scores),
+            "apres_distribution_severity": dict(Counter(x["severity"] for x in scores)),
             "top10": top_vue,
         },
         "temps": {
