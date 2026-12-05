@@ -1,9 +1,9 @@
 # Rappel du moteur de masquage — PrivacyGuard, semaine 3
 
-- Date : 2026-12-04 11:00
+- Date : 2026-12-05 02:02
 - Captures évaluées : 220 (portillon FR-S31 franchi : 220)
 - Seuil GLiNER : 0.4
-- Chargement de GLiNER : 16.3 s (mesuré à part)
+- Chargement de GLiNER : 16.6 s (mesuré à part)
 
 ## Rappel global
 
@@ -45,8 +45,8 @@ Objectifs du cahier des charges : ≥ 98 % sur e-mails et téléphones, ≥ 90 %
 ## Sur-masquage et temps
 
 - Sur-masquage : 1.5 % du texte masqué ne correspond à aucune donnée a_masquer=true (122/8365 caractères).
-- Temps médian par document : **0.763 s** avec GLiNER, 0.014 s sans (couches 1 + 3).
-- Temps total du masquage complet : 178.6 s.
+- Temps médian par document : **0.926 s** avec GLiNER, 0.014 s sans (couches 1 + 3).
+- Temps total du masquage complet : 203.8 s.
 
 ## Échecs (données a_masquer=true non masquées)
 
