@@ -24,9 +24,9 @@ jobs:
       projects: ${{ steps.services.outputs.changes }}
       backend: ${{ steps.backend.outputs.backend }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Micro-services Python (chacun a son requirements-dev.txt) → matrice ci-dessous.
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: services
         with:
           filters: |
@@ -45,7 +45,7 @@ jobs:
       # Backend Python consolidé (app/) : les paquets packages/{masking,llm_gateway,
       # er,persona,risk,simulation_engine} l'ont rejoint (ADR-0005) ; leurs anciens
       # chemins packages/* ont disparu et sont donc retirés de ce filtre.
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: backend
         with:
           filters: |
@@ -65,8 +65,8 @@ jobs:
       matrix:
         project: ${{ fromJSON(needs.changes.outputs.projects) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -94,8 +94,8 @@ jobs:
     if: ${{ needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -118,8 +118,8 @@ jobs:
     name: Semgrep (SAST)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Installer Semgrep
@@ -134,7 +134,7 @@ jobs:
     name: Secrets (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Installer et exécuter gitleaks
@@ -151,8 +151,8 @@ jobs:
     name: Garde-fou PII des fixtures
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Scanner fixtures/
