@@ -4,7 +4,8 @@ const fs = require("fs");
 const path = require("path");
 
 const PROFILE_URL = process.env.APIFY_PROFILE_URL;
-const RECENT_LIMIT = 50;
+const ALL_AVAILABLE = 0;
+const DATASET_PAGE_SIZE = 200;
 
 // Every actor receives the confirmed profile as explicit input.
 // The first one keeps writing APIFY_OUTPUT_FILE (items.json) exactly as before; the others write <key>.json next to it.
@@ -25,7 +26,7 @@ const ACTORS = [
     id: "FiHYLewnJwS6GnRpo",
     targetField: "profiles",
     limitField: "maxItems",
-    input: (url) => ({ maxItems: RECENT_LIMIT, profiles: [url] }),
+    input: (url) => ({ maxItems: ALL_AVAILABLE, postedLimit: "any", profiles: [url] }),
   },
   {
     key: "posts",
@@ -37,8 +38,9 @@ const ACTORS = [
       includeQuotePosts: true,
       includeReposts: true,
       maxComments: 5,
-      maxPosts: RECENT_LIMIT,
+      maxPosts: ALL_AVAILABLE,
       maxReactions: 5,
+      postedLimit: "any",
       scrapeComments: true,
       scrapeReactions: false,
       targetUrls: [url],
@@ -99,7 +101,7 @@ async function verifyRunInput(actor, storeId) {
   const input = await apifyRequest("key-value-stores/" + storeId + "/records/INPUT");
   const targets = input?.[actor.targetField];
   if (!Array.isArray(targets) || targets.length !== 1 || targets[0] !== PROFILE_URL ||
-      (actor.limitField && input[actor.limitField] !== RECENT_LIMIT)) {
+      (actor.limitField && (input[actor.limitField] !== ALL_AVAILABLE || input.postedLimit !== "any"))) {
     throw new Error(actor.label + " ran with a different profile or item limit.");
   }
 }
@@ -121,18 +123,29 @@ function recordTime(item, actorKey) {
   return 0;
 }
 
-function recentItems(items, actor) {
-  if (!Array.isArray(items)) throw new Error(actor.label + " returned an invalid dataset.");
+async function downloadDataset(datasetId) {
+  const records = [];
+  for (let offset = 0; ; offset += DATASET_PAGE_SIZE) {
+    const page = await apifyRequest(
+      `datasets/${encodeURIComponent(datasetId)}/items?format=json&skipHidden=true&limit=${DATASET_PAGE_SIZE}&offset=${offset}`,
+    );
+    if (!Array.isArray(page)) throw new Error("Apify returned an invalid dataset page.");
+    // Keep empty slots while paging so the next offset still counts them.
+    records.push(...page.filter((item) => item && Object.keys(item).length));
+    if (page.length < DATASET_PAGE_SIZE) return records;
+  }
+}
+
+function orderItems(items, actor) {
   if (!actor.limitField) return items;
   const posts = actor.key === "posts";
-  const recent = items.filter((item) => !posts || item?.type !== "comment")
+  const ordered = items.filter((item) => !posts || item?.type !== "comment")
     .map((item) => ({ item, time: recordTime(item, actor.key) }))
     .sort((left, right) => right.time - left.time)
-    .slice(0, RECENT_LIMIT)
     .map(({ item }) => item);
-  if (!posts) return recent;
-  const postIds = new Set(recent.flatMap((item) => [item?.id, item?.entityId]).filter(Boolean));
-  return [...recent, ...items.filter((item) => item?.type === "comment" && postIds.has(item.postId))];
+  if (!posts) return ordered;
+  const postIds = new Set(ordered.flatMap((item) => [item?.id, item?.entityId]).filter(Boolean));
+  return [...ordered, ...items.filter((item) => item?.type === "comment" && postIds.has(item.postId))];
 }
 
 async function waitForRun(runId, actor, base) {
@@ -193,7 +206,7 @@ async function waitForRun(runId, actor, base) {
       const datasetId = await waitForRun(runId, actor, base);
       reportProgress("downloading_results", "Downloading the " + actor.label + " dataset", base + span - 3);
       await verifyRunInput(actor, inputStoreId);
-      let items = recentItems(await apifyRequest("datasets/" + datasetId + "/items?format=json&clean=true"), actor);
+      let items = orderItems(await downloadDataset(datasetId), actor);
       if (actor.key === "profile") {
         items = items.filter((item) => item?.linkedinUrl && !item.error).map((item) => ({
           ...item,

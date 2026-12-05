@@ -194,6 +194,7 @@ export default function ResultsPage() {
         </section>}
         <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
           <Button appearance="primary" icon={<ArrowLeftRegular />} onClick={() => { window.location.href = "/check"; }}>Run another self-check</Button>
+          <Button icon={<ArrowDownloadRegular />} disabled={loading} onClick={() => void download(api.downloadResultsJson, "privacyguard-results.json")}>Download all as JSON</Button>
           <Button icon={<ArrowDownloadRegular />} disabled={loading} onClick={() => void download(api.downloadWorkbook, "privacyguard-results.xlsx")}>Download all as Excel</Button>
           {agentRuns.some((run) => run.imageCount) && (
             <Button icon={<ArrowDownloadRegular />} onClick={() => void download(api.downloadInstagramImages, "instagram-images.zip")}>

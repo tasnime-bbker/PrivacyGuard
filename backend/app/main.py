@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from openpyxl import Workbook, load_workbook
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from dotenv import load_dotenv
@@ -27,6 +27,7 @@ from .agents.platform_agents import (
     run_platforms, stop_linkedin_runs,
 )
 from .services.preview_cleaner import clean_previews
+from .services.session_results import checkpoint_results, results_path, results_summary, save_session_results
 from .services.session_store import session_store
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -181,7 +182,7 @@ async def wait_for_task(session: dict[str, Any], task: asyncio.Task):
     return result
 
 
-async def stop_work(session: dict[str, Any]) -> dict[str, str]:
+async def stop_work(session_id: str, session: dict[str, Any]) -> dict[str, str]:
     session["stopped"] = True
     progress = session.setdefault("progress", {"agents": [], "percentage": 0})
     progress.update(phase="stopping", message="Stopping your self-check.")
@@ -196,6 +197,7 @@ async def stop_work(session: dict[str, Any]) -> dict[str, str]:
     status = "stopped" if confirmed else "stop_incomplete"
     message = "Self-check stopped." if confirmed else "Some checks may still be stopping. Try stopping again."
     progress.update(phase=status, message=message)
+    checkpoint_results(session_id, session)
     return {"status": status}
 
 
@@ -207,7 +209,7 @@ async def stop_session(session_id: str):
     task = session.get("stop_task")
     if task is None or (task.done() and session.get("progress", {}).get("phase") != "stopped"):
         session["stopped"] = True
-        task = session["stop_task"] = asyncio.create_task(stop_work(session))
+        task = session["stop_task"] = asyncio.create_task(stop_work(session_id, session))
     return await asyncio.shield(task)
 
 
@@ -288,6 +290,7 @@ async def confirm_candidates(payload: ConfirmationRequest):
     session["selected_platforms"] = sorted({candidate["platform"] for candidate in selected} & SCRAPER_PLATFORMS)
     session["candidates"] = selected
     session["idcrawl_data"] = filtered
+    checkpoint_results(payload.session_id, session)
     update_progress(session, "accounts_confirmed", f"{len(selected)} profile(s) confirmed by self-attestation", 0)
     return {
         "confirmed_urls": [candidate["profile"] for candidate in selected],
@@ -326,6 +329,7 @@ async def collect_platforms(session: dict[str, Any], runnable: list[dict], platf
 
     runs = await run_platforms(runnable, platforms, session_id, agent_progress)
     session["agent_runs"] = runs
+    checkpoint_results(session_id, session)
     update_progress(session, "platform_agents_complete", "Selected platform agents finished", 75)
     return runs
 
@@ -342,7 +346,7 @@ async def search_exposure(payload: ExposureSearchRequest):
 
     session = active_session(payload.session_id)
     if not session.get("search_completed"):
-        await wait_for_task(session, start_exposure_task(session))
+        await wait_for_task(session, start_exposure_task(payload.session_id, session))
 
     if session.get("search_error"):
         raise HTTPException(503, session["search_error"])
@@ -393,12 +397,14 @@ async def _run_exposure_search(session: dict[str, Any]) -> None:
     update_progress(session, "public_search_complete", f"Public search complete ({len(findings)} result(s))", 100, "Serper", "complete")
 
 
-def start_exposure_task(session: dict[str, Any]) -> asyncio.Task:
+def start_exposure_task(session_id: str, session: dict[str, Any]) -> asyncio.Task:
     async def run_and_retain_error() -> None:
         try:
             await _run_exposure_search(session)
         except ExposureSearchError:
             pass
+        finally:
+            checkpoint_results(session_id, session)
 
     session["search_started"] = True
     return start_task(session, "exposure", run_and_retain_error)
@@ -412,7 +418,7 @@ async def start_exposure_search(payload: ExposureSearchRequest):
     task = session.get("tasks", {}).get("exposure")
     if session.get("search_completed") or (task is not None and not task.done()):
         return {"status": "already_running" if not session.get("search_completed") else "complete"}
-    start_exposure_task(session)
+    start_exposure_task(payload.session_id, session)
     return {"status": "started"}
 
 
@@ -421,16 +427,21 @@ async def get_results(session_id: str):
     session = session_store.get(session_id)
     if session is None:
         raise HTTPException(404, "Transient session not found")
-    sources = (["Serper"] if session["results"] else []) + [run["source"] for run in session.get("agent_runs", [])]
-    search_status = "complete" if session.get("search_completed") else "stopped" if session.get("stopped") else "failed" if session.get("search_error") else "running" if session.get("search_started") else "not_started"
-    return {
-        "results": session["results"],
-        "sources": sources,
-        "agent_runs": session.get("agent_runs", []),
-        "search_status": search_status,
-        "search_error": session.get("search_error"),
-        "search_queries": session.get("search_queries", []),
-    }
+    return results_summary(session)
+
+
+@app.get("/api/results/{session_id}/json")
+async def download_results_json(session_id: str):
+    session = session_store.get(session_id)
+    if session is None:
+        raise HTTPException(404, "Transient session not found")
+    try:
+        content = save_session_results(session_id, session)
+    except (OSError, ValueError, TypeError) as error:
+        raise HTTPException(503, "Session results could not be saved as JSON.") from error
+    return Response(content, media_type="application/json", headers={
+        "Content-Disposition": 'attachment; filename="privacyguard-results.json"',
+    })
 
 
 _ILLEGAL_XLSX_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -531,7 +542,7 @@ def append_idcrawl_results(sheet, data: dict, chosen: list[dict]) -> None:
     for key, label in (("interactions", "Interaction"), ("other_links", "Web link")):
         rows.extend({"result_type": label, **record} for record in retained[key])
     for section, value in retained["sections"].items():
-        if not isinstance(value, dict):
+        if section == "Alumni" or not isinstance(value, dict):
             continue
         rows.extend(
             {"result_type": section, **(item if isinstance(item, dict) else {"result": item})}
@@ -687,5 +698,6 @@ async def delete_session(session_id: str):
     session = session_store.get(session_id)
     if session and (session.get("tasks") or session.get("linkedin_run_files")):
         await stop_session(session_id)
+    results_path(session_id).unlink(missing_ok=True)
     session_store.clear(session_id)
     return {"cleared": True}

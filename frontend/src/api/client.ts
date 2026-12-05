@@ -265,6 +265,13 @@ export const liveClient: ApiClient = {
     return response.blob();
   },
 
+  async downloadResultsJson() {
+    const sessionId = readSession();
+    const response = await fetch(`${apiBase}/results/${encodeURIComponent(sessionId)}/json`);
+    if (!response.ok) throw new Error(`JSON download failed (${response.status}).`);
+    return response.blob();
+  },
+
   async downloadInstagramImages() {
     const response = await fetch(`${apiBase}/results/${encodeURIComponent(readSession())}/instagram-images`);
     if (!response.ok) throw new Error("Instagram images could not be downloaded.");
