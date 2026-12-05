@@ -1,0 +1,45 @@
+# Platform run guide
+
+## Local
+
+Use Python 3.13 and Node 22. Copy `.env.example` to `.env` when setting up a fresh checkout. Keep `APP_ENV=local`, `AUTH_ENABLED=false`, `GUARDIAN_ENABLED=false`, `SCAN_ARCHIVE_MODE=mock`, `EMAIL_CHECK_MODE=mock`, and `PUBLIC_SEARCH_MODE=mock` for local smoke tests. The default `PUBLIC_SEARCH_MODE=auto` uses the explicit mock when the search key is absent.
+
+Start the app with `docker compose up --build` and open <http://127.0.0.1:3000>. Local result files and application state use named volumes. Docker Compose publishes only the web port on localhost. In a source checkout the commands are also available separately.
+
+```powershell
+cd backend
+python -m pip install -r requirements.txt pytest-cov
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+For routine use, build and serve the frontend in production mode. A separate build directory lets both modes keep their compiled files independently.
+
+```powershell
+cd frontend
+$env:NEXT_DIST_DIR = '.next-production'
+npm run build
+npm start
+```
+
+The browser collection workflow uses the existing locally signed-in Chrome sessions and host tools. Run that workflow from the source checkout on the host. The container build keeps host browser profiles and cookie files out of the image. Set `INSPECT_TESSERACT` to the installed executable for host screenshot OCR.
+
+## Supabase test deployment
+
+1. Apply `migrations/a/001_scan_archive.sql` to a test project. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and the backend-only `SUPABASE_SERVICE_ROLE_KEY`. The migration creates the private `scan-artifacts` bucket. Keep that name unless the migration policy is also updated.
+2. Generate a URL-safe base64 key for `SCAN_ENCRYPTION_KEY` with `python -c "import secrets; print(secrets.token_urlsafe(32) + '=')"`. Keep the key stable and out of source control.
+3. Enable `AUTH_ENABLED` and `GUARDIAN_ENABLED`, then configure Supabase email confirmation and password recovery to send codes using `{{ .Token }}` in the relevant email templates. Configure the correct `APP_ORIGIN`. Set `APP_ENV=production` behind an HTTPS reverse proxy. Age-verification and administrator flags are app metadata set by the trusted Supabase administrator.
+4. Set `SCAN_ARCHIVE_MODE=supabase`. Only new scans with cloud consent are mirrored. Check `/api/results/{session_id}/archive` for verification and exclusions. Set `SCAN_RETENTION_DAYS` to the retention period, with 30 days as the default.
+5. For durable scheduled scans, set `JOBS_ENABLED=true` and mount `PRIVACYGUARD_STATE_DIR` on a durable disk. Use one backend worker. Running jobs check that their owner still controls the verified email. Available data and usage history can be viewed under **Account**.
+6. Set `EMAIL_CHECK_MODE=live` only when ready to test verified-email lookups. XposedOrNot receives the verified email after consent. Gravatar receives its SHA-256 digest. The public breach catalogue includes Have I Been Pwned attribution.
+
+## Integration
+
+For Member B, use `GET /api/results/{session_id}/raw-captures` with the owner’s authenticated session. Each item conforms to `contracts/jsonschema/raw_capture.v2.json`. Use `fixtures/raw_capture_v2_example.json` for a synthetic example.
+
+The JSON download continues to use the existing session format. The private bucket holds exact verified file copies in the same relative folders. Database indexes and job payloads have per-user AES-GCM encryption. Deletion and retention remove cloud data, and the local results remain on disk.

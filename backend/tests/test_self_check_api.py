@@ -19,6 +19,40 @@ def session_export_root(monkeypatch, tmp_path):
     monkeypatch.setattr(session_results, "_ROOT", tmp_path)
 
 
+def test_results_page_projects_visible_fields_and_leaves_full_results_intact():
+    with TestClient(app) as client:
+        identity = {"name": "Sample Person", "email": "sample@example.org"}
+        session_id = client.post("/api/identity/verify", json=identity).json()["session_id"]
+        session = session_store.get(session_id)
+        contact = {"name": "Example author", "linkedinUrl": "https://www.linkedin.com/in/example", "unneeded": "raw"}
+        post = {"author": contact, "content": "Original caption", "comments": ["unneeded detail"]}
+        linkedin = {
+            "source": "apify", "platform": "LinkedIn", "state": "complete", "record_count": 2,
+            "records": [{"fullName": "Example profile", "raw_field": "unneeded"}],
+            "actors": [
+                {"key": "posts", "records": [{"text": "full export only"}]},
+                {"label": "LinkedIn Interactions", "records": [{"commentary": "Example interaction", "post": post}]},
+            ],
+            "linkedin_post_comments": [{"comment_text": "Example comment", "unneeded": "raw"}],
+        }
+        session["agent_runs"] = [linkedin]
+        session["search_completed"] = True
+        path = f"/api/results/{session_id}"
+        full = client.get(path).json()
+        page = client.get(path, params={"view": "page"}).json()
+
+    assert full["agent_runs"] == [linkedin]
+    assert page["search_status"] == "complete"
+    preview, = page["agent_runs"]
+    assert preview["record_count"] == 2
+    assert preview["records"] == [{"fullName": "Example profile"}]
+    assert preview["actors"] == [{"label": "LinkedIn Interactions", "records": [{
+        "commentary": "Example interaction",
+        "post": {"content": "Original caption", "author": {"name": contact["name"], "linkedinUrl": contact["linkedinUrl"]}},
+    }]}]
+    assert preview["linkedin_post_comments"] == [{"comment_text": "Example comment"}]
+
+
 def test_stop_cancels_all_work_and_preserves_completed_results(monkeypatch):
     async def check():
         started = {name: asyncio.Event() for name in ("discovery", "platforms", "exposure")}
@@ -181,7 +215,7 @@ def test_json_export_combines_session_results_and_legacy_facebook_rows(monkeypat
         assert instagram["records"] == [{"caption": "Photo caption"}]
         assert linkedin["actors"][0]["records"] == [{"text": "LinkedIn post"}]
         assert client.delete(f"/api/session/{session_id}").status_code == 200
-        assert not path.exists()
+        assert path.read_bytes() == saved
 
 
 def test_background_public_search_starts_once_and_records_completion(monkeypatch):

@@ -95,6 +95,8 @@ def save_session_results(session_id: str, session: dict) -> bytes:
     payload = results_summary(session)
     payload["selected_candidates"] = session.get("selected_candidates", [])
     payload["idcrawl_data"] = session.get("idcrawl_data", {}) if "selected_candidates" in session else {}
+    if "email_checks" in session:
+        payload["email_checks"] = session["email_checks"]
     payload["agent_runs"] = [
         _facebook_results(run, path.parent, session["identity"]["name"]) if run["source"] == "facebook" else run
         for run in payload["agent_runs"]

@@ -75,6 +75,12 @@ export type SearchDiagnostics = {
   queries: { type: string; state: string; resultCount?: number; message: string }[];
 };
 
+export type ResultsPageData = {
+  findings: ExposureFinding[];
+  agentRuns: PlatformAgentRun[];
+  diagnostics: SearchDiagnostics;
+};
+
 export type ExposureFinding = {
   searched: string;
   searchedType: "name" | "email" | "phone";
@@ -104,15 +110,13 @@ export type ApiClient = {
   stopSelfCheck(): Promise<boolean>;
   startExposureSearch(consent: boolean): Promise<{ status: string }>;
   searchExposure(consent: boolean): Promise<ExposureFinding[]>;
-  getExposureResults(): Promise<ExposureFinding[]>;
+  getResultsPage(): Promise<ResultsPageData>;
   downloadWorkbook(): Promise<Blob>;
   downloadResultsJson(): Promise<Blob>;
   downloadInstagramImages(): Promise<Blob>;
   discoverCandidates(authorizedScope: boolean, retry?: boolean): Promise<{ candidates: Candidate[]; lockedPlatformIds: string[]; scraperPlatformIds: string[]; incomplete: boolean }>;
   confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
   searchPlatforms(allowedPlatformIds: string[]): Promise<PlatformAgentRun[]>;
-  getPlatformRuns(): Promise<PlatformAgentRun[]>;
-  getSearchDiagnostics(): Promise<SearchDiagnostics>;
   searchDorks(): Promise<SearchSource[]>;
   getResults(sessionId: string): Promise<{ results: unknown[]; sources: string[] }>;
   deleteSession(sessionId: string): Promise<{ cleared: boolean }>;

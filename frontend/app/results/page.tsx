@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { Button, MessageBar, ProgressBar, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text } from "@fluentui/react-components";
 import { ArrowDownloadRegular, ArrowLeftRegular } from "@fluentui/react-icons";
 import { AppShell } from "../../components/AppShell";
@@ -37,24 +38,40 @@ function profileDetails(run: PlatformAgentRun) {
   });
 }
 
+const ROWS_PER_BATCH = 25;
+
+function ResultsTable<T>({ heading, items, renderRow }: {
+  heading: ReactNode;
+  items: T[];
+  renderRow: (item: T, index: number) => ReactNode;
+}) {
+  const [visible, setVisible] = useState(ROWS_PER_BATCH);
+  const remaining = items.length - visible;
+  return <>
+    <Table>{heading}<TableBody>{items.slice(0, visible).map(renderRow)}</TableBody></Table>
+    {remaining > 0 && <Button style={{ marginTop: 8 }} onClick={() => setVisible(visible + ROWS_PER_BATCH)}>
+      Show {Math.min(remaining, ROWS_PER_BATCH)} more ({visible} of {items.length} shown)
+    </Button>}
+  </>;
+}
+
 export default function ResultsPage() {
   const [findings, setFindings] = useState<ExposureFinding[]>([]);
   const [agentRuns, setAgentRuns] = useState<PlatformAgentRun[]>([]);
   const [searchDiagnostics, setSearchDiagnostics] = useState<SearchDiagnostics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [verifiedEmail, setVerifiedEmail] = useState(false);
+  const [emailChecks, setEmailChecks] = useState<{ provider: string; status: string; items: unknown[] }[]>([]);
+  const [inventory, setInventory] = useState<{ platform: string; profile: string; priority: string; procedure: { help_url: string | null; steps: string[] } }[]>([]);
 
   async function load() {
     setLoading(true);
     setError("");
     try {
-      const [exposure, runs, diagnostics] = await Promise.all([
-        api.getExposureResults(),
-        api.getPlatformRuns(),
-        api.getSearchDiagnostics(),
-      ]);
-      setFindings(exposure);
-      setAgentRuns(runs);
+      const { findings, agentRuns, diagnostics } = await api.getResultsPage();
+      setFindings(findings);
+      setAgentRuns(agentRuns);
       setSearchDiagnostics(diagnostics);
     } catch {
       setError("Results could not be loaded.");
@@ -64,6 +81,9 @@ export default function ResultsPage() {
   }
 
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    fetch("/api/auth/status").then((response) => response.json()).then((status) => setVerifiedEmail(status.verified === true)).catch(() => {});
+  }, []);
 
   async function download(getFile: () => Promise<Blob>, filename: string) {
     setError("");
@@ -140,9 +160,9 @@ export default function ResultsPage() {
               {run.linkedinInteractions?.length ? (
                 <>
                   <h3>LinkedIn interactions</h3>
-                  <Table>
-                    <TableHeader><TableRow><TableHeaderCell>Post owner</TableHeaderCell><TableHeaderCell>Post link</TableHeaderCell><TableHeaderCell>Post caption</TableHeaderCell><TableHeaderCell>Interaction</TableHeaderCell></TableRow></TableHeader>
-                    <TableBody>{run.linkedinInteractions.map((interaction, index) => (
+                  <ResultsTable items={run.linkedinInteractions}
+                    heading={<TableHeader><TableRow><TableHeaderCell>Post owner</TableHeaderCell><TableHeaderCell>Post link</TableHeaderCell><TableHeaderCell>Post caption</TableHeaderCell><TableHeaderCell>Interaction</TableHeaderCell></TableRow></TableHeader>}
+                    renderRow={(interaction, index) => (
                       <TableRow key={index}>
                         <TableCell>{interaction.ownerUrl
                           ? <a href={interaction.ownerUrl} target="_blank" rel="noreferrer">{interaction.ownerName || "LinkedIn profile"}</a>
@@ -151,23 +171,21 @@ export default function ResultsPage() {
                         <TableCell style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{interaction.postCaption}</TableCell>
                         <TableCell>{interaction.commentary}</TableCell>
                       </TableRow>
-                    ))}</TableBody>
-                  </Table>
+                    )} />
                 </>
               ) : null}
               {run.linkedinPostComments?.length ? (
                 <>
                   <h3>Comments on LinkedIn posts</h3>
-                  <Table>
-                    <TableHeader><TableRow><TableHeaderCell>Commenter name</TableHeaderCell><TableHeaderCell>Comment</TableHeaderCell><TableHeaderCell>Post</TableHeaderCell></TableRow></TableHeader>
-                    <TableBody>{run.linkedinPostComments.map((comment, index) => (
+                  <ResultsTable items={run.linkedinPostComments}
+                    heading={<TableHeader><TableRow><TableHeaderCell>Commenter name</TableHeaderCell><TableHeaderCell>Comment</TableHeaderCell><TableHeaderCell>Post</TableHeaderCell></TableRow></TableHeader>}
+                    renderRow={(comment, index) => (
                       <TableRow key={comment.commentUrl ?? index}>
                         <TableCell>{comment.commenterName || "Unavailable"}</TableCell>
                         <TableCell>{comment.text}{comment.commentUrl && <p><a href={comment.commentUrl} target="_blank" rel="noreferrer">View comment</a></p>}</TableCell>
                         <TableCell>{comment.postUrl && <a href={comment.postUrl} target="_blank" rel="noreferrer">View post</a>}</TableCell>
                       </TableRow>
-                    ))}</TableBody>
-                  </Table>
+                    )} />
                 </>
               ) : null}
               {run.facebookPreviews?.length ? (
@@ -192,16 +210,57 @@ export default function ResultsPage() {
             </article>
           ))}
         </section>}
-        <div style={{ display: "flex", gap: 12, marginTop: 20 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
           <Button appearance="primary" icon={<ArrowLeftRegular />} onClick={() => { window.location.href = "/check"; }}>Run another self-check</Button>
           <Button icon={<ArrowDownloadRegular />} disabled={loading} onClick={() => void download(api.downloadResultsJson, "privacyguard-results.json")}>Download all as JSON</Button>
           <Button icon={<ArrowDownloadRegular />} disabled={loading} onClick={() => void download(api.downloadWorkbook, "privacyguard-results.xlsx")}>Download all as Excel</Button>
+          <Button disabled={loading} onClick={async () => {
+            const sessionId = window.sessionStorage.getItem("privacyGuardSession");
+            if (!sessionId || !window.confirm("Delete this scan from your account? Local result files will remain on this device.")) return;
+            try {
+              await api.deleteSession(sessionId);
+              window.location.assign("/check");
+            } catch {
+              setError("Your scan could not be deleted. Try again.");
+            }
+          }}>Delete my data now</Button>
+          <Button disabled={loading} onClick={async () => {
+            const sessionId = window.sessionStorage.getItem("privacyGuardSession");
+            if (!sessionId) return;
+            try {
+              const response = await fetch(`/api/results/${encodeURIComponent(sessionId)}/inventory`);
+              if (!response.ok) throw new Error();
+              setInventory((await response.json()).accounts);
+            } catch { setError("The account inventory could not be loaded."); }
+          }}>Account inventory and removal steps</Button>
+          {verifiedEmail && <Button disabled={loading} onClick={async () => {
+            const sessionId = window.sessionStorage.getItem("privacyGuardSession");
+            if (!sessionId || !window.confirm("Check your verified email with XposedOrNot and check its hash with Gravatar?")) return;
+            try {
+              const path = `/api/session/${encodeURIComponent(sessionId)}`;
+              const consent = await fetch(`${path}/consent`, { method: "PUT", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email_checks: true }) });
+              if (!consent.ok) throw new Error();
+              const response = await fetch(`${path}/email-checks`, { method: "POST" });
+              if (!response.ok) throw new Error();
+              setEmailChecks((await response.json()).email_checks);
+            } catch { setError("The verified email checks could not be completed."); }
+          }}>Check my verified email</Button>}
           {agentRuns.some((run) => run.imageCount) && (
             <Button icon={<ArrowDownloadRegular />} onClick={() => void download(api.downloadInstagramImages, "instagram-images.zip")}>
               Download Instagram images
             </Button>
           )}
         </div>
+        {inventory.map((account) => <section className="ledger" key={account.profile}>
+          <h2>{account.platform} · {account.priority}</h2>
+          <ol>{account.procedure.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+          {account.procedure.help_url && <a href={account.procedure.help_url} target="_blank" rel="noreferrer">Platform instructions</a>}
+        </section>)}
+        {emailChecks.map((check) => <section className="ledger" key={check.provider}>
+          <h2>{check.provider}</h2><p>{check.status.replaceAll("_", " ")}</p>
+          {check.items.map((item, index) => <p key={index}>{typeof item === "string" ? item : JSON.stringify(item)}</p>)}
+        </section>)}
       </main>
     </AppShell>
   );

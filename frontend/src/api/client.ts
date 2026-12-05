@@ -215,6 +215,23 @@ function mapExposureFinding(value: unknown): ExposureFinding {
   };
 }
 
+function mapSearchDiagnostics(body: Record<string, unknown>): SearchDiagnostics {
+  const status = body.search_status;
+  return {
+    status: status === "complete" || status === "failed" || status === "running" || status === "stopped" ? status : "not_started",
+    error: typeof body.search_error === "string" ? body.search_error : undefined,
+    queries: Array.isArray(body.search_queries) ? body.search_queries.map((value) => {
+      const query = record(value);
+      return {
+        type: typeof query.type === "string" ? query.type : "unknown",
+        state: typeof query.state === "string" ? query.state : "unknown",
+        resultCount: typeof query.result_count === "number" ? query.result_count : undefined,
+        message: typeof query.message === "string" ? query.message : "",
+      };
+    }) : [],
+  };
+}
+
 export const liveClient: ApiClient = {
   async verifyIdentity(input) {
     const body = record(await request("/identity/verify", { method: "POST", body: JSON.stringify(input) }));
@@ -252,10 +269,14 @@ export const liveClient: ApiClient = {
     return { status: string(body.status, "search status") };
   },
 
-  async getExposureResults() {
+  async getResultsPage() {
     const sessionId = readSession();
-    const body = record(await request(`/results/${encodeURIComponent(sessionId)}`));
-    return Array.isArray(body.results) ? body.results.map(mapExposureFinding) : [];
+    const body = record(await request(`/results/${encodeURIComponent(sessionId)}?view=page`));
+    return {
+      findings: Array.isArray(body.results) ? body.results.map(mapExposureFinding) : [],
+      agentRuns: Array.isArray(body.agent_runs) ? body.agent_runs.map(mapAgentRun) : [],
+      diagnostics: mapSearchDiagnostics(body),
+    };
   },
 
   async downloadWorkbook() {
@@ -324,30 +345,6 @@ export const liveClient: ApiClient = {
       }),
     }));
     return Array.isArray(body.runs) ? body.runs.map(mapAgentRun) : [];
-  },
-
-  async getPlatformRuns() {
-    const sessionId = readSession();
-    const body = record(await request(`/results/${encodeURIComponent(sessionId)}`));
-    return Array.isArray(body.agent_runs) ? body.agent_runs.map(mapAgentRun) : [];
-  },
-
-  async getSearchDiagnostics(): Promise<SearchDiagnostics> {
-    const body = record(await request(`/results/${encodeURIComponent(readSession())}`));
-    const status = body.search_status;
-    return {
-      status: status === "complete" || status === "failed" || status === "running" || status === "stopped" ? status : "not_started",
-      error: typeof body.search_error === "string" ? body.search_error : undefined,
-      queries: Array.isArray(body.search_queries) ? body.search_queries.map((value) => {
-        const query = record(value);
-        return {
-          type: typeof query.type === "string" ? query.type : "unknown",
-          state: typeof query.state === "string" ? query.state : "unknown",
-          resultCount: typeof query.result_count === "number" ? query.result_count : undefined,
-          message: typeof query.message === "string" ? query.message : "",
-        };
-      }) : [],
-    };
   },
 
   async searchDorks() {
