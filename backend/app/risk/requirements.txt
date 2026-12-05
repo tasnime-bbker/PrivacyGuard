@@ -1,3 +1,0 @@
-# Dependances d'execution prevues (non epinglees au stade squelette ; a epingler a l'integration).
-numpy
-pydantic

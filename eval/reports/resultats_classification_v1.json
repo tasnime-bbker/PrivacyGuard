@@ -1,0 +1,132 @@
+{
+  "meta": {
+    "date": "2026-12-05 03:03",
+    "delai_s": 120.0
+  },
+  "resultats": {
+    "modele": "qwen2.5:7b",
+    "n_cas": 20,
+    "n_classifies": 20,
+    "masquage_echecs": [],
+    "justesse_globale": {
+      "found": 20,
+      "total": 20,
+      "pct": 100.0
+    },
+    "justesse_par_categorie": {
+      "contact": {
+        "found": 5,
+        "total": 5,
+        "pct": 100.0
+      },
+      "old_account": {
+        "found": 3,
+        "total": 3,
+        "pct": 100.0
+      },
+      "leaked_password": {
+        "found": 3,
+        "total": 3,
+        "pct": 100.0
+      },
+      "identity": {
+        "found": 2,
+        "total": 2,
+        "pct": 100.0
+      },
+      "photo": {
+        "found": 3,
+        "total": 3,
+        "pct": 100.0
+      },
+      "other": {
+        "found": 4,
+        "total": 4,
+        "pct": 100.0
+      }
+    },
+    "justesse_par_langue": {
+      "ar": {
+        "found": 7,
+        "total": 7,
+        "pct": 100.0
+      },
+      "en": {
+        "found": 6,
+        "total": 6,
+        "pct": 100.0
+      },
+      "fr": {
+        "found": 7,
+        "total": 7,
+        "pct": 100.0
+      }
+    },
+    "repli": {
+      "total": 0,
+      "pct": 0.0,
+      "motifs": {
+        "erreur_passerelle": 0,
+        "categorie_inconnue": 0
+      }
+    },
+    "latence_classification_s": {
+      "mediane": 7.06,
+      "p95": 8.204,
+      "max": 8.919,
+      "budget_production_s": 25.0,
+      "depassements_budget": 0
+    },
+    "matrice_confusion": {
+      "contact": {
+        "contact": 5,
+        "old_account": 0,
+        "leaked_password": 0,
+        "identity": 0,
+        "photo": 0,
+        "other": 0
+      },
+      "old_account": {
+        "contact": 0,
+        "old_account": 3,
+        "leaked_password": 0,
+        "identity": 0,
+        "photo": 0,
+        "other": 0
+      },
+      "leaked_password": {
+        "contact": 0,
+        "old_account": 0,
+        "leaked_password": 3,
+        "identity": 0,
+        "photo": 0,
+        "other": 0
+      },
+      "identity": {
+        "contact": 0,
+        "old_account": 0,
+        "leaked_password": 0,
+        "identity": 2,
+        "photo": 0,
+        "other": 0
+      },
+      "photo": {
+        "contact": 0,
+        "old_account": 0,
+        "leaked_password": 0,
+        "identity": 0,
+        "photo": 3,
+        "other": 0
+      },
+      "other": {
+        "contact": 0,
+        "old_account": 0,
+        "leaked_password": 0,
+        "identity": 0,
+        "photo": 0,
+        "other": 4
+      }
+    },
+    "erreurs": []
+  }
+}

@@ -41,6 +41,14 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
+# Le rapport contient « ≥ » (objectifs du cahier des charges), absent de cp1252.
+# On force l'UTF-8 sur la sortie standard dès le démarrage, sinon un print ou une
+# redirection casse sur une console Windows (UnicodeEncodeError). Sans effet là où
+# la sortie est déjà en UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8")
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 

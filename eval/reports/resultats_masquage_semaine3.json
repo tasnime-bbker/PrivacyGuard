@@ -1,7 +1,7 @@
 {
   "meta": {
-    "date": "2026-12-04 11:00",
-    "gliner_load_s": 16.3
+    "date": "2026-12-05 02:02",
+    "gliner_load_s": 16.6
   },
   "resultats": {
     "n_captures": 220,
@@ -84,9 +84,9 @@
       "pct": 1.5
     },
     "temps_par_document_s": {
-      "avec_gliner_median": 0.763,
+      "avec_gliner_median": 0.926,
       "sans_gliner_median": 0.014,
-      "avec_gliner_total": 178.6
+      "avec_gliner_total": 203.8
     },
     "echecs": [
       {

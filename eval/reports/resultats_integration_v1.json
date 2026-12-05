@@ -1,0 +1,107 @@
+{
+  "meta": {
+    "date": "2026-12-05 15:13",
+    "donnees": "donnees-amont",
+    "masquage": "use_gliner=False (couche 2 neuronale désactivée)",
+    "modele_classif": "qwen2.5:7b (Ollama local)",
+    "duree_totale_s": 777.4,
+    "categories_contrat": [
+      "contact",
+      "identity",
+      "photo",
+      "old_account",
+      "leaked_password",
+      "other"
+    ]
+  },
+  "ingestion": {
+    "total": 491,
+    "content": 412,
+    "discovery": 79,
+    "by_domain_category": {
+      "social network": 467,
+      "other website": 13,
+      "people-search / data broker": 11
+    },
+    "source_fuite": 11,
+    "had_base64": 4,
+    "published_at_present_content": 412,
+    "published_at_present_discovery": 0
+  },
+  "texte": {
+    "content_total": 412,
+    "sans_texte_exploitable": 60,
+    "pct_sans_texte": 14.6,
+    "gate_passed_total": 47,
+    "non_exploitables_gated": 60,
+    "classification_forcee_textes_vides": {
+      "identity": 12,
+      "other": 48
+    }
+  },
+  "classification": {
+    "captures_classifiees": 47,
+    "distribution_reel": {
+      "other": 37,
+      "identity": 6,
+      "contact": 4
+    },
+    "repli_other": 0,
+    "distribution_test_48": {
+      "contact": 8,
+      "old_account": 8,
+      "leaked_password": 8,
+      "identity": 8,
+      "photo": 8,
+      "other": 8
+    }
+  },
+  "entite": {
+    "distribution": {
+      "rejete": 489,
+      "a_revoir": 2
+    }
+  },
+  "risque": {
+    "captures_scorees": 2,
+    "distribution_severity": {
+      "medium": 2
+    },
+    "top10": [
+      {
+        "rang": 1,
+        "severity": "medium",
+        "score": 0.36,
+        "kind": "discovery",
+        "domain": "instagram.com",
+        "domain_category": "social network",
+        "categorie": "identity",
+        "er_decision": "a_revoir",
+        "source_fuite": false,
+        "page_active": false,
+        "has_published_at": false
+      },
+      {
+        "rang": 2,
+        "severity": "medium",
+        "score": 0.36,
+        "kind": "discovery",
+        "domain": "instagram.com",
+        "domain_category": "social network",
+        "categorie": "identity",
+        "er_decision": "a_revoir",
+        "source_fuite": false,
+        "page_active": false,
+        "has_published_at": false
+      }
+    ]
+  },
+  "temps": {
+    "par_capture_moyenne_s": 0.807,
+    "par_capture_mediane_s": 0.0,
+    "classification_moyenne_s": 8.024,
+    "classification_mediane_s": 7.983,
+    "base64_moyenne_s": 6.891,
+    "n_classifications": 47
+  }
+}

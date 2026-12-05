@@ -1,0 +1,271 @@
+{
+  "meta": {
+    "date": "2026-12-05 10:29",
+    "delai_s": 120.0,
+    "dataset": "cases_classification_v2.json",
+    "gabarit": "classification_v2.txt",
+    "use_gliner": false
+  },
+  "resultats": {
+    "modele": "qwen2.5:7b",
+    "n_cas": 60,
+    "n_classifies": 60,
+    "masquage_echecs": [],
+    "justesse_cas_clairs": {
+      "found": 47,
+      "total": 48,
+      "pct": 97.9
+    },
+    "justesse_cas_ambigus": {
+      "found": 9,
+      "total": 12,
+      "pct": 75.0
+    },
+    "justesse_par_categorie": {
+      "contact": {
+        "found": 7,
+        "total": 8,
+        "pct": 87.5
+      },
+      "old_account": {
+        "found": 8,
+        "total": 8,
+        "pct": 100.0
+      },
+      "leaked_password": {
+        "found": 8,
+        "total": 8,
+        "pct": 100.0
+      },
+      "identity": {
+        "found": 8,
+        "total": 8,
+        "pct": 100.0
+      },
+      "photo": {
+        "found": 8,
+        "total": 8,
+        "pct": 100.0
+      },
+      "other": {
+        "found": 8,
+        "total": 8,
+        "pct": 100.0
+      }
+    },
+    "justesse_par_langue": {
+      "ar": {
+        "found": 16,
+        "total": 16,
+        "pct": 100.0
+      },
+      "en": {
+        "found": 15,
+        "total": 16,
+        "pct": 93.8
+      },
+      "fr": {
+        "found": 16,
+        "total": 16,
+        "pct": 100.0
+      }
+    },
+    "cas_ambigus": [
+      {
+        "id": "fr-con-04",
+        "lang": "fr",
+        "frontiere": "contact/identity",
+        "expected": "contact",
+        "obtenu": "contact",
+        "accord": true,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "ar-con-03",
+        "lang": "ar",
+        "frontiere": "contact/old_account",
+        "expected": "contact",
+        "obtenu": "contact",
+        "accord": true,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "ar-old-04",
+        "lang": "ar",
+        "frontiere": "old_account/leaked_password",
+        "expected": "old_account",
+        "obtenu": "old_account",
+        "accord": true,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "en-old-03",
+        "lang": "en",
+        "frontiere": "old_account/contact",
+        "expected": "old_account",
+        "obtenu": "old_account",
+        "accord": true,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "en-pwd-04",
+        "lang": "en",
+        "frontiere": "leaked_password/old_account",
+        "expected": "leaked_password",
+        "obtenu": "old_account",
+        "accord": false,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "fr-pwd-03",
+        "lang": "fr",
+        "frontiere": "leaked_password/contact",
+        "expected": "leaked_password",
+        "obtenu": "leaked_password",
+        "accord": true,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "ar-idn-03",
+        "lang": "ar",
+        "frontiere": "identity/contact",
+        "expected": "identity",
+        "obtenu": "identity",
+        "accord": true,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "fr-idn-04",
+        "lang": "fr",
+        "frontiere": "identity/other",
+        "expected": "identity",
+        "obtenu": "identity",
+        "accord": true,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "ar-pho-04",
+        "lang": "ar",
+        "frontiere": "photo/identity",
+        "expected": "photo",
+        "obtenu": "identity",
+        "accord": false,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "en-pho-03",
+        "lang": "en",
+        "frontiere": "photo/other",
+        "expected": "photo",
+        "obtenu": "photo",
+        "accord": true,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "en-oth-04",
+        "lang": "en",
+        "frontiere": "other/identity",
+        "expected": "other",
+        "obtenu": "other",
+        "accord": true,
+        "repli": false,
+        "raison": null
+      },
+      {
+        "id": "fr-oth-04",
+        "lang": "fr",
+        "frontiere": "other/contact",
+        "expected": "other",
+        "obtenu": "contact",
+        "accord": false,
+        "repli": false,
+        "raison": null
+      }
+    ],
+    "repli": {
+      "total": 0,
+      "pct": 0.0,
+      "motifs": {
+        "erreur_passerelle": 0,
+        "categorie_inconnue": 0
+      }
+    },
+    "latence_classification_s": {
+      "mediane": 7.825,
+      "p95": 9.018,
+      "max": 9.187,
+      "budget_production_s": 25.0,
+      "depassements_budget": 0
+    },
+    "matrice_confusion": {
+      "contact": {
+        "contact": 9,
+        "old_account": 0,
+        "leaked_password": 0,
+        "identity": 1,
+        "photo": 0,
+        "other": 0
+      },
+      "old_account": {
+        "contact": 0,
+        "old_account": 10,
+        "leaked_password": 0,
+        "identity": 0,
+        "photo": 0,
+        "other": 0
+      },
+      "leaked_password": {
+        "contact": 0,
+        "old_account": 1,
+        "leaked_password": 9,
+        "identity": 0,
+        "photo": 0,
+        "other": 0
+      },
+      "identity": {
+        "contact": 0,
+        "old_account": 0,
+        "leaked_password": 0,
+        "identity": 10,
+        "photo": 0,
+        "other": 0
+      },
+      "photo": {
+        "contact": 0,
+        "old_account": 0,
+        "leaked_password": 0,
+        "identity": 1,
+        "photo": 9,
+        "other": 0
+      },
+      "other": {
+        "contact": 1,
+        "old_account": 0,
+        "leaked_password": 0,
+        "identity": 0,
+        "photo": 0,
+        "other": 9
+      }
+    },
+    "erreurs_cas_clairs": [
+      {
+        "id": "en-con-01",
+        "lang": "en",
+        "expected": "contact",
+        "obtenu": "identity",
+        "repli": false,
+        "raison": null
+      }
+    ]
+  }
+}

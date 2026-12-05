@@ -39,7 +39,7 @@ resultat = interroger_modele_valide(
 ```
 
 `interroger_modele_valide(prompt, schema, *, systeme=None, modele, temperature,
-graine, hote, delai_s) -> schema` impose le `schema` (un modèle **pydantic**) au
+graine, hote, delai_s, reprise=True) -> schema` impose le `schema` (un modèle **pydantic**) au
 niveau de l'API Ollama, appelle `interroger_modele`, puis **valide** la sortie
 avec pydantic. Une sortie non conforme (JSON invalide ou champs manquants) lève
 `SortieNonConforme` — **sans aucune relance** : corriger n'est pas le rôle de la
@@ -60,7 +60,7 @@ reponse_brute = interroger_modele(
 ```
 
 `interroger_modele(prompt, *, systeme=None, modele, temperature, graine,
-format_reponse, hote, delai_s) -> str` envoie le prompt au modèle via
+format_reponse, hote, delai_s, reprise=True) -> str` envoie le prompt au modèle via
 `/api/chat` et renvoie la **réponse brute** (le texte du modèle, non analysé).
 À utiliser quand l'appelant veut gérer lui-même la sortie.
 
@@ -74,6 +74,7 @@ Valeurs par défaut (ADR-0002) :
 | `format_reponse` | `"json"` | sortie JSON forcée au niveau de l'API Ollama |
 | `hote` | `http://localhost:11434` | hôte Ollama |
 | `delai_s` | `60.0` | garde-fou par tentative (voir ci-dessous) |
+| `reprise` | `True` | autorise l'unique reprise sur erreur passagère ; `False` la supprime |
 
 `format_reponse` accepte aussi un `dict` (un schéma Ollama, pour une sortie
 structurée) ou `None` (modèle libre). `systeme` reste optionnel : sans consigne
@@ -85,9 +86,10 @@ Le `delai_s` de la passerelle est un **garde-fou contre un processus bloqué**,
 pas un engagement de performance. Le budget de **30 s par message** fixé par le
 cahier des charges (chantier B7) est à la charge de **l'appelant**, pas de la
 passerelle : c'est à lui de choisir un `delai_s` adapté à son budget et de
-l'abandonner au besoin. B2, par exemple, passera une valeur plus serrée que le
-défaut de 60 s. Le défaut est volontairement large pour absorber le chargement à
-froid du modèle sans faire échouer un appel légitime.
+l'abandonner au besoin. B2, par exemple, passe `delai_s=25` **et** `reprise=False`,
+ce qui place le pire cas à 25 s (une seule tentative). Le défaut `delai_s=60` est
+volontairement large pour absorber le chargement à froid du modèle sans faire
+échouer un appel légitime.
 
 ## Politique de reprise
 
@@ -98,6 +100,10 @@ froid du modèle sans faire échouer un appel légitime.
 - **Contenu mal formé** (JSON invalide, schéma non respecté) → **aucune** reprise.
   `interroger_modele` renvoie la sortie brute telle quelle ; `interroger_modele_valide`
   lève `SortieNonConforme`. Dans les deux cas, la passerelle ne relance pas le modèle.
+- **`reprise=False`** → supprime l'unique reprise ci-dessus : l'erreur passagère
+  (réseau, délai, 5xx) remonte au **premier** échec. Pour un appel local déterministe
+  (température 0, graine fixe), reprendre à l'identique ne peut pas réussir et ne
+  ferait que doubler le pire délai. Choix tracé dans [ADR-0004](../../../docs/adr/0004-interface-de-la-passerelle-llm.md).
 
 Exceptions (toutes dérivées de `ErreurPasserelle`) : `ModeleIndisponible` (4xx),
 `ErreurServeur` (5xx après reprise), `DelaiDepasse`, `ErreurReseau`,
@@ -121,7 +127,9 @@ python -m pytest app/llm_gateway/tests
 Les tests **ne contactent jamais Ollama** : la couche HTTP (`urllib.request.urlopen`)
 est simulée. Ils couvrent la réponse normale, le délai dépassé, l'erreur réseau
 (reprise réussie et échec persistant), l'erreur serveur 5xx (reprise et échec
-persistant), le modèle absent et la requête invalide (4xx, sans reprise), la
-non-journalisation du contenu, et — pour `interroger_modele_valide` — une sortie
-conforme, une sortie JSON valide mais non conforme au schéma, et une sortie
-non-JSON. **Ollama n'a pas besoin d'être lancé.**
+persistant), `reprise=False` (aucune seconde tentative sur erreur réseau et sur
+délai dépassé, et transmission du drapeau par `interroger_modele_valide`), le
+modèle absent et la requête invalide (4xx, sans reprise), la non-journalisation du
+contenu, et — pour `interroger_modele_valide` — une sortie conforme, une sortie
+JSON valide mais non conforme au schéma, et une sortie non-JSON. **Ollama n'a pas
+besoin d'être lancé.**
