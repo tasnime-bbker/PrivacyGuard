@@ -497,10 +497,36 @@ function TutorPage() {
             <div>• <strong>{tr("Escalade après 30j :", "Post-30d escalation:")}</strong> {tr("lettre expirée sans réponse → INPDP / CNIL", "expired unanswered letter → INPDP / CNIL")}</div>
             <div>• <strong>{tr("Usurpation d'identité :", "Impersonation:")}</strong> {tr("faux profil public → Meta / Google / Cybercriminalité", "fake public profile → Meta / Google / Cybercrime")}</div>
             <div>• <strong>{tr("Contenu intime non consenti :", "Non-consensual intimate content:")}</strong> {tr("retrait prioritaire urgent sans attendre 30j", "priority urgent takedown without waiting 30d")}</div>
-            <div>• <strong>{tr("Cyberharcèlement :", "Cyberbullying:")}</strong> {tr("capture SHA-256 avant blocage → Plateforme / Autorité", "SHA-256 capture before blocking → Platform / Authority")}</div>
+            <div>• <strong>{tr("Cyberharcèlement :", "Cyberbullying:")}</strong> {tr("noter l'URL et les faits avant blocage → Plateforme / Autorité", "record URL & facts before blocking → Platform / Authority")}</div>
             <div>• <strong>{tr("Fuite de données :", "Data breach:")}</strong> {tr("compromission de compte/base → INPDP / TunCERT", "compromised data → INPDP / TunCERT")}</div>
             <div>• <strong>{tr("Fraude / Hameçonnage :", "Fraud / Phishing:")}</strong> {tr("campagne d'escroquerie → TunCERT / Google", "scam campaign → TunCERT / Google")}</div>
           </div>
+        </div>
+
+        <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-4 text-xs space-y-2">
+          <div className="font-bold text-emerald-950">
+            {tr("Comment envoyer réellement le dossier à l'INPDP ?", "How do you actually send the dossier to INPDP?")}
+          </div>
+          <p className="text-slate-700">
+            {tr(
+              "Dans le module Signalements, le dépôt réel reste volontairement entre vos mains (aucun envoi automatique externe) :",
+              "In the Reports module, real submission intentionally remains under your direct control (no automatic external dispatch):"
+            )}
+          </p>
+          <ol className="list-decimal list-inside space-y-1 text-slate-700">
+            <li>
+              {tr(
+                "Cliquez sur « Copier le texte », « Télécharger .txt » ou directement « Envoyer par Email » (pré-rempli avec contact@inpdp.nat.tn).",
+                "Click 'Copy text', 'Download .txt', or directly 'Send via Email' (pre-addressed to contact@inpdp.nat.tn)."
+              )}
+            </li>
+            <li>
+              {tr(
+                "Vous pouvez aussi cliquer sur « Ouvrir le portail officiel » ou consulter l'onglet « Annuaire vérifié » (https://www.inpdp.nat.tn/) pour déposer votre demande.",
+                "You can also click 'Open official portal' or open the 'Verified directory' tab (https://www.inpdp.nat.tn/) to submit your request."
+              )}
+            </li>
+          </ol>
         </div>
         </Card>
       </div>

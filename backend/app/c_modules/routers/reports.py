@@ -159,13 +159,12 @@ async def create_report_draft(
 
     draft = (
         f"Objet : {body.title}\n"
-        f"Destinataire vérifié : {recipient['name']} (vérifié le {recipient['verified_on']})\n"
+        f"À l'attention de : {recipient['name']} ({recipient['email']})\n"
         f"Catégorie : {body.category}\n\n"
-        f"{base_tpl}\n"
-        f"Faits constatés (résumé assisté, validation humaine requise) : {masked_summary}\n"
-        f"URL preuve : {ev_url}\n"
-        f"Empreinte SHA-256 : {ev_hash}\n"
-        f"Horodatage : {now_iso}\n"
+        f"{base_tpl}\n\n"
+        f"Faits constatés : {masked_summary}\n"
+        f"URL concernée : {ev_url}\n"
+        f"Date du constat : {now_iso[:10]}\n"
     )
 
     dossier = {

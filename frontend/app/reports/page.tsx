@@ -3,9 +3,9 @@
 import { CWorkspaceShell } from "@/components/CWorkspaceShell";
 
 import React, { useEffect, useState } from "react";
-import { FolderLock, ShieldCheck, ArrowUpRight, Download, CheckCircle2 } from "lucide-react";
+import { FolderLock, ArrowUpRight, Download, Copy, Mail, ExternalLink } from "lucide-react";
 import { apiFetch, IncidentReport, VerifiedRecipient } from "@/lib/api-client";
-import { Badge, Card, EvidencePanel, useToast } from "@/components/ui";
+import { Badge, Card, useToast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function ReportsPage() {
@@ -83,41 +83,25 @@ function ReportsPage() {
           capture_hash: captureHash,
         }),
       });
-      pushToast(tr("Brouillon et dossier de preuves SHA-256 créés (validation humaine requise)", "Draft & SHA-256 dossier created (human validation required)"), "success");
+      pushToast(tr("Brouillon de signalement créé — prêt à copier, télécharger (.txt) ou envoyer par email", "Report draft created — ready to copy, download (.txt) or email"), "success");
       await loadAll();
     } catch (err) {
       pushToast(err instanceof Error ? err.message : tr("Erreur création dossier", "Failed to create draft"), "error");
     }
   };
 
-  const validateReport = async (id: string) => {
-    await apiFetch(`/api/v1/reports/${id}/validate`, {
-      method: "POST",
-      body: JSON.stringify({ human_validated: true }),
-    });
-    pushToast(tr("Signalement validé humainement et soumis (FR-S103)", "Report validated by human and submitted (FR-S103)"), "success");
-    await loadAll();
+  const copyReport = (r: IncidentReport) => {
+    navigator.clipboard.writeText(`${r.title}\n\n${r.draft_text}`);
+    pushToast(tr("Texte du signalement copié dans le presse-papiers", "Report text copied to clipboard"), "success");
   };
 
-  const escalateReport = async (id: string) => {
-    await apiFetch(`/api/v1/reports/${id}/escalate`, {
-      method: "POST",
-      body: JSON.stringify({
-        authority_recipient_id: "rec-inpdp",
-        escalation_note: "Absence de retrait après signalement plateforme — escalade INPDP",
-      }),
-    });
-    pushToast(tr("Dossier d'escalade INPDP généré avec chronologie (FR-S86)", "INPDP escalation dossier generated with chronology (FR-S86)"), "info");
-    await loadAll();
-  };
-
-  const exportDossier = (r: IncidentReport) => {
-    const blob = new Blob([JSON.stringify(r, null, 2)], { type: "application/json" });
+  const downloadReportTxt = (r: IncidentReport) => {
+    const blob = new Blob([`${r.title}\n\n${r.draft_text}`], { type: "text/plain;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `dossier-preuves-${r.id.slice(0, 8)}.json`;
+    a.download = `signalement-${r.id.slice(0, 8)}.txt`;
     a.click();
-    pushToast(tr("Dossier de preuves reproductible exporté (JSON)", "Reproducible evidence dossier exported (JSON)"), "success");
+    pushToast(tr("Signalement téléchargé en .txt", "Report downloaded as .txt"), "success");
   };
 
   return (
@@ -126,12 +110,12 @@ function ReportsPage() {
         <div>
           <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
             <FolderLock className="w-6 h-6 text-indigo-600" />
-            {tr("Signalements, Escalade & Dossier de Preuves", "Reports, Escalation & Evidence Dossier")}
+            {tr("Signalements, Escalade & Annuaire Officiel", "Reports, Escalation & Official Directory")}
           </h2>
           <p className="text-sm text-slate-600 mt-1">
             {tr(
-              "Usurpation, contenu intime, harcèlement, fuite ou fraude • Validation humaine obligatoire (FR-S103).",
-              "Impersonation, intimate content, harassment, breach or fraud • Mandatory human validation (FR-S103)."
+              "Usurpation, contenu intime, harcèlement, fuite, fraude ou escalade après 30 jours • Rédigez puis envoyez par email ou portail officiel.",
+              "Impersonation, intimate content, harassment, breach, fraud or post-30d escalation • Draft then send via email or official portal."
             )}
           </p>
         </div>
@@ -155,8 +139,8 @@ function ReportsPage() {
       {tab === "create" && fromExpiredLetter && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-950 font-medium">
           {tr(
-            "Dossier pré-rempli depuis votre lettre RGPD expirée (délai de 30 jours dépassé). Vérifiez les champs, générez le dossier puis validez avant escalade.",
-            "Pre-filled from your expired GDPR letter (30-day deadline passed). Review the fields, generate the dossier, then validate before escalating."
+            "Brouillon pré-rempli depuis votre lettre RGPD expirée (délai de 30 jours dépassé). Générez le texte puis copiez-le, téléchargez-le en .txt ou envoyez-le directement par email / portail officiel.",
+            "Draft pre-filled from your expired GDPR letter (30-day deadline passed). Generate the text, then copy, download as .txt, or send directly via email / official portal."
           )}
         </div>
       )}
@@ -247,77 +231,75 @@ function ReportsPage() {
                 type="submit"
                 className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold"
               >
-                {tr("Générer le brouillon & dossier de preuves", "Generate draft & evidence dossier")}
+                {tr("Générer le brouillon de signalement", "Generate report draft")}
               </button>
             </form>
           </Card>
 
           <div className="space-y-4">
-            {reports.map((r) => (
-              <Card key={r.id} className="p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="font-bold text-slate-900">{r.title}</h4>
-                      <Badge variant={r.human_validated ? "emerald" : "amber"}>
-                        {r.human_validated ? tr("Validé par l'utilisateur", "Validated by user") : tr("Validation humaine requise", "Human validation required")}
-                      </Badge>
-                      <Badge variant="indigo">{r.status}</Badge>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1">
-                      {tr("Destinataire", "Recipient")}: {r.recipient_name} ({tr("vérifié le", "verified on")} {r.recipient_verified_on})
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => exportDossier(r)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold hover:bg-slate-50"
-                  >
-                    <Download className="w-3.5 h-3.5" /> {tr("Exporter dossier JSON", "Export JSON dossier")}
-                  </button>
-                </div>
-
-                <pre className="text-xs whitespace-pre-wrap bg-slate-50 p-3.5 rounded-xl border border-slate-200 font-sans">
-                  {r.draft_text}
-                </pre>
-
-                <EvidencePanel
-                  url={r.evidence_dossier?.source_url}
-                  hash={r.evidence_dossier?.capture_sha256}
-                  timestamp={r.evidence_dossier?.captured_at}
-                  title={tr("Preuve cryptographique associée", "Cryptographic evidence")}
-                />
-
-                {r.escalation_chronology.length > 0 && (
-                  <div className="text-xs space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                    <div className="font-semibold text-slate-700">{tr("Chronologie du dossier (FR-S86)", "Case chronology (FR-S86)")}</div>
-                    {r.escalation_chronology.map((ev, idx) => (
-                      <div key={idx} className="text-slate-600">
-                        <span className="font-mono">{ev.date.slice(0, 10)}</span> — <strong>{ev.actor}</strong> : {ev.event}
+            {reports.map((r) => {
+              const matchedRec = recipients.find(
+                (rec) => rec.email === r.recipient_email || rec.name === r.recipient_name
+              );
+              const mailtoHref = `mailto:${encodeURIComponent(r.recipient_email)}?subject=${encodeURIComponent(r.title)}&body=${encodeURIComponent(r.draft_text)}`;
+              return (
+                <Card key={r.id} className="p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h4 className="font-bold text-slate-900">{r.title}</h4>
+                        <Badge variant="indigo">{r.category}</Badge>
                       </div>
-                    ))}
+                      <p className="text-xs text-slate-500 mt-1">
+                        {tr("Destinataire", "Recipient")}: {r.recipient_name} ({r.recipient_email} • {tr("vérifié le", "verified on")} {r.recipient_verified_on})
+                      </p>
+                      {r.evidence_dossier?.source_url && (
+                        <p className="text-xs text-slate-500 mt-0.5 truncate max-w-2xl">
+                          {tr("Lien concerné", "Concerned URL")}: {r.evidence_dossier.source_url}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                )}
 
-                <div className="flex flex-wrap gap-2">
-                  {!r.human_validated && (
+                  <pre className="text-xs whitespace-pre-wrap bg-slate-50 p-3.5 rounded-xl border border-slate-200 font-sans">
+                    {r.draft_text}
+                  </pre>
+
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                     <button
-                      onClick={() => validateReport(r.id)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                      type="button"
+                      onClick={() => copyReport(r)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
                     >
-                      <CheckCircle2 className="w-4 h-4" /> {tr("Valider & Soumettre (FR-S103)", "Validate & Submit (FR-S103)")}
+                      <Copy className="w-3.5 h-3.5" /> {tr("Copier le texte", "Copy text")}
                     </button>
-                  )}
-                  {r.human_validated && r.status !== "escalated" && (
                     <button
-                      onClick={() => escalateReport(r.id)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                      type="button"
+                      onClick={() => downloadReportTxt(r)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer"
                     >
-                      <ShieldCheck className="w-4 h-4" /> {tr("Escalader à l'INPDP (FR-S86)", "Escalate to INPDP / DPA (FR-S86)")}
+                      <Download className="w-3.5 h-3.5" /> {tr("Télécharger .txt", "Download .txt")}
                     </button>
-                  )}
-                </div>
-              </Card>
-            ))}
+                    <a
+                      href={mailtoHref}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                    >
+                      <Mail className="w-3.5 h-3.5" /> {tr("Envoyer par Email", "Send via Email")}
+                    </a>
+                    {matchedRec?.portal_url && (
+                      <a
+                        href={matchedRec.portal_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> {tr("Ouvrir le portail officiel", "Open official portal")}
+                      </a>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
           </div>
         </>
       )}

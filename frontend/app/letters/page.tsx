@@ -17,7 +17,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { apiFetch, FixtureFinding, LegalLetter } from "@/lib/api-client";
-import { Badge, Card, EvidencePanel, Stepper, useToast } from "@/components/ui";
+import { Badge, Card, Stepper, useToast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 interface ControllerMatch {
@@ -241,7 +241,7 @@ function LettersPage() {
           <h3 className="font-bold text-sm text-slate-900">
             {tr("Expositions confirmées disponibles", "Confirmed findings available")}
           </h3>
-          <Badge variant="indigo">{tr("Preuves SHA-256 liées", "SHA-256 hashes linked")}</Badge>
+          <Badge variant="indigo">{tr("Sources vérifiables", "Verifiable sources")}</Badge>
         </div>
         <div className="grid md:grid-cols-3 gap-3">
           {findings.map((f) => (
@@ -399,6 +399,11 @@ function LettersPage() {
                 <p className="text-xs text-slate-500 mt-1">
                   DPO : {l.controller_name} ({l.controller_email || tr("aucun email", "no email")}) • {tr("Langue", "Language")} : {l.language.toUpperCase()}
                 </p>
+                {l.source_url && (
+                  <p className="text-xs text-slate-500 mt-0.5 truncate max-w-2xl">
+                    {tr("Lien concerné", "Target URL")} : {l.source_url}
+                  </p>
+                )}
               </div>
               {l.deadline_at && (
                 <div className="text-xs font-semibold inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800">
@@ -411,12 +416,6 @@ function LettersPage() {
             <pre className="text-xs whitespace-pre-wrap bg-slate-50 p-4 rounded-xl border border-slate-200 font-sans text-slate-800 leading-relaxed">
               {l.body_text}
             </pre>
-
-            <EvidencePanel
-              url={l.source_url}
-              hash={l.evidence_hash}
-              title={tr("Empreinte de capture attachée", "Attached capture hash")}
-            />
 
             {recheckMap[l.id] && (
               <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 space-y-2 text-xs">

@@ -131,10 +131,10 @@ function CommandCenterPage() {
     {
       href: "/reports",
       wp: tr("Signalements", "Reports"),
-      title: tr("Signalements, Escalade & Dossier Preuves", "Reports, Escalation & Evidence Dossier"),
+      title: tr("Signalements, Escalade & Annuaire", "Reports, Escalation & Directory"),
       desc: tr(
-        "Annuaire vérifié et daté (INPDP, CNIL, TunCERT, Meta, Google), validation humaine obligatoire, export SHA-256.",
-        "Hand-verified directory (INPDP, CNIL, TunCERT, Meta, Google), mandatory human validation, SHA-256 export."
+        "Annuaire vérifié (INPDP, CNIL, TunCERT, Meta, Google), rédaction assistée et envoi par texte, .txt, email ou portail.",
+        "Verified directory (INPDP, CNIL, TunCERT, Meta, Google), assisted drafting, and export via text, .txt, email, or portal."
       ),
       icon: FolderLock,
       tone: "slate" as const,
@@ -301,7 +301,7 @@ function CommandCenterPage() {
             <h3 className="font-bold text-slate-900">{tr("Modules Fonctionnels", "Functional Modules")}</h3>
             <ul className="space-y-2.5 text-sm text-slate-700">
               <li>• <strong>{tr("Lettres RGPD / INPDP :", "GDPR / INPDP Letters:")}</strong> {tr("Modèles RGPD (Art. 15–21), déréférencement et Loi tunisienne 2004-63.", "GDPR (Art. 15–21), delisting, and Tunisian Law 2004-63 templates.")}</li>
-              <li>• <strong>{tr("Signalements & Preuves :", "Reports & Evidence:")}</strong> {tr("Contacts vérifiés/datés, empreinte SHA-256 et validation humaine obligatoire.", "Verified/dated contacts, SHA-256 hashes, and mandatory human validation.")}</li>
+              <li>• <strong>{tr("Signalements & Preuves :", "Reports & Evidence:")}</strong> {tr("Contacts vérifiés/datés, brouillons prêts à copier, télécharger (.txt) ou envoyer par email.", "Verified/dated contacts and drafts ready to copy, download (.txt), or email.")}</li>
               <li>• <strong>{tr("Analyseur de Formulaires :", "Form Analyzer:")}</strong> {tr("Audit sans jamais lire ou transmettre les valeurs saisies.", "Form audit without ever reading or transmitting typed values.")}</li>
               <li>• <strong>{tr("Tuteur Vie Privée :", "Privacy Tutor:")}</strong> {tr("Cours liés à chaque module, test de placement, répétition espacée et formation légale.", "Per-module courses, placement test, spaced repetition, and legal training.")}</li>
               <li>• <strong>{tr("Simulation Phishing & Fraude :", "Phishing Simulation & Fraud:")}</strong> {tr("Simulation éthique à collecte nulle et triage de messages suspects.", "Zero-collection ethical phishing simulation and suspicious message triage.")}</li>

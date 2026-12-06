@@ -71,8 +71,7 @@ TEMPLATES: dict[str, dict[str, Template]] = {
             "Madame, Monsieur ({{ controller_name }}),\n\n"
             "En application de l'article 17 du RGPD et de la loi organique tunisienne n° 2004-63, "
             "je vous demande l'effacement immédiat des données personnelles me concernant à l'adresse : {{ source_url }}.\n"
-            "Motif / Précision : {{ bounded_reason }}\n"
-            "Empreinte de preuve (SHA-256) : {{ evidence_hash }}\n\n"
+            "Motif / Précision : {{ bounded_reason }}\n\n"
             "Conformément au délai légal d'un (1) mois, merci de me confirmer la suppression.\n"
             "Cordialement,\n{{ requester_name }}"
         ),
@@ -80,16 +79,14 @@ TEMPLATES: dict[str, dict[str, Template]] = {
             "Subject: Personal Data Erasure Request (GDPR Art. 17 / Tunisian Law 2004-63)\n\n"
             "Dear {{ controller_name }},\n\n"
             "Pursuant to GDPR Article 17, I request the immediate erasure of personal data concerning me at: {{ source_url }}.\n"
-            "Details: {{ bounded_reason }}\n"
-            "Evidence SHA-256: {{ evidence_hash }}\n\n"
+            "Details: {{ bounded_reason }}\n\n"
             "Please confirm erasure within the statutory one-month period.\nSincerely,\n{{ requester_name }}"
         ),
         "ar": Template(
             "الموضوع: طلب محو المعطيات الشخصية (القانون الأساسي عدد 63 لسنة 2004 / الفصل 17 RGPD)\n\n"
             "السيد(ة) {{ controller_name }}،\n\n"
             "عملاً بأحكام القانون الأساسي عدد 63 لسنة 2004، أطلب محو معطياتي الشخصية المنشورة على الرابط: {{ source_url }}.\n"
-            "التوضيح: {{ bounded_reason }}\n"
-            "بصمة الإثبات (SHA-256): {{ evidence_hash }}\n\n"
+            "التوضيح: {{ bounded_reason }}\n\n"
             "أرجو تأكيد التنفيذ في الأجل القانوني المحدد بشهر واحد.\nمع الشكر،\n{{ requester_name }}"
         ),
     },
@@ -98,7 +95,7 @@ TEMPLATES: dict[str, dict[str, Template]] = {
             "Objet : Demande de droit d'accès aux données personnelles (Article 15 RGPD / Loi 2004-63)\n\n"
             "Madame, Monsieur ({{ controller_name }}),\n\n"
             "Je sollicite une copie lisible de l'ensemble des données me concernant détenues sur {{ source_url }}.\n"
-            "Précision : {{ bounded_reason }}\nRéférence preuve : {{ evidence_hash }}\n\n"
+            "Précision : {{ bounded_reason }}\n\n"
             "Cordialement,\n{{ requester_name }}"
         ),
         "en": Template(
@@ -135,7 +132,7 @@ TEMPLATES: dict[str, dict[str, Template]] = {
             "Objet : Demande de déréférencement moteur de recherche (Droit à l'oubli)\n\n"
             "À l'attention de {{ controller_name }},\n\n"
             "Je demande le déréférencement des résultats pointant vers {{ source_url }}.\n"
-            "Motif : {{ bounded_reason }}\nPreuve SHA-256 : {{ evidence_hash }}\n\n"
+            "Motif : {{ bounded_reason }}\n\n"
             "Cordialement,\n{{ requester_name }}"
         ),
     },
@@ -145,7 +142,7 @@ TEMPLATES: dict[str, dict[str, Template]] = {
             "À l'attention de l'Instance Nationale de Protection des Données Personnelles (INPDP),\n\n"
             "Je porte à votre connaissance le maintien illicite de mes données sur {{ source_url }} "
             "par {{ controller_name }} malgré ma demande préalable.\n"
-            "Détails : {{ bounded_reason }}\nEmpreinte preuve : {{ evidence_hash }}\n\n"
+            "Détails : {{ bounded_reason }}\n\n"
             "Respectueusement,\n{{ requester_name }}"
         ),
     },

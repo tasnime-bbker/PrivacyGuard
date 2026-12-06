@@ -30,15 +30,15 @@ PROCESSING_REGISTER = [
         "module": "Lettres RGPD / Loi 2004-63",
         "purpose": "Génération locale et suivi d'exercice des droits (Art. 15-21, Loi 2004-63)",
         "legal_basis": "Consentement explicite & obligation légale",
-        "data_categories": "Nom d'usage, email destinataire DPO, empreinte SHA-256 de preuve",
+        "data_categories": "Nom d'usage, email destinataire DPO, URL source",
         "retention": "Jusqu'à clôture + purge manuelle à la demande",
     },
     {
         "id": "PROC-02",
         "module": "Signalements & Preuves",
-        "purpose": "Constitution de dossiers d'escalade (usurpation, fraude, harcèlement)",
+        "purpose": "Rédaction de signalements structurés (usurpation, fraude, harcèlement, escalade)",
         "legal_basis": "Intérêt légitime de protection de la personne / Consentement",
-        "data_categories": "Métadonnées de preuve, URL, hash SHA-256, texte validé par l'utilisateur",
+        "data_categories": "Catégorie d'incident, URL concernée, résumé rédigé par l'utilisateur",
         "retention": "30 jours par défaut ou suppression immédiate",
     },
     {
