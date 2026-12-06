@@ -1,0 +1,26 @@
+Facebook:
+  help_url: https://www.facebook.com/help/224562897555674
+  steps:
+    - Download a copy of your Facebook information if you want to retain it.
+    - Open Accounts Center and select Personal details.
+    - Choose Account ownership and control, then Deactivation or deletion.
+    - Select the correct account and follow the confirmation prompts.
+Instagram:
+  help_url: https://help.instagram.com/139886812848894
+  steps:
+    - Download a copy of your Instagram information if you want to retain it.
+    - Open Accounts Center and select Personal details.
+    - Choose Account ownership and control, then Deactivation or deletion.
+    - Select the correct account and follow the confirmation prompts.
+LinkedIn:
+  help_url: https://www.linkedin.com/help/linkedin/answer/a1379064
+  steps:
+    - Download your LinkedIn data from Settings and Privacy if you want to retain it.
+    - In Settings and Privacy, open Account preferences and find Account management.
+    - Select Close account and follow the confirmation prompts.
+Other:
+  help_url: null
+  steps:
+    - Sign in directly to the platform using its official website or app.
+    - Look for account deletion or deactivation in its settings or help center.
+    - Export any information you want to keep and follow the platform's confirmation prompts.

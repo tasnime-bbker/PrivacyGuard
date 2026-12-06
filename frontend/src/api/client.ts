@@ -113,7 +113,8 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
   if (state !== "complete" && state !== "partial" && state !== "missing_config" && state !== "failed" && state !== "rejected" && state !== "unsupported") {
     throw new Error("The API returned an invalid platform-agent status.");
   }
-  const previews = item.dork && typeof item.dork === "object" ? record(item.dork).previews : undefined;
+  const facebookSearch = item.dork && typeof item.dork === "object" ? record(item.dork) : undefined;
+  const previews = facebookSearch?.previews;
   const access = item.facebook_profile_access;
   return {
     source: string(item.source, "agent source"),
@@ -137,7 +138,7 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
       ? item.profile_data as Record<string, unknown>
       : undefined,
     outputFile: typeof item.output_file === "string" ? item.output_file : undefined,
-    facebookProfileAccess: access === "locked" || access === "private" || access === "unavailable" ? access : undefined,
+    facebookProfileAccess: access === "locked" || access === "private" || access === "unavailable" || access === "blocked" ? access : undefined,
     linkedinInteractions: mapLinkedInInteractions(item.actors),
     linkedinPostComments: Array.isArray(item.linkedin_post_comments) ? item.linkedin_post_comments.map((value) => {
       const comment = record(value);
@@ -150,6 +151,12 @@ function mapAgentRun(value: unknown): PlatformAgentRun {
         commentUrl: linkedinLink(comment.comment_url, postPaths),
       };
     }) : undefined,
+    facebookSearch: facebookSearch ? {
+      pagesSearched: typeof facebookSearch.pages_searched === "number" ? facebookSearch.pages_searched : undefined,
+      resultsSeen: typeof facebookSearch.results_seen === "number" ? facebookSearch.results_seen : undefined,
+      state: typeof facebookSearch.state === "string" ? facebookSearch.state : undefined,
+      message: typeof facebookSearch.message === "string" ? facebookSearch.message : undefined,
+    } : undefined,
     facebookPreviews: Array.isArray(previews) ? previews.map((value) => {
       const preview = record(value);
       return {
@@ -215,6 +222,23 @@ function mapExposureFinding(value: unknown): ExposureFinding {
   };
 }
 
+function mapSearchDiagnostics(body: Record<string, unknown>): SearchDiagnostics {
+  const status = body.search_status;
+  return {
+    status: status === "complete" || status === "failed" || status === "running" || status === "stopped" ? status : "not_started",
+    error: typeof body.search_error === "string" ? body.search_error : undefined,
+    queries: Array.isArray(body.search_queries) ? body.search_queries.map((value) => {
+      const query = record(value);
+      return {
+        type: typeof query.type === "string" ? query.type : "unknown",
+        state: typeof query.state === "string" ? query.state : "unknown",
+        resultCount: typeof query.result_count === "number" ? query.result_count : undefined,
+        message: typeof query.message === "string" ? query.message : "",
+      };
+    }) : [],
+  };
+}
+
 export const liveClient: ApiClient = {
   async verifyIdentity(input) {
     const body = record(await request("/identity/verify", { method: "POST", body: JSON.stringify(input) }));
@@ -252,16 +276,27 @@ export const liveClient: ApiClient = {
     return { status: string(body.status, "search status") };
   },
 
-  async getExposureResults() {
+  async getResultsPage() {
     const sessionId = readSession();
-    const body = record(await request(`/results/${encodeURIComponent(sessionId)}`));
-    return Array.isArray(body.results) ? body.results.map(mapExposureFinding) : [];
+    const body = record(await request(`/results/${encodeURIComponent(sessionId)}?view=page`));
+    return {
+      findings: Array.isArray(body.results) ? body.results.map(mapExposureFinding) : [],
+      agentRuns: Array.isArray(body.agent_runs) ? body.agent_runs.map(mapAgentRun) : [],
+      diagnostics: mapSearchDiagnostics(body),
+    };
   },
 
   async downloadWorkbook() {
     const sessionId = readSession();
     const response = await fetch(`${apiBase}/results/${encodeURIComponent(sessionId)}/workbook`);
     if (!response.ok) throw new Error(`Workbook download failed (${response.status}).`);
+    return response.blob();
+  },
+
+  async downloadResultsJson() {
+    const sessionId = readSession();
+    const response = await fetch(`${apiBase}/results/${encodeURIComponent(sessionId)}/json`);
+    if (!response.ok) throw new Error(`JSON download failed (${response.status}).`);
     return response.blob();
   },
 
@@ -317,30 +352,6 @@ export const liveClient: ApiClient = {
       }),
     }));
     return Array.isArray(body.runs) ? body.runs.map(mapAgentRun) : [];
-  },
-
-  async getPlatformRuns() {
-    const sessionId = readSession();
-    const body = record(await request(`/results/${encodeURIComponent(sessionId)}`));
-    return Array.isArray(body.agent_runs) ? body.agent_runs.map(mapAgentRun) : [];
-  },
-
-  async getSearchDiagnostics(): Promise<SearchDiagnostics> {
-    const body = record(await request(`/results/${encodeURIComponent(readSession())}`));
-    const status = body.search_status;
-    return {
-      status: status === "complete" || status === "failed" || status === "running" || status === "stopped" ? status : "not_started",
-      error: typeof body.search_error === "string" ? body.search_error : undefined,
-      queries: Array.isArray(body.search_queries) ? body.search_queries.map((value) => {
-        const query = record(value);
-        return {
-          type: typeof query.type === "string" ? query.type : "unknown",
-          state: typeof query.state === "string" ? query.state : "unknown",
-          resultCount: typeof query.result_count === "number" ? query.result_count : undefined,
-          message: typeof query.message === "string" ? query.message : "",
-        };
-      }) : [],
-    };
   },
 
   async searchDorks() {

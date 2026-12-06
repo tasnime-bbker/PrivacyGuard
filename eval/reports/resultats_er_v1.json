@@ -1,0 +1,52 @@
+{
+  "meta": {
+    "date": "2026-12-05 11:25",
+    "fixtures": "fixtures"
+  },
+  "resultats": {
+    "n_paires": 220,
+    "totaux_concern": {
+      "user": 116,
+      "homonym": 104
+    },
+    "confusion": {
+      "user": {
+        "confirme": 93,
+        "a_revoir": 23,
+        "rejete": 0
+      },
+      "homonym": {
+        "confirme": 0,
+        "a_revoir": 0,
+        "rejete": 104
+      }
+    },
+    "criteres_par_concern": {
+      "user": {
+        "handle_exact": 50,
+        "employer_exact": 48,
+        "city_exact": 93,
+        "name_present": 116,
+        "phone_exact": 22,
+        "address_exact": 43,
+        "school_exact": 23,
+        "email_exact": 23
+      },
+      "homonym": {
+        "name_present": 104
+      }
+    },
+    "chiffres_cles": {
+      "faux_confirmes_homonymes": 0,
+      "a_revoir_total": 23,
+      "a_revoir_pct": 10.5,
+      "user_confirmes": 93,
+      "user_a_revoir": 23,
+      "user_rejetes_a_tort": 0,
+      "user_non_perdus_pct": 100.0,
+      "homonymes_rejetes": 104,
+      "homonymes_a_revoir": 0,
+      "homonymes_rejetes_pct": 100.0
+    }
+  }
+}

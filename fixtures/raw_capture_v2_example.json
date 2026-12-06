@@ -1,0 +1,13 @@
+{
+  "id": "b0f3532a-27f0-4f65-ad58-22683bc328be",
+  "user_id": "8dd86bfe-65d4-4f4d-af0d-1989bed27e9a",
+  "platform": "Example Social",
+  "url": "https://example.org/profiles/sample",
+  "mode": "profile",
+  "collected_at": "2026-01-01T12:00:00Z",
+  "content_hash": "a6aca65b2ddcba7c3a0d2737c23c45f760ac4b5f14c6331dbce62259b35a80a7",
+  "text": "Synthetic example profile.",
+  "metadata": {
+    "caption": "Synthetic example profile."
+  }
+}

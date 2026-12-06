@@ -1,8 +1,27 @@
 services:
   backend:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     ports:
-      - "8000:8000"
+      - "127.0.0.1:3000:3000"
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      INSPECT_TESSERACT: /usr/bin/tesseract
+      PRIVACYGUARD_STATE_DIR: /workspace/.privacyguard
+    volumes:
+      - local-results:/workspace/fb_output
+      - application-state:/workspace/.privacyguard
+  frontend:
+    build: ./frontend
+    network_mode: service:backend
+    environment:
+      API_BASE_URL: http://127.0.0.1:8000
+    depends_on:
+      - backend
+
+volumes:
+  local-results:
+  application-state:

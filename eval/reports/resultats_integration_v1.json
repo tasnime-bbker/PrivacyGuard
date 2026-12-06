@@ -1,0 +1,236 @@
+{
+  "meta": {
+    "date": "2026-12-05 17:14",
+    "donnees": "donnees-amont",
+    "masquage": "use_gliner=False (couche 2 neuronale désactivée)",
+    "modele_classif": "qwen2.5:7b (Ollama local)",
+    "duree_totale_s": 743.0,
+    "categories_contrat": [
+      "contact",
+      "identity",
+      "photo",
+      "old_account",
+      "leaked_password",
+      "other"
+    ]
+  },
+  "ingestion": {
+    "total": 491,
+    "content": 412,
+    "discovery": 79,
+    "by_domain_category": {
+      "social network": 467,
+      "other website": 13,
+      "people-search / data broker": 11
+    },
+    "source_fuite": 11,
+    "had_base64": 4,
+    "published_at_present_content": 412,
+    "published_at_present_discovery": 0
+  },
+  "texte": {
+    "content_total": 412,
+    "sans_texte_exploitable": 60,
+    "pct_sans_texte": 14.6,
+    "gate_passed_total": 47,
+    "non_exploitables_gated": 60,
+    "classification_forcee_textes_vides": {
+      "identity": 12,
+      "other": 48
+    }
+  },
+  "classification": {
+    "captures_classifiees": 47,
+    "distribution_reel": {
+      "other": 36,
+      "identity": 6,
+      "contact": 5
+    },
+    "repli_other": 0,
+    "distribution_test_48": {
+      "contact": 8,
+      "old_account": 8,
+      "leaked_password": 8,
+      "identity": 8,
+      "photo": 8,
+      "other": 8
+    }
+  },
+  "entite": {
+    "avant_distribution": {
+      "rejete": 489,
+      "a_revoir": 2
+    },
+    "apres_distribution": {
+      "a_revoir": 414,
+      "rejete": 77
+    },
+    "avant_content": {
+      "rejete": 412
+    },
+    "apres_content": {
+      "a_revoir": 412
+    }
+  },
+  "risque": {
+    "avant_captures_scorees": 2,
+    "avant_distribution_severity": {
+      "medium": 2
+    },
+    "apres_captures_scorees": 20,
+    "apres_distribution_severity": {
+      "low": 16,
+      "medium": 4
+    },
+    "top10": [
+      {
+        "rang": 1,
+        "severity": "medium",
+        "score": 0.3931,
+        "kind": "content",
+        "domain": "linkedin.com",
+        "domain_category": "social network",
+        "categorie": "identity",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 2,
+        "severity": "medium",
+        "score": 0.36,
+        "kind": "discovery",
+        "domain": "instagram.com",
+        "domain_category": "social network",
+        "categorie": "identity",
+        "er_decision": "a_revoir",
+        "provenance_statut": null,
+        "source_fuite": false,
+        "page_active": false,
+        "has_published_at": false
+      },
+      {
+        "rang": 3,
+        "severity": "medium",
+        "score": 0.36,
+        "kind": "discovery",
+        "domain": "instagram.com",
+        "domain_category": "social network",
+        "categorie": "identity",
+        "er_decision": "a_revoir",
+        "provenance_statut": null,
+        "source_fuite": false,
+        "page_active": false,
+        "has_published_at": false
+      },
+      {
+        "rang": 4,
+        "severity": "medium",
+        "score": 0.2688,
+        "kind": "content",
+        "domain": "linkedin.com",
+        "domain_category": "social network",
+        "categorie": "contact",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 5,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain": "linkedin.com",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 6,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain": "linkedin.com",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 7,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain": "linkedin.com",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 8,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain": "linkedin.com",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 9,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain": "linkedin.com",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 10,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain": "linkedin.com",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      }
+    ]
+  },
+  "temps": {
+    "par_capture_moyenne_s": 0.765,
+    "par_capture_mediane_s": 0.0,
+    "classification_moyenne_s": 7.579,
+    "classification_mediane_s": 7.467,
+    "base64_moyenne_s": 6.069,
+    "n_classifications": 47
+  }
+}

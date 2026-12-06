@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   allowedDevOrigins: ["localhost", "127.0.0.1"],
   outputFileTracingRoot: process.cwd(),
   // Keep long-running scraper requests open up to Node's maximum timer duration.

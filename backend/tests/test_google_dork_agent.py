@@ -124,6 +124,35 @@ def test_search_reports_zero_results_as_successful_query_progress(monkeypatch):
     assert updates[-1]["result_count"] == 0
 
 
+def test_empty_quoted_name_retries_once_and_keeps_exact_matches(monkeypatch):
+    calls = []
+    updates = []
+
+    def respond(request):
+        import json
+
+        query = json.loads(request.content)["q"]
+        calls.append(query)
+        rows = [
+            {"title": "Jordan Lee profile", "link": "https://example.org/match", "snippet": ""},
+            {"title": "Jordan Smith profile", "link": "https://example.org/unrelated", "snippet": ""},
+        ] if query == "Jordan Lee" else []
+        return httpx.Response(200, json={"organic": rows})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
+    monkeypatch.setenv("SEARCH_API_KEY", "test-key")
+    monkeypatch.setattr("app.agents.google_dork_agent.httpx.AsyncClient", lambda **_: client)
+
+    findings = asyncio.run(search_self({"name": "Jordan Lee", "email": "jordan@example.com"}, updates.append))
+
+    assert calls == ['"Jordan Lee"', "Jordan Lee", '"jordan@example.com"']
+    assert [finding["url"] for finding in findings] == ["https://example.org/match"]
+    assert findings[0]["exact_match"] is True
+    finished = [update for update in updates if update["state"] == "complete"]
+    assert [update["result_count"] for update in finished] == [1, 0]
+    assert "Retried the name" in finished[0]["message"]
+
+
 def test_search_reports_provider_http_errors_as_failures(monkeypatch):
     updates = []
 

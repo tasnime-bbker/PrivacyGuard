@@ -1,32 +1,47 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import json
+import logging
+import os
 import re
-from contextlib import asynccontextmanager
+import sys
+from contextlib import asynccontextmanager, suppress
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryFile
-from typing import Any, Callable, Coroutine
+from typing import Any, Callable, Coroutine, Literal
 from urllib.parse import urlparse
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zipfile import ZipFile
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from openpyxl import Workbook, load_workbook
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from dotenv import load_dotenv
 
-from .agents.google_dork_agent import ExposureSearchError, search_self
+from .agents.google_dork_agent import ExposureSearchError, build_queries, search_self
 from .agents.idcrawl_agent import discover as discover_idcrawl, filter_idcrawl_data, prune_session_files
 from .agents.platform_agents import (
     SCRAPER_PLATFORMS, filter_linkedin_post_records, linkedin_interaction_row, linkedin_post_comment_rows,
     run_platforms, stop_linkedin_runs,
 )
 from .services.preview_cleaner import clean_previews
+from .services.auth import SupabaseAuth, auth_enabled, bearer, local_client, principal, router as auth_router, validate_local_flags
+from .services.account_inventory import account_inventory, name_variants
+from .services import guardian
+from .services.email_checks import EmailChecks
+from .services.raw_capture import RawCaptureV2, raw_captures
+from .services.results_page import results_page
+from .services.scan_archive import LOCAL_USER, ArchiveError, canonical_json, configured_archive, digest
+from .services.scan_jobs import LEASE, ScanJobs, state_directory
+from .services.session_results import checkpoint_results, results_path, results_summary, save_session_results
 from .services.session_store import session_store
 from .c_modules.core.config import settings as c_settings
 from .c_modules.core.database import init_db as init_c_db
@@ -93,22 +108,71 @@ class ExposureSearchRequest(BaseModel):
     consent: bool
 
 
+class ConsentRequest(BaseModel):
+    discovery: bool | None = None
+    public_search: bool | None = None
+    social_scrape: bool | None = None
+    email_checks: bool | None = None
+    cloud_archive: bool | None = None
+
+
+class JobRequest(BaseModel):
+    session_id: UUID
+    interval_days: int = Field(default=0, ge=0, le=365)
+
+
+class NameRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+
+class InspectRequest(BaseModel):
+    kind: Literal["text", "eml", "msg", "image"]
+    content: str = Field(max_length=7_000_000)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_c_db()
-    yield
-    session_store._sessions.clear()
+    validate_local_flags()
+    app.state.auth = SupabaseAuth()
+    app.state.archive = configured_archive()
+    app.state.email_checks = EmailChecks(live=os.getenv("EMAIL_CHECK_MODE", "mock") == "live")
+    app.state.collection_lock = asyncio.Lock()
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    if app.state.archive.remote and not auth_enabled():
+        raise ValueError("Supabase archives require authentication.")
+
+    async def cleanup_archives():
+        while True:
+            try:
+                await app.state.archive.cleanup()
+            except ArchiveError:
+                logging.getLogger(__name__).warning("Scheduled archive cleanup failed.")
+            await asyncio.sleep(24 * 60 * 60)
+
+    cleanup = asyncio.create_task(cleanup_archives())
+    app.state.jobs = None
+    worker = None
+    if os.getenv("JOBS_ENABLED", "false") == "true":
+        if not auth_enabled() or not app.state.archive.remote:
+            cleanup.cancel()
+            raise ValueError("Durable scans require authenticated Supabase configuration.")
+        app.state.jobs = ScanJobs(state_directory() / "scans.sqlite3")
+        worker = asyncio.create_task(run_jobs(app))
+    try:
+        yield
+    finally:
+        for task in (worker, cleanup):
+            if task:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+        del app.state.archive
+        session_store._sessions.clear()
 
 
 app = FastAPI(title="privacyGuard API", version="1.0.0", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5173", "chrome-extension://*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
+app.include_router(auth_router)
 app.include_router(c_auth.router)
 app.include_router(c_letters.router)
 app.include_router(c_reports.router)
@@ -117,6 +181,13 @@ app.include_router(c_tutor.router)
 app.include_router(c_simulation.router)
 app.include_router(c_fraud.router)
 app.include_router(c_compliance.router)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5173", "chrome-extension://*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/api/v1/health")
@@ -129,19 +200,66 @@ async def c_health():
     }
 
 
+@app.middleware("http")
+async def enforce_access(request: Request, call_next):
+    path = request.url.path
+    try:
+        if not auth_enabled():
+            if not local_client(request) or request.url.hostname not in {"127.0.0.1", "::1", "localhost", "test", "testserver"}:
+                raise HTTPException(403, "Local mode is accessible from localhost only.")
+            return await call_next(request)
+        origin = request.headers.get("origin")
+        if origin and request.method not in {"GET", "HEAD", "OPTIONS"} and origin != os.getenv("APP_ORIGIN", "http://127.0.0.1:3000"):
+            raise HTTPException(403, "Request origin is not allowed.")
+        if not path.startswith("/api/") or path == "/api/health" or path.startswith("/api/auth/") or path.startswith("/api/v1/") or request.method == "OPTIONS":
+            return await call_next(request)
+        if not (token := bearer(request)):
+            raise HTTPException(401, "Sign in to continue.")
+        account = await request.app.state.auth.account(token)
+        if not account.verified or (account.totp_required and account.assurance != "aal2"):
+            raise HTTPException(403, "Complete email verification and any configured two-factor challenge.")
+        context = principal.set(account)
+        try:
+            return await call_next(request)
+        finally:
+            principal.reset(context)
+    except HTTPException as error:
+        return await http_error_handler(request, error)
+
+
 @app.exception_handler(HTTPException)
 async def http_error_handler(_, exc: HTTPException):
-    from fastapi.responses import JSONResponse
-
     code = {400: "INVALID_REQUEST", 401: "UNAUTHORIZED", 403: "FORBIDDEN", 404: "NOT_FOUND", 409: "CHECK_STOPPED", 429: "RATE_LIMITED", 503: "UNAVAILABLE"}.get(exc.status_code, "REQUEST_FAILED")
     return JSONResponse(status_code=exc.status_code, content={"error": {"code": code, "message": str(exc.detail)}})
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_, exc: RequestValidationError):
+    return JSONResponse(status_code=422, content={"error": {"code": "INVALID_REQUEST", "message": "Check the submitted fields."}})
+
+
 @app.get("/api/health")
 async def health():
-    import os
+    archive = getattr(app.state, "archive", None)
+    return {"status": "ok", "services": {"fastapi": "ok", "session_store": "memory", "serper": "mock" if os.getenv("PUBLIC_SEARCH_MODE") == "mock" or not os.getenv("SEARCH_API_KEY") else "configured", "archive": "supabase" if archive and archive.remote else "mock"}}
 
-    return {"status": "ok", "services": {"fastapi": "ok", "session_store": "memory", "serper": "configured" if os.environ.get("SEARCH_API_KEY") else "missing_key"}}
+
+async def archive_session(session_id: str, session: dict[str, Any]) -> None:
+    archive = getattr(app.state, "archive", None)
+    owner = session.get("owner_id")
+    if archive is None or (archive.remote and (not owner or not session.get("consents", {}).get("cloud_archive"))) or session.get("deleting"):
+        return
+    platforms = session.get("tasks", {}).get("platforms")
+    if platforms and not platforms.done() and not session.get("platform_collection_done") and not session.get("stopped"):
+        return
+    try:
+        content = save_session_results(session_id, session)
+        await archive.mirror(session_id, owner or LOCAL_USER, session["created_at"], results_path(session_id).parent, json.loads(content))
+    except (ArchiveError, OSError, ValueError, TypeError) as error:
+        session["archive_state"] = "failed"
+        logging.getLogger(__name__).warning("Session archive failed (%s).", type(error).__name__)
+    else:
+        session["archive_state"] = "complete"
 
 
 def update_progress(
@@ -178,20 +296,69 @@ def update_progress(
 
 @app.get("/api/progress/{session_id}")
 async def get_progress(session_id: str):
-    session = session_store.get(session_id)
+    session = owned_session(session_id)
     if session is None:
         raise HTTPException(404, "Transient session not found")
     progress = session.get("progress", {"phase": "idle", "message": "Ready", "percentage": 0, "agents": []})
     return {**progress, "active": any(not task.done() for task in session.get("tasks", {}).values())}
 
 
-def active_session(session_id: str) -> dict[str, Any]:
+def owned_session(session_id: str) -> dict[str, Any] | None:
     session = session_store.get(session_id)
+    account = principal.get()
+    if session is not None and (account.id if account else None) == session.get("owner_id"):
+        return session
+    return None
+
+
+def active_session(session_id: str) -> dict[str, Any]:
+    session = owned_session(session_id)
     if session is None:
         raise HTTPException(404, "Self-check session not found.")
     if session.get("stopped"):
         raise HTTPException(409, "This self-check was stopped.")
     return session
+
+
+@app.put("/api/session/{session_id}/consent")
+async def update_consent(session_id: str, payload: ConsentRequest):
+    session = active_session(session_id)
+    grants = session.setdefault("consents", {})
+    choices = payload.model_dump(exclude_none=True)
+    grants.update(choices)
+    for action, granted in choices.items():
+        if guardian.enabled():
+            guardian.audit(action, "granted" if granted else "revoked")
+    operations = {"discovery": "discovery", "public_search": "exposure", "social_scrape": "platforms"}
+    canceled = [session.get("tasks", {}).get(operations[action]) for action, granted in choices.items()
+                if not granted and action in operations]
+    for task in canceled:
+        if task and not task.done():
+            task.cancel()
+    if not grants.get("email_checks", True):
+        session.pop("email_checks", None)
+    return {"consent": grants}
+
+
+@app.post("/api/session/{session_id}/email-checks")
+async def check_verified_email(session_id: str, request: Request):
+    session = active_session(session_id)
+    account = principal.get()
+    if not account or not account.verified or not session.get("consents", {}).get("email_checks"):
+        raise HTTPException(403, "Verify your email and allow email checks first.")
+    guardian.check("email_checks", session)
+    checks = await request.app.state.email_checks.check(account.email)
+    session["email_checks"] = checks
+    checkpoint_results(session_id, session)
+    await archive_session(session_id, session)
+    return {"email_checks": checks}
+
+
+@app.get("/api/breach-catalogue")
+async def breach_catalogue(request: Request, name: str | None = None):
+    if name is not None and len(name) > 120:
+        raise HTTPException(400, "Invalid breach name.")
+    return await request.app.state.email_checks.catalogue(name)
 
 
 def start_task(session: dict[str, Any], name: str, operation: Callable[[], Coroutine]) -> asyncio.Task:
@@ -208,13 +375,15 @@ async def wait_for_task(session: dict[str, Any], task: asyncio.Task):
     except asyncio.CancelledError:
         if session.get("stopped"):
             raise HTTPException(409, "This self-check was stopped.") from None
+        if task.cancelled():
+            raise HTTPException(409, "This operation was canceled.") from None
         raise
     if session.get("stopped"):
         raise HTTPException(409, "This self-check was stopped.")
     return result
 
 
-async def stop_work(session: dict[str, Any]) -> dict[str, str]:
+async def stop_work(session_id: str, session: dict[str, Any]) -> dict[str, str]:
     session["stopped"] = True
     progress = session.setdefault("progress", {"agents": [], "percentage": 0})
     progress.update(phase="stopping", message="Stopping your self-check.")
@@ -229,27 +398,67 @@ async def stop_work(session: dict[str, Any]) -> dict[str, str]:
     status = "stopped" if confirmed else "stop_incomplete"
     message = "Self-check stopped." if confirmed else "Some checks may still be stopping. Try stopping again."
     progress.update(phase=status, message=message)
+    if not session.get("deleting"):
+        checkpoint_results(session_id, session)
+        await archive_session(session_id, session)
     return {"status": status}
 
 
 @app.post("/api/session/{session_id}/stop")
 async def stop_session(session_id: str):
-    session = session_store.get(session_id)
+    session = owned_session(session_id)
     if session is None:
         raise HTTPException(404, "Self-check session not found.")
     task = session.get("stop_task")
     if task is None or (task.done() and session.get("progress", {}).get("phase") != "stopped"):
         session["stopped"] = True
-        task = session["stop_task"] = asyncio.create_task(stop_work(session))
+        task = session["stop_task"] = asyncio.create_task(stop_work(session_id, session))
     return await asyncio.shield(task)
 
 
 @app.post("/api/identity/verify")
 async def verify_identity(payload: IdentityRequest):
+    account = principal.get()
+    if account and (payload.email.casefold() != account.email.casefold() or payload.phone):
+        raise HTTPException(403, "Use your verified email for this check.")
     session_id = str(uuid4())
     session = session_store.create(session_id, payload.model_dump())
+    if account:
+        session.update(owner_id=account.id, verified=True)
     update_progress(session, "ready", "Identity details recorded for this local session", 0)
-    return {"verification_status": "self_attestation_required", "session_id": session_id}
+    return {"verification_status": "email_verified" if account else "self_attestation_required", "session_id": session_id}
+
+
+@app.post("/api/name-variants")
+async def suggest_name_variants(payload: NameRequest):
+    return {"variants": name_variants(payload.name)}
+
+
+@app.post("/api/safe-inspect")
+async def safe_inspect(payload: InspectRequest):
+    try:
+        data = payload.content.encode() if payload.kind == "text" else base64.b64decode(payload.content, validate=True)
+    except ValueError as error:
+        raise HTTPException(400, "Invalid file data.") from error
+    if not data or len(data) > 5_000_000:
+        raise HTTPException(400, "Enter text or upload a file up to 5 MB.")
+    args = {"kind": payload.kind, "content": base64.b64encode(data).decode(), "ocr": os.getenv("INSPECT_TESSERACT", "")}
+    worker = Path(__file__).resolve().parents[2] / "services" / "safe_inspect" / "safe_inspect.py"
+    environment = {key: value for key, value in os.environ.items() if key.lower() in {"path", "systemroot", "windir", "temp", "tmp"}}
+    process = await asyncio.create_subprocess_exec(sys.executable, "-I", str(worker), env=environment,
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    try:
+        output, _ = await asyncio.wait_for(process.communicate(json.dumps(args).encode()), 15)
+    except (TimeoutError, asyncio.CancelledError) as error:
+        if process.returncode is None:
+            process.kill()
+        await process.wait()
+        if isinstance(error, TimeoutError):
+            raise HTTPException(408, "Message inspection timed out.") from error
+        raise
+    if process.returncode:
+        raise HTTPException(400, "This message or image could not be decoded.")
+    return json.loads(output)
 
 
 @app.post("/api/discovery/idcrawl")
@@ -257,6 +466,8 @@ async def discover(payload: DiscoveryRequest):
     if not payload.authorized_scope:
         raise HTTPException(403, "Confirm that you are checking your own accounts.")
     session = active_session(payload.session_id)
+    session.setdefault("consents", {}).setdefault("discovery", True)
+    guardian.check("discovery", session)
     state = session.get("discovery_state")
     retry_partial = payload.retry and state == "partial" and not session.get("selected_candidates")
     if "candidates" not in session or state == "failed" or retry_partial:
@@ -305,6 +516,7 @@ async def confirm_candidates(payload: ConfirmationRequest):
     if not payload.authorized_scope_confirmed:
         raise HTTPException(403, "Confirm that each selected account is yours.")
     session = active_session(payload.session_id)
+    session.setdefault("consents", {}).setdefault("social_scrape", True)
     discovery = session.get("tasks", {}).get("discovery")
     if discovery is not None and not discovery.done():
         raise HTTPException(400, "Wait for profile discovery to finish before confirming accounts.")
@@ -321,6 +533,7 @@ async def confirm_candidates(payload: ConfirmationRequest):
     session["selected_platforms"] = sorted({candidate["platform"] for candidate in selected} & SCRAPER_PLATFORMS)
     session["candidates"] = selected
     session["idcrawl_data"] = filtered
+    checkpoint_results(payload.session_id, session)
     update_progress(session, "accounts_confirmed", f"{len(selected)} profile(s) confirmed by self-attestation", 0)
     return {
         "confirmed_urls": [candidate["profile"] for candidate in selected],
@@ -333,6 +546,7 @@ async def confirm_candidates(payload: ConfirmationRequest):
 @app.post("/api/search/platforms")
 async def search_platforms(payload: PlatformSearchRequest):
     session = active_session(payload.session_id)
+    guardian.check("social_scrape", session)
     selected = session.get("selected_candidates", [])
     selected_platforms = set(session.get("selected_platforms", [])) & SCRAPER_PLATFORMS
     requested_platforms = set(payload.allowed_platform_ids)
@@ -357,10 +571,110 @@ async def collect_platforms(session: dict[str, Any], runnable: list[dict], platf
             str(update.get("state", "running")),
         )
 
-    runs = await run_platforms(runnable, platforms, session_id, agent_progress)
+    lock = getattr(app.state, "collection_lock", None)
+    if lock is None:
+        runs = await run_platforms(runnable, platforms, session_id, agent_progress)
+    else:
+        async with lock:
+            runs = await run_platforms(runnable, platforms, session_id, agent_progress)
     session["agent_runs"] = runs
+    session["platform_collection_done"] = True
+    checkpoint_results(session_id, session)
     update_progress(session, "platform_agents_complete", "Selected platform agents finished", 75)
+    await archive_session(session_id, session)
     return runs
+
+
+def scan_jobs(request):
+    account = principal.get()
+    jobs = getattr(request.app.state, "jobs", None)
+    if not account:
+        raise HTTPException(403, "Sign in to manage scans.")
+    if jobs is None:
+        raise HTTPException(503, "Durable scan jobs are disabled.")
+    return account, jobs
+
+
+@app.post("/api/jobs", status_code=202)
+async def enqueue_scan(request: Request, payload: JobRequest):
+    account, jobs = scan_jobs(request)
+    session = active_session(str(payload.session_id))
+    guardian.check("social_scrape", session)
+    selected = [row for row in session.get("selected_candidates", []) if row["platform"] in SCRAPER_PLATFORMS]
+    if not selected or not session.get("consents", {}).get("social_scrape"):
+        raise HTTPException(400, "Confirm and authorize your social profiles first.")
+    job_id = str(uuid4())
+    template = {"identity": session["identity"], "selected_candidates": selected,
+                "idcrawl_data": session.get("idcrawl_data", {}), "consents": session["consents"]}
+    ciphertext = request.app.state.archive.encrypt(account.id, template, f"job:{job_id}")
+    jobs.enqueue(job_id, account.id, ciphertext, payload.interval_days * 86400)
+    return {"id": job_id, "state": "queued"}
+
+
+@app.get("/api/jobs")
+async def list_scans(request: Request):
+    account, jobs = scan_jobs(request)
+    return jobs.list(account.id)
+
+
+@app.delete("/api/jobs/{job_id}")
+async def cancel_scan(job_id: UUID, request: Request):
+    account, jobs = scan_jobs(request)
+    if not jobs.cancel(str(job_id), account.id):
+        raise HTTPException(404, "Job not found.")
+    return {"canceled": True}
+
+
+async def run_jobs(application: FastAPI):
+    jobs = application.state.jobs
+    archive = application.state.archive
+    while True:
+        entry = jobs.claim()
+        if entry is None:
+            await asyncio.sleep(5)
+            continue
+        owner = entry["owner"]
+        scan_id = entry["scan_id"]
+        task = None
+        try:
+            template = archive.decrypt(owner, entry["payload"], f"job:{entry['id']}")
+            user = await application.state.auth.call("GET", f"/admin/users/{owner}", admin=True)
+            if not user.get("email_confirmed_at") or user.get("email", "").casefold() != template["identity"]["email"].casefold():
+                jobs.finish(entry, retry=False)
+                continue
+            session = session_store.create(scan_id, template["identity"])
+            session.update(template, owner_id=owner, verified=True)
+            selected = template["selected_candidates"]
+            task = asyncio.create_task(collect_platforms(session, selected, sorted({row["platform"] for row in selected}), scan_id))
+            session["tasks"] = {"platforms": task}
+            while not task.done():
+                await asyncio.wait({task}, timeout=LEASE / 4)
+                if not jobs.renew(entry):
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+                    await stop_linkedin_runs(session)
+                    break
+            if task.cancelled():
+                continue
+            runs = task.result()
+            if not any(run.get("state") in {"complete", "partial"} for run in runs):
+                jobs.finish(entry)
+                continue
+            snapshot = json.loads(save_session_results(scan_id, session))
+            data = [{key: row[key] for key in ("source", "profile", "records", "posts", "mentions", "actors") if key in row}
+                    for row in snapshot["agent_runs"]]
+            for row in data:
+                if "actors" in row:
+                    row["actors"] = [{"key": actor["key"], "records": actor["records"]} for actor in row["actors"]]
+            jobs.finish(entry, digest(canonical_json(data)))
+        except asyncio.CancelledError:
+            if task and not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+            raise
+        except (ArchiveError, HTTPException, KeyError, TypeError, ValueError, OSError) as error:
+            logging.getLogger(__name__).warning("Scheduled scan attempt failed (%s).", type(error).__name__)
+            jobs.finish(entry)
 
 
 @app.post("/api/search/dorks")
@@ -374,8 +688,10 @@ async def search_exposure(payload: ExposureSearchRequest):
         raise HTTPException(403, "Confirm that these identifiers belong to you before searching.")
 
     session = active_session(payload.session_id)
+    session.setdefault("consents", {}).setdefault("public_search", True)
+    guardian.check("public_search", session)
     if not session.get("search_completed"):
-        await wait_for_task(session, start_exposure_task(session))
+        await wait_for_task(session, start_exposure_task(payload.session_id, session))
 
     if session.get("search_error"):
         raise HTTPException(503, session["search_error"])
@@ -414,24 +730,40 @@ async def _run_exposure_search(session: dict[str, Any]) -> None:
             str(update.get("phase", "running")),
         )
 
+    def synthetic_search():
+        queries = build_queries(session["identity"])
+        for index, (_, kind, _) in enumerate(queries, 1):
+            search_progress({"message": "Mock search; no external request was made.", "query_type": kind,
+                             "query_index": index, "query_total": len(queries), "state": "complete", "result_count": 0})
+        return []
+
+    mode = os.getenv("PUBLIC_SEARCH_MODE", "auto")
     try:
-        findings = await search_self(session["identity"], search_progress)
+        findings = synthetic_search() if mode == "mock" else await search_self(session["identity"], search_progress)
     except ExposureSearchError as error:
-        session["search_error"] = str(error)
-        update_progress(session, "public_search_failed", str(error), 100, "Serper", "failed")
-        raise
+        if mode == "auto" and not os.getenv("SEARCH_API_KEY") and str(error) == "The public-search provider is not configured.":
+            findings = synthetic_search()
+        else:
+            session["search_error"] = str(error)
+            update_progress(session, "public_search_failed", str(error), 100, "Serper", "failed")
+            raise
     session["results"] = findings
     session["search_completed"] = True
     session.pop("search_error", None)
     update_progress(session, "public_search_complete", f"Public search complete ({len(findings)} result(s))", 100, "Serper", "complete")
 
 
-def start_exposure_task(session: dict[str, Any]) -> asyncio.Task:
+def start_exposure_task(session_id: str, session: dict[str, Any]) -> asyncio.Task:
     async def run_and_retain_error() -> None:
         try:
             await _run_exposure_search(session)
         except ExposureSearchError:
             pass
+        finally:
+            if not session.get("deleting"):
+                checkpoint_results(session_id, session)
+                if not session.get("stopped"):
+                    await archive_session(session_id, session)
 
     session["search_started"] = True
     return start_task(session, "exposure", run_and_retain_error)
@@ -442,28 +774,160 @@ async def start_exposure_search(payload: ExposureSearchRequest):
     if not payload.consent:
         raise HTTPException(403, "Confirm that these identifiers belong to you before searching.")
     session = active_session(payload.session_id)
+    session.setdefault("consents", {}).setdefault("public_search", True)
+    guardian.check("public_search", session)
     task = session.get("tasks", {}).get("exposure")
     if session.get("search_completed") or (task is not None and not task.done()):
         return {"status": "already_running" if not session.get("search_completed") else "complete"}
-    start_exposure_task(session)
+    start_exposure_task(payload.session_id, session)
     return {"status": "started"}
 
 
 @app.get("/api/results/{session_id}")
-async def get_results(session_id: str):
-    session = session_store.get(session_id)
+async def get_results(session_id: str, view: Literal["full", "page"] = "full"):
+    session = owned_session(session_id)
+    summary = results_summary(session) if session else json.loads((await archived_snapshot(session_id))[1])
+    return results_page(summary) if view == "page" else summary
+
+
+async def archived_snapshot(session_id):
+    account = principal.get()
+    archive = getattr(app.state, "archive", None)
+    if account and archive:
+        try:
+            scan_id = str(UUID(session_id))
+            if saved := await archive.snapshot(scan_id, account.id, results_path(scan_id).parent.name):
+                return saved
+        except ValueError:
+            pass
+        except ArchiveError as error:
+            raise HTTPException(503, "The archive could not be read.") from error
+    raise HTTPException(404, "Session not found.")
+
+
+@app.get("/api/results/{session_id}/json")
+async def download_results_json(session_id: str):
+    session = owned_session(session_id)
+    try:
+        content = save_session_results(session_id, session) if session else (await archived_snapshot(session_id))[1]
+    except (OSError, ValueError, TypeError) as error:
+        raise HTTPException(503, "Session results could not be saved as JSON.") from error
+    return Response(content, media_type="application/json", headers={
+        "Content-Disposition": 'attachment; filename="privacyguard-results.json"',
+    })
+
+
+@app.get("/api/results/{session_id}/raw-captures", response_model=list[RawCaptureV2])
+async def get_raw_captures(session_id: str):
+    session = owned_session(session_id)
+    if session is None:
+        row, content = await archived_snapshot(session_id)
+        return raw_captures(session_id, row["user_id"], row["created_at"], json.loads(content))
+    snapshot = json.loads(save_session_results(session_id, session))
+    return raw_captures(session_id, session.get("owner_id", LOCAL_USER), session["created_at"], snapshot)
+
+
+@app.get("/api/results/{session_id}/inventory")
+async def get_inventory(session_id: str):
+    session = owned_session(session_id)
+    if session:
+        snapshot = {"agent_runs": session.get("agent_runs", []), "selected_candidates": session.get("selected_candidates", [])}
+    else:
+        snapshot = json.loads((await archived_snapshot(session_id))[1])
+    return {"accounts": account_inventory(snapshot)}
+
+
+@app.get("/api/results/{session_id}/archive")
+async def get_archive_status(session_id: str, request: Request):
+    session = owned_session(session_id)
     if session is None:
         raise HTTPException(404, "Transient session not found")
-    sources = (["Serper"] if session["results"] else []) + [run["source"] for run in session.get("agent_runs", [])]
-    search_status = "complete" if session.get("search_completed") else "stopped" if session.get("stopped") else "failed" if session.get("search_error") else "running" if session.get("search_started") else "not_started"
-    return {
-        "results": session["results"],
-        "sources": sources,
-        "agent_runs": session.get("agent_runs", []),
-        "search_status": search_status,
-        "search_error": session.get("search_error"),
-        "search_queries": session.get("search_queries", []),
-    }
+    archive = request.app.state.archive
+    row = await archive.store.get(session_id, session.get("owner_id", LOCAL_USER))
+    return {"mode": "supabase" if archive.remote else "mock", "state": session.get("archive_state", "pending"),
+            "error": row["archive_error"] if row else None,
+            "excluded_files": row["excluded_files"] if row else [], "verified_files": len(row["file_manifest"]) if row and row["archive_state"] == "complete" else 0}
+
+
+@app.get("/api/me/scans")
+async def my_scans(request: Request):
+    if not (account := principal.get()):
+        raise HTTPException(403, "Sign in to view account scans.")
+    try:
+        rows = await request.app.state.archive.store.for_owner(account.id)
+    except ArchiveError as error:
+        raise HTTPException(503, "The archive could not be read.") from error
+    return {"scans": [{"id": row["id"], "created_at": row["created_at"], "expires_at": row["expires_at"],
+                       "archive_state": row["archive_state"]} for row in rows]}
+
+
+@app.get("/api/admin/summary")
+async def admin_summary():
+    account = principal.get()
+    if not account or account.role != "admin" or account.assurance != "aal2":
+        raise HTTPException(403, "Administrator two-factor authentication is required.")
+    return {"active_scans": len(session_store._sessions),
+            "archive_failures": sum(session.get("archive_state") == "failed" for session in session_store._sessions.values())}
+
+
+@app.delete("/api/me/data")
+async def delete_account_data(request: Request):
+    if not (account := principal.get()):
+        raise HTTPException(403, "Sign in to remove account data.")
+    archive = request.app.state.archive
+    try:
+        if jobs := request.app.state.jobs:
+            jobs.purge(account.id)
+        for session_id, session in list(session_store._sessions.items()):
+            if session.get("owner_id") == account.id:
+                await delete_session(session_id)
+        for row in await archive.store.for_owner(account.id):
+            await archive.delete(row["id"], account.id)
+        await request.app.state.auth.call("DELETE", f"/admin/users/{account.id}", admin=True)
+    except ArchiveError as error:
+        raise HTTPException(503, "Account data could not be deleted. Try again.") from error
+    response = JSONResponse({"deleted": True})
+    from .services.auth import ACCESS, REFRESH
+
+    response.delete_cookie(ACCESS)
+    response.delete_cookie(REFRESH)
+    return response
+
+
+@app.get("/api/me/export")
+async def export_account_data(request: Request):
+    if not (account := principal.get()):
+        raise HTTPException(403, "Sign in to export account data.")
+    store = request.app.state.archive.store
+    output = TemporaryFile()
+    try:
+        with ZipFile(output, "w") as archive:
+            archive.writestr("account.json", json.dumps({"id": account.id, "email": account.email, "age_verified": account.age_verified}))
+            for row in await store.for_owner(account.id):
+                if row["archive_state"] != "complete" or datetime.fromisoformat(row["expires_at"]) <= datetime.now(timezone.utc):
+                    continue
+                folder = results_path(row["id"]).parent.name
+                for key, sha256 in row["file_manifest"].items():
+                    parts = key.split("/")
+                    if parts[0] != folder or any(part in {"", ".", ".."} or "\\" in part or ":" in part for part in parts):
+                        raise ArchiveError("Invalid archived object name.")
+                    content = await store.download(key)
+                    if digest(content) != sha256:
+                        raise ArchiveError("An archived file failed SHA-256 verification.")
+                    archive.writestr(key, content)
+    except (ArchiveError, OSError, ValueError) as error:
+        output.close()
+        raise HTTPException(503, "The account export could not be prepared.") from error
+    output.seek(0)
+
+    def chunks():
+        with output:
+            while block := output.read(1024 * 1024):
+                yield block
+
+    return StreamingResponse(chunks(), media_type="application/zip", headers={
+        "Content-Disposition": 'attachment; filename="privacyguard-account.zip"',
+    })
 
 
 _ILLEGAL_XLSX_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -564,7 +1028,7 @@ def append_idcrawl_results(sheet, data: dict, chosen: list[dict]) -> None:
     for key, label in (("interactions", "Interaction"), ("other_links", "Web link")):
         rows.extend({"result_type": label, **record} for record in retained[key])
     for section, value in retained["sections"].items():
-        if not isinstance(value, dict):
+        if section == "Alumni" or not isinstance(value, dict):
             continue
         rows.extend(
             {"result_type": section, **(item if isinstance(item, dict) else {"result": item})}
@@ -577,7 +1041,7 @@ def append_idcrawl_results(sheet, data: dict, chosen: list[dict]) -> None:
 
 @app.get("/api/results/{session_id}/workbook")
 async def download_workbook(session_id: str):
-    session = session_store.get(session_id)
+    session = owned_session(session_id)
     if session is None:
         raise HTTPException(404, "Transient session not found")
 
@@ -676,7 +1140,7 @@ async def download_workbook(session_id: str):
 
 @app.get("/api/results/{session_id}/instagram-images")
 def download_instagram_images(session_id: str):
-    session = session_store.get(session_id)
+    session = owned_session(session_id)
     if session is None:
         raise HTTPException(404, "Transient session not found")
     root = Path(__file__).resolve().parents[2]
@@ -717,8 +1181,20 @@ def download_instagram_images(session_id: str):
 
 @app.delete("/api/session/{session_id}")
 async def delete_session(session_id: str):
-    session = session_store.get(session_id)
+    session = owned_session(session_id)
+    archive = getattr(app.state, "archive", None)
+    account = principal.get()
+    if session is None and not (archive and account and await archive.store.get(session_id, account.id)):
+        raise HTTPException(404, "Session not found.")
     if session and (session.get("tasks") or session.get("linkedin_run_files")):
-        await stop_session(session_id)
+        session["deleting"] = True
+        status = await stop_session(session_id)
+        if status["status"] != "stopped":
+            raise HTTPException(503, "The scan is still stopping. Try deletion again.")
+    if archive:
+        try:
+            await archive.delete(session_id, account.id if account else LOCAL_USER)
+        except ArchiveError as error:
+            raise HTTPException(503, "The archive could not be deleted. Try again.") from error
     session_store.clear(session_id)
     return {"cleared": True}

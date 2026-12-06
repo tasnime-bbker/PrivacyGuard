@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.contracts_models import (
+    CaptureMode,
     CaptureSource,
     ErScore,
     Finding,
@@ -186,5 +187,36 @@ def test_datetime_normalised_to_utc(source: CaptureSource) -> None:
 def test_reject_bad_content_hash(source: CaptureSource) -> None:
     kwargs = _capture_kwargs(source)
     kwargs["content_hash"] = "pas-un-hash"
+    with pytest.raises(ValidationError):
+        RawCapture(**kwargs)
+
+
+# --- http_status conditionnel au mode (élargissement, ADR-0006) -------------
+# public_page est le SEUL mode qui récupère effectivement une page : lui seul
+# exige http_status. search_api (extrait d'index), oauth, export_import et
+# breach_api n'ont pas de statut de page. L'absence de http_status, avec
+# source.mode présent, est une information, pas un trou.
+def test_search_api_capture_valid_without_http_status() -> None:
+    source = CaptureSource(url="https://ex.example/p", domain="ex.example", mode=CaptureMode.search_api)
+    kwargs = _capture_kwargs(source)
+    del kwargs["http_status"]
+    capture = RawCapture(**kwargs)
+    assert capture.http_status is None
+    assert capture.source.mode is CaptureMode.search_api
+
+
+def test_public_page_capture_requires_http_status() -> None:
+    source = CaptureSource(url="https://ex.example/p", domain="ex.example", mode=CaptureMode.public_page)
+    kwargs = _capture_kwargs(source)
+    del kwargs["http_status"]
+    with pytest.raises(ValidationError):
+        RawCapture(**kwargs)
+
+
+def test_http_status_bounds_still_enforced_when_present() -> None:
+    # Les bornes 100-599 tiennent toujours quand le champ est fourni, quel que soit le mode.
+    source = CaptureSource(url="https://ex.example/p", domain="ex.example", mode=CaptureMode.search_api)
+    kwargs = _capture_kwargs(source)
+    kwargs["http_status"] = 99
     with pytest.raises(ValidationError):
         RawCapture(**kwargs)

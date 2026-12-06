@@ -2,8 +2,7 @@
 
 **Boîte à outils de protection des données personnelles** — projet universitaire, 3 étudiants, 16 semaines.
 
-> Ce dépôt est un **squelette** : structure, signatures, docstrings et configuration.
-> Aucune fonctionnalité n'est encore implémentée (les tests sont `@pytest.mark.skip`).
+> L’application de revue personnelle utilise `backend/` et `frontend/`. Le dépôt contient aussi les modules de recherche et les services en cours de développement.
 
 ## But du projet
 
@@ -27,6 +26,14 @@ Pile technique : **FastAPI** (Python 3.11), **Next.js**, **Supabase** (PostgreSQ
 `backend/app/masking/`, `backend/app/llm_gateway/`. **Contrats (triple revue A + B + C) :** `contracts/`.
 L'autorité par chemin est définie dans [`.github/CODEOWNERS`](.github/CODEOWNERS) et chaque
 dossier porte un `README.md` d'une ligne précisant son but et son propriétaire.
+
+## Platform application
+
+See the [run guide](docs/platform-run-guide.md) for the existing self-check, new account controls, Supabase setup, and the RawCapture v2 integration. See [PROGRESS.md](PROGRESS.md) for verification status and the [platform threat model](docs/security/platform-threat-model.md) for deployment assumptions.
+
+## Future work
+
+Add OAuth account connections to verify ownership of social profiles. The current account flow verifies control of the submitted email address and relies on the user’s confirmation when selecting social profiles.
 
 ## Démarrage en une commande
 

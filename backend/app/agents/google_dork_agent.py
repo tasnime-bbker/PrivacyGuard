@@ -75,13 +75,24 @@ async def search_self(
                         **current_query,
                         "state": "running",
                     })
+                search_options = {"gl": "tn", "hl": "en", "num": 10}
                 response = await client.post(
                     "https://google.serper.dev/search",
                     headers={"X-API-KEY": api_key, "Content-Type": "application/json"},
-                    json={"q": query, "gl": "tn", "hl": "en", "num": 10},
+                    json={"q": query, **search_options},
                 )
                 response.raise_for_status()
                 organic = response.json().get("organic", [])
+                used_name_fallback = kind == "name" and not organic
+                if used_name_fallback:
+                    response = await client.post(
+                        "https://google.serper.dev/search",
+                        headers={"X-API-KEY": api_key, "Content-Type": "application/json"},
+                        json={"q": searched, **search_options},
+                    )
+                    response.raise_for_status()
+                    organic = [row for row in response.json().get("organic", [])
+                               if row.get("link") and exact_match(kind, searched, row.get("title", ""), row.get("snippet", ""))]
                 query_result_count = len(organic)
                 for result in organic:
                     url = result.get("link", "")
@@ -102,9 +113,12 @@ async def search_self(
                         "snippet": snippet,
                     })
                 if on_progress:
+                    message = f"Finished public results for the submitted {kind} ({index + 1} of {len(queries)})"
+                    if used_name_fallback:
+                        message += ". Retried the name without quotes and kept exact text matches."
                     on_progress({
                         "phase": "searching",
-                        "message": f"Finished public results for the submitted {kind} ({index + 1} of {len(queries)})",
+                        "message": message,
                         "percentage": 5 + int(90 * (index + 1) / max(1, len(queries))),
                         **current_query,
                         "state": "complete",

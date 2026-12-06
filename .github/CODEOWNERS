@@ -33,11 +33,12 @@
 /services/tutor/                @membre-c
 /services/simulation_delivery/  @membre-c
 
-# --- Packages (B) ---
-/packages/er/                   @membre-b
-/packages/persona/              @membre-b
-/packages/risk/                 @membre-b
-/packages/simulation_engine/    @membre-b
+# --- Backend app/ (B) : paquets rejoints au backend (ADR-0005) ---
+# Anciens packages/{er,persona,risk,simulation_engine}, déplacés vers backend/app/.
+# risk rejoint les chemins sensibles (double revue) plus bas.
+/backend/app/er/                @membre-b
+/backend/app/persona/           @membre-b
+/backend/app/simulation_engine/ @membre-b
 
 # --- Packages (C) ---
 /packages/ui/                   @membre-c
@@ -70,6 +71,11 @@
 /docs/register/                 @membre-c
 
 # --- Chemins sensibles — DEUX propriétaires (A + B) → double revue ---
+# Mêmes modules qu'avant, aux nouveaux chemins : masking et llm_gateway déplacés
+# de packages/ vers backend/app/ (ADR-0005). Désormais integration et risk y sont
+# aussi soumis à la double revue.
 /services/guardian/             @membre-a @membre-b
-/packages/masking/              @membre-a @membre-b
-/packages/llm_gateway/          @membre-a @membre-b
+/backend/app/masking/           @membre-a @membre-b
+/backend/app/llm_gateway/       @membre-a @membre-b
+/backend/app/integration/       @membre-a @membre-b
+/backend/app/risk/              @membre-a @membre-b

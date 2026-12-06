@@ -5,7 +5,6 @@ import { Button } from "@fluentui/react-components";
 import Link from "next/link";
 import { api } from "../src/api";
 import type { WorkflowProgress as WorkflowProgressState } from "../src/api/types";
-import { useI18n } from "@/lib/i18n";
 
 const labels: Record<string, string> = {
   IDCrawl: "Profile discovery",
@@ -23,7 +22,9 @@ const terminalStates: Record<string, string> = {
   rejected: "Rejected",
   unsupported: "Unavailable",
   stopped: "Stopped",
+  platform_blocked: "Blocked",
 };
+const failureStates = new Set(["partial", "failed", "missing_config", "rejected", "platform_blocked"]);
 const isRunning = (state: string) => !terminalStates[state] && state !== "waiting";
 const formatNames = new Intl.ListFormat("en", { type: "conjunction" });
 const STALL_MS = 20_000;
@@ -40,21 +41,20 @@ type Props = {
   onStopRequested?: () => void;
   onStopped?: () => void;
   showResultsLink?: boolean;
+  showFailureDetails?: boolean;
 };
 
 export function WorkflowProgress({
   enabled,
   working = false,
-  title,
-  startingMessage,
+  title = "Self-check progress",
+  startingMessage = "Getting the self-check ready.",
   scrollIntoView = false,
   onStopRequested,
   onStopped,
   showResultsLink = true,
+  showFailureDetails = true,
 }: Props) {
-  const { tr } = useI18n();
-  const resolvedTitle = title || tr("Progression de l'auto-vérification", "Self-check progress");
-  const resolvedStart = startingMessage || tr("Préparation de l'auto-vérification.", "Getting the self-check ready.");
   const headingId = useId();
   const panel = useRef<HTMLElement>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -128,14 +128,14 @@ export function WorkflowProgress({
 
   const activeNames = formatNames.format(active.map(({ name }) => labels[name] ?? "Account review"));
   const allDone = agents.length > 0 && agents.every(({ state }) => state === "complete");
-  const currentMessage = stopped ? tr("Auto-vérification arrêtée.", "Self-check stopped.")
-    : stopping ? tr("Arrêt de votre auto-vérification.", "Stopping your self-check.")
-    : stopFailed ? tr("Impossible de confirmer l'arrêt de tous les contrôles. Réessayez.", "We couldn’t confirm that every check stopped. Try again.")
-    : running && active.length ? `${tr("En cours", "In progress")} — ${activeNames}.`
-    : running ? resolvedStart
-    : phase === "discovery_complete" ? tr("Découverte de profils terminée.", "Profile discovery is complete.")
-    : phase === "ready" ? tr("Prêt à vérifier vos coordonnées.", "Ready to check your details.")
-    : allDone ? tr("Vos vérifications sont terminées.", "Your checks are complete.") : "";
+  const currentMessage = stopped ? "Self-check stopped."
+    : stopping ? "Stopping your self-check."
+    : stopFailed ? "We couldn’t confirm that every check stopped. Try again."
+    : running && active.length ? `In progress — ${activeNames}.`
+    : running ? startingMessage
+    : phase === "discovery_complete" ? "Profile discovery is complete."
+    : phase === "ready" ? "Ready to check your details."
+    : allDone ? "Your checks are complete." : "";
   const elapsed = Math.max(0, Math.floor((clock.now - clock.startedAt) / 1000));
   const timeText = Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0");
   const lastUpdate = Math.max(snapshot?.updatedAt ?? 0, clock.startedAt);
@@ -144,27 +144,28 @@ export function WorkflowProgress({
   return (
     <section className="workflow-progress" ref={panel} aria-labelledby={headingId}>
       <div className="workflow-progress-heading">
-        <h2 id={headingId}>{resolvedTitle}</h2>
-        <span className="workflow-progress-time">{running ? timeText + (tr(" écoulé", " elapsed")) : allDone && !stopped ? tr("Terminé", "Complete") : ""}</span>
+        <h2 id={headingId}>{title}</h2>
+        <span className="workflow-progress-time">{running ? timeText + " elapsed" : allDone && !stopped ? "Complete" : ""}</span>
       </div>
-      {(running || stopping || (allDone && !stopped)) && <progress value={running || stopping ? undefined : 100} max="100" aria-label={resolvedTitle} />}
+      {(running || stopping || (allDone && !stopped)) && <progress value={running || stopping ? undefined : 100} max="100" aria-label={title} />}
       {currentMessage && <p className="workflow-progress-message" role="status">{currentMessage}</p>}
       {longWait && <p className="workflow-progress-wait" role="status">
-        {connectionInterrupted ? tr("En attente de la prochaine mise à jour.", "Waiting for the next progress update.") : tr("Toujours en cours. Certains profils prennent plus de temps.", "Still working. Some profiles take a little longer to read.")}
+        {connectionInterrupted ? "Waiting for the next progress update." : "Still working. Some profiles take a little longer to read."}
       </p>}
       {agents.length > 0 && (
         <ul>
           {agents.map((agent) => {
-            const name = labels[agent.name] ?? tr("Revue du compte", "Account review");
+            const name = labels[agent.name] ?? "Account review";
             const activeAgent = isRunning(agent.state);
             return (
               <li key={agent.name}>
                 <div className="workflow-agent-heading">
                   <strong>{name}</strong>
-                  <span className="workflow-agent-state">{terminalStates[agent.state] ?? (activeAgent ? tr("En cours", "In progress") : tr("En attente", "Waiting"))}</span>
+                  <span className="workflow-agent-state">{terminalStates[agent.state] ?? (activeAgent ? "In progress" : "Waiting")}</span>
                 </div>
                 {activeAgent && <progress value={agent.percentage > 0 && agent.percentage < 100 ? agent.percentage : undefined}
                   max="100" aria-label={name + " progress"} />}
+                {showFailureDetails && failureStates.has(agent.state) && agent.message && <p className="workflow-agent-message">{agent.message}</p>}
               </li>
             );
           })}
@@ -172,10 +173,10 @@ export function WorkflowProgress({
       )}
       {(running || stopping || stopFailed) && (
         <Button type="button" style={{ marginTop: 12 }} disabled={stopping} onClick={() => void stop()}>
-          {stopping ? tr("Arrêt…", "Stopping…") : stopFailed ? tr("Réessayer d'arrêter", "Try stopping again") : tr("Arrêter la vérification", "Stop self-check")}
+          {stopping ? "Stopping…" : stopFailed ? "Try stopping again" : "Stop self-check"}
         </Button>
       )}
-      {stopped && showResultsLink && <p className="workflow-progress-message"><Link href="/results">{tr("Voir les résultats partiels", "View results so far")}</Link></p>}
+      {stopped && showResultsLink && <p className="workflow-progress-message"><Link href="/results">View results so far</Link></p>}
     </section>
   );
 }

@@ -55,6 +55,8 @@ fb_probe_output/
 /backend/posts.json
 exposure_report.xlsx
 privacyguard-results*.xlsx
+privacyguard-results*.json
+.privacyguard/
 debug-profile.png
 debug-interactions.png
 debug-posts.png
@@ -97,6 +99,7 @@ htmlcov/
 # ------------------------------------------------------------------ #
 node_modules/
 .next/
+.next-production/
 out/
 .turbo/
 *.tsbuildinfo

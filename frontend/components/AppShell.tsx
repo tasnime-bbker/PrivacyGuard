@@ -21,12 +21,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <FluentProvider theme={theme}>
       <div className="app-shell">
         <header className="topbar">
-          <div className="brand"><span className="brand-mark">PG</span>privacyGuard</div>
+          <Link className="brand" href="/" aria-current={pathname === "/" ? "page" : undefined}>
+            <span className="brand-mark" aria-hidden="true">PG</span>PrivacyGuard
+          </Link>
           <nav className="topnav" aria-label="Main navigation">
-            <Link href="/" aria-current={pathname === "/" ? "page" : undefined}>{t("navHome")}</Link>
+            <Link href="/#toolkit" aria-current={pathname === "/tools" ? "true" : undefined}>Toolkit</Link>
             <Link href="/check" aria-current={pathname === "/check" ? "page" : undefined}>{t("navSelfCheck")}</Link>
             <Link href="/results" aria-current={pathname === "/results" ? "page" : undefined}>{t("navResults")}</Link>
             <Link href="/hub" aria-current={pathname === "/hub" ? "page" : undefined}>{t("navHub")}</Link>
+            <Link href="/account" aria-current={pathname === "/account" ? "page" : undefined}>Account</Link>
             <div style={{ display: "inline-flex", border: "2px solid var(--ink)", marginLeft: 8 }} role="group" aria-label="Language">
               <button
                 type="button"

@@ -27,5 +27,8 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.8.0"
+  },
+  "overrides": {
+    "next": { "postcss": "8.5.34" }
   }
 }

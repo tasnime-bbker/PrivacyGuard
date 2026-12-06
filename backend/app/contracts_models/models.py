@@ -129,7 +129,12 @@ class RawCapture(BaseModel):
     user_id: str = Field(min_length=1)
     source: CaptureSource
     fetched_at: datetime
-    http_status: int = Field(ge=100, le=599)
+    # http_status n'est renseigné que lorsqu'une page a réellement été récupérée,
+    # c.-à-d. en mode public_page (voir ADR-0006). search_api, oauth,
+    # export_import et breach_api n'effectuent aucune requête de page : pour eux
+    # http_status est absent (None), et cette absence est une information, non un
+    # trou. Les bornes 100-599 restent appliquées quand le champ est présent.
+    http_status: int | None = Field(default=None, ge=100, le=599)
     title: str
     lang: Lang
     raw_text: str
@@ -145,6 +150,14 @@ class RawCapture(BaseModel):
     def _retention_after_fetch(self) -> RawCapture:
         if self.retention_until < self.fetched_at:
             raise ValueError("retention_until doit être postérieur ou égal à fetched_at")
+        return self
+
+    @model_validator(mode="after")
+    def _http_status_required_for_fetched_page(self) -> RawCapture:
+        # public_page est le seul mode qui correspond à la récupération effective
+        # d'une page : lui seul exige un http_status.
+        if self.source.mode is CaptureMode.public_page and self.http_status is None:
+            raise ValueError("http_status est obligatoire pour une capture en mode public_page")
         return self
 
     @property

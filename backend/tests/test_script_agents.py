@@ -12,68 +12,83 @@ from app.agents.platform_agents import _run_instagram, _run_linkedin, _valid_pro
 from scripts import fb_scraper, ig_scraper
 
 
-def test_instagram_login_opens_installed_chrome_and_waits_for_sign_in(monkeypatch, tmp_path):
+def test_instagram_login_launches_chrome_and_waits_for_sign_in(monkeypatch, tmp_path):
     profile = tmp_path / "chrome-profile"
     cookie_file = tmp_path / "ig_cookies.json"
-    endpoint_file = profile / "DevToolsActivePort"
     events = []
-    process = SimpleNamespace(poll=lambda: None, wait=lambda timeout: events.append("wait"))
+    page = SimpleNamespace(url="https://www.instagram.com/accounts/login/")
+    endpoint = "ws://127.0.0.1:9229/devtools/browser/ab12"
 
-    def start(arguments, **kwargs):
-        assert arguments[0] == "installed-chrome.exe"
-        assert f"--user-data-dir={profile}" in arguments
-        assert arguments[-1] == "https://www.instagram.com/accounts/login/"
-        assert "--remote-debugging-port=0" in arguments
-        assert not any(arg.startswith("--headless") for arg in arguments)
-        endpoint_file.write_text("9000\n/devtools/browser/0123-abcd\n", encoding="utf-8")
-        events.append("open")
-        return process
-
-    browser = SimpleNamespace(new_browser_cdp_session=lambda: SimpleNamespace(send=lambda command: events.append(command)))
-
-    def connect(endpoint, *, timeout):
-        assert endpoint == "ws://127.0.0.1:9000/devtools/browser/0123-abcd"
-        events.append("connect")
-        return browser
+    def respond(prompt):
+        events.append("enter")
+        if events.count("enter") == 2:
+            page.url = "https://www.instagram.com/"
 
     cookie = {"name": "sessionid", "value": "fixture", "domain": ".instagram.com"}
-    captures = iter([[], [cookie]])
+
+    def read_cookies(urls):
+        assert urls == ["https://www.instagram.com/"]
+        events.append("read cookies")
+        return [cookie, {"name": "other", "domain": ".example.org"},
+                {"name": "partitioned", "domain": ".instagram.com", "partitionKey": "example"}]
+
+    context = SimpleNamespace(pages=[page], cookies=read_cookies)
+
+    def launch(profile_dir, url):
+        assert profile_dir == profile and url == page.url
+        events.append("open Chrome")
+        return nullcontext(endpoint)
+
+    def connect(address, *, timeout):
+        assert address == endpoint and timeout == 5000
+        events.append("connect")
+        return SimpleNamespace(contexts=[context], new_browser_cdp_session=lambda: SimpleNamespace(send=events.append))
+
     monkeypatch.setattr(ig_scraper, "LOGIN_PROFILE", profile)
     monkeypatch.setattr(ig_scraper, "COOKIES", cookie_file)
-    monkeypatch.setattr(ig_scraper, "find_chrome", lambda: "installed-chrome.exe")
-    monkeypatch.setattr(ig_scraper.subprocess, "Popen", start)
+    monkeypatch.setattr(ig_scraper, "open_chrome_for_login", launch)
     monkeypatch.setattr(ig_scraper, "sync_playwright", lambda: nullcontext(
         SimpleNamespace(chromium=SimpleNamespace(connect_over_cdp=connect)),
     ))
-    monkeypatch.setattr(ig_scraper, "instagram_cookies", lambda browser: next(captures))
-    monkeypatch.setattr("builtins.input", lambda prompt: events.append("enter"))
+    monkeypatch.setattr("builtins.input", respond)
     ig_scraper.login()
-    assert events == ["open", "enter", "connect", "enter", "Browser.close", "wait"]
+    assert events == ["open Chrome", "enter", "connect", "enter", "read cookies", "Browser.close"]
     assert json.loads(cookie_file.read_text(encoding="utf-8")) == [cookie]
 
 
-def test_instagram_login_reads_only_instagram_cookies_from_the_open_chrome_tab(tmp_path):
-    (tmp_path / "DevToolsActivePort").write_text("9000\n/devtools/browser/0123-abcd\n", encoding="utf-8")
-    assert ig_scraper.chrome_debug_endpoint(tmp_path) == "ws://127.0.0.1:9000/devtools/browser/0123-abcd"
-    instagram_tab = SimpleNamespace(url="https://www.instagram.com/")
-    calls = []
+def test_facebook_login_launches_chrome_and_saves_the_session(monkeypatch, tmp_path):
+    profile = tmp_path / "chrome-profile"
+    cookie_file = tmp_path / "fb_cookies.json"
+    cookies = [{"name": name, "value": "fixture", "domain": ".facebook.com"} for name in ("c_user", "xs")]
+    events = []
+    endpoint = "ws://127.0.0.1:9230/devtools/browser/ab13"
 
-    def send(method, params):
-        calls.append((method, params))
-        return {"cookies": [
-            {"name": "sessionid", "value": "fixture", "domain": ".instagram.com", "path": "/", "size": 100},
-            {"name": "other", "value": "fixture", "domain": ".example.org", "path": "/"},
-        ]}
+    def read_cookies(urls):
+        assert urls == ["https://www.facebook.com/"]
+        events.append("read cookies")
+        return cookies
 
-    def debug(page):
-        assert page is instagram_tab
-        return SimpleNamespace(send=send, detach=lambda: calls.append("detached"))
+    def launch(profile_dir, url):
+        assert profile_dir == profile and url == "https://www.facebook.com/login"
+        events.append("open Chrome")
+        return nullcontext(endpoint)
 
-    context = SimpleNamespace(pages=[SimpleNamespace(url="https://example.org/"), instagram_tab], new_cdp_session=debug)
-    cookies = ig_scraper.instagram_cookies(SimpleNamespace(contexts=[context]))
-    assert calls == [("Network.getCookies", {"urls": ["https://www.instagram.com/"]}), "detached"]
-    assert cookies == [{"name": "sessionid", "value": "fixture", "domain": ".instagram.com", "path": "/"}]
-    assert ig_scraper.authenticated(cookies)
+    def connect(address, *, timeout):
+        assert address == endpoint and timeout == 5000
+        events.append("connect")
+        return SimpleNamespace(contexts=[SimpleNamespace(cookies=read_cookies)],
+                               new_browser_cdp_session=lambda: SimpleNamespace(send=events.append))
+
+    monkeypatch.setattr(fb_scraper, "PROFILE_DIR", profile)
+    monkeypatch.setattr(fb_scraper, "COOKIE_FILE", cookie_file)
+    monkeypatch.setattr(fb_scraper, "open_chrome_for_login", launch)
+    monkeypatch.setattr(fb_scraper, "sync_playwright", lambda: nullcontext(
+        SimpleNamespace(chromium=SimpleNamespace(connect_over_cdp=connect)),
+    ))
+    monkeypatch.setattr("builtins.input", lambda prompt: events.append("enter"))
+    fb_scraper.do_login()
+    assert events == ["open Chrome", "enter", "connect", "read cookies", "Browser.close"]
+    assert json.loads(cookie_file.read_text(encoding="utf-8")) == cookies
 
 
 def test_instagram_collects_profile_caption_and_carousel_images():
@@ -138,6 +153,21 @@ def test_facebook_timeline_ignores_home_feed_and_other_authors():
     receive("ProfileCometTimelineFeedRefetchQuery", "profile-post", "123")
     assert "home-feed" not in collector.stories
     assert [key for key, story in collector.stories.items() if fb_scraper.profile_story(story, {"123"})] == ["profile-post"]
+
+
+def test_facebook_saves_post_json_before_excel(tmp_path, monkeypatch):
+    post = dict.fromkeys(fb_scraper.POST_FIELDS, "")
+    post.update(post_id="123456789012345678", text="Example post", reactions=0, comments=None, shares=None)
+
+    def fail_excel(workbook, path):
+        assert json.loads(tmp_path.joinpath("posts.json").read_text(encoding="utf-8")) == [post]
+        assert json.loads(tmp_path.joinpath("albums.json").read_text(encoding="utf-8")) == []
+        assert json.loads(tmp_path.joinpath("photos.json").read_text(encoding="utf-8")) == []
+        raise OSError("Test Excel write failure")
+
+    monkeypatch.setattr(fb_scraper.openpyxl.Workbook, "save", fail_excel)
+    with pytest.raises(OSError, match="Test Excel write failure"):
+        fb_scraper.save_xlsx(tmp_path, "example", {"name": "Example"}, [post], [], [])
 
 
 @pytest.mark.parametrize(("destination", "notice", "status"), [

@@ -4,12 +4,53 @@ from io import BytesIO
 from zipfile import ZipFile
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 
 from app.agents import idcrawl_agent, platform_agents
 from app.main import app
+from app.services import session_results
 from app.services.session_store import session_store
+
+
+@pytest.fixture(autouse=True)
+def session_export_root(monkeypatch, tmp_path):
+    monkeypatch.setattr(session_results, "_ROOT", tmp_path)
+
+
+def test_results_page_projects_visible_fields_and_leaves_full_results_intact():
+    with TestClient(app) as client:
+        identity = {"name": "Sample Person", "email": "sample@example.org"}
+        session_id = client.post("/api/identity/verify", json=identity).json()["session_id"]
+        session = session_store.get(session_id)
+        contact = {"name": "Example author", "linkedinUrl": "https://www.linkedin.com/in/example", "unneeded": "raw"}
+        post = {"author": contact, "content": "Original caption", "comments": ["unneeded detail"]}
+        linkedin = {
+            "source": "apify", "platform": "LinkedIn", "state": "complete", "record_count": 2,
+            "records": [{"fullName": "Example profile", "raw_field": "unneeded"}],
+            "actors": [
+                {"key": "posts", "records": [{"text": "full export only"}]},
+                {"label": "LinkedIn Interactions", "records": [{"commentary": "Example interaction", "post": post}]},
+            ],
+            "linkedin_post_comments": [{"comment_text": "Example comment", "unneeded": "raw"}],
+        }
+        session["agent_runs"] = [linkedin]
+        session["search_completed"] = True
+        path = f"/api/results/{session_id}"
+        full = client.get(path).json()
+        page = client.get(path, params={"view": "page"}).json()
+
+    assert full["agent_runs"] == [linkedin]
+    assert page["search_status"] == "complete"
+    preview, = page["agent_runs"]
+    assert preview["record_count"] == 2
+    assert preview["records"] == [{"fullName": "Example profile"}]
+    assert preview["actors"] == [{"label": "LinkedIn Interactions", "records": [{
+        "commentary": "Example interaction",
+        "post": {"content": "Original caption", "author": {"name": contact["name"], "linkedinUrl": contact["linkedinUrl"]}},
+    }]}]
+    assert preview["linkedin_post_comments"] == [{"comment_text": "Example comment"}]
 
 
 def test_stop_cancels_all_work_and_preserves_completed_results(monkeypatch):
@@ -118,6 +159,7 @@ def test_exposure_search_stores_findings_in_its_session(monkeypatch):
         searched = client.post("/api/search/exposure", json={"session_id": session_id, "consent": True})
         repeated = client.post("/api/search/exposure", json={"session_id": session_id, "consent": True})
         results = client.get(f"/api/results/{session_id}")
+        saved = json.loads(session_results.results_path(session_id).read_text(encoding="utf-8"))
 
     assert created.json()["verification_status"] == "self_attestation_required"
     assert searched.status_code == 200
@@ -125,6 +167,55 @@ def test_exposure_search_stores_findings_in_its_session(monkeypatch):
     assert repeated.json() == searched.json()
     assert calls == 1
     assert results.json()["results"][0]["url"] == "https://example.org/result"
+    assert saved["results"] == results.json()["results"]
+
+
+def test_json_export_combines_session_results_and_legacy_facebook_rows(monkeypatch, tmp_path):
+    async def fake_platforms(candidates, platforms, session_id, callback):
+        account_dir = session_results.results_path(session_id).parent / "facebook-data" / "run" / "example"
+        account_dir.mkdir(parents=True)
+        workbook_path = account_dir / "example.xlsx"
+        workbook = Workbook()
+        workbook.active.title = "posts"
+        workbook.active.append(["post_id", "text", "reactions", "shares"])
+        workbook.active.append(["123456789012345678", None, 0, None])
+        workbook.create_sheet("albums").append(["title"])
+        workbook["albums"].append(["Example album"])
+        workbook.save(workbook_path)
+        workbook.close()
+        account_dir.joinpath("photos.json").write_text('[{"id": "photo-1"}]', encoding="utf-8")
+        return [
+            {"source": "facebook", "profile_data": {"name": "Jordan Lee"},
+             "output_file": str(workbook_path.relative_to(tmp_path)), "dork": {"previews": []}},
+            {"source": "instagram", "records": [{"caption": "Photo caption"}]},
+            {"source": "apify", "actors": [{"key": "posts", "records": [{"text": "LinkedIn post"}]}]},
+        ]
+
+    monkeypatch.setattr("app.main.run_platforms", fake_platforms)
+    with TestClient(app) as client:
+        session_id = client.post("/api/identity/verify", json={"name": "Jordan Lee", "email": "j@example.com"}).json()["session_id"]
+        facebook = {"platform": "Facebook", "profile": "https://www.facebook.com/example", "id": "fb"}
+        session = session_store.get(session_id)
+        session.update(selected_candidates=[facebook], selected_platforms=["Facebook"],
+                       idcrawl_data={"profiles": [{"url": facebook["profile"]}]}, results=[{"title": "Public result"}])
+        assert client.post("/api/search/platforms", json={"session_id": session_id, "allowed_platform_ids": ["Facebook"]}).status_code == 200
+        path = session_results.results_path(session_id)
+        saved = path.read_bytes()
+        response = client.get(f"/api/results/{session_id}/json")
+        assert response.status_code == 200
+        assert response.content == saved
+        assert "privacyguard-results.json" in response.headers["content-disposition"]
+        result = response.json()
+        assert result["idcrawl_data"]["profiles"] == [{"url": facebook["profile"]}]
+        assert result["results"] == [{"title": "Public result"}]
+        fb, instagram, linkedin = result["agent_runs"]
+        assert fb["posts"] == [{"post_id": "123456789012345678", "text": "", "reactions": 0, "shares": None}]
+        assert fb["albums"] == [{"title": "Example album"}]
+        assert fb["photos"] == [{"id": "photo-1"}]
+        assert instagram["records"] == [{"caption": "Photo caption"}]
+        assert linkedin["actors"][0]["records"] == [{"text": "LinkedIn post"}]
+        assert client.delete(f"/api/session/{session_id}").status_code == 200
+        assert path.read_bytes() == saved
 
 
 def test_background_public_search_starts_once_and_records_completion(monkeypatch):
@@ -426,7 +517,10 @@ def test_workbook_export_consolidates_idcrawl_results_with_profile_links_and_pho
                 {"platform": "Instagram", "url": profile, "name": "Jordan Lee", "bio": "Example bio"},
                 {"platform": "Instagram", "url": "https://www.instagram.com/another.user/", "name": "Another account"},
             ],
-            "sections": {"Images": {"items": [{"caption": "Public image result", "source": "example.org"}]}},
+            "sections": {
+                "Images": {"items": [{"caption": "Public image result", "source": "example.org"}]},
+                "Alumni": {"items": [{"name": "Example graduate", "school": "Example school"}]},
+            },
             "profileLinks": {"Other": [{"url": "https://example.org/result", "text": "Example link"}]},
         }
         session["results"] = [{"domain": "example.org", "title": "Example"}]

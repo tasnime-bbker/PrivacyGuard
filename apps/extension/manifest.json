@@ -1,22 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "PrivacyGuard AI - Form Analyzer",
-  "version": "1.0.0",
-  "description": "Analyse la structure des formulaires avant saisie. Aucune valeur tapée ne quitte le navigateur (FR-F10).",
-  "permissions": ["activeTab"],
-  "host_permissions": ["http://localhost:8000/*", "http://127.0.0.1:8000/*"],
-  "action": {
-    "default_popup": "popup.html",
-    "default_title": "PrivacyGuard Form Check"
-  },
-  "background": {
-    "service_worker": "dist/background.js"
-  },
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["dist/content.js"],
-      "run_at": "document_idle"
-    }
-  ]
+  "name": "PrivacyGuard (squelette)",
+  "version": "0.0.0",
+  "description": "Extension de protection des donnees personnelles (squelette).",
+  "permissions": [],
+  "action": { "default_title": "PrivacyGuard" },
+  "background": { "service_worker": "src/background.js" }
 }

@@ -4,10 +4,9 @@ import argparse
 import json
 import os
 import re
-import shutil
-import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -16,6 +15,11 @@ import httpx
 from playwright.sync_api import Error as BrowserError
 from playwright.sync_api import TimeoutError as BrowserTimeout
 from playwright.sync_api import sync_playwright
+
+if __package__:
+    from .chrome_login import ChromeLoginError, open_chrome_for_login
+else:
+    from chrome_login import ChromeLoginError, open_chrome_for_login
 
 ROOT = Path(__file__).resolve().parents[2]
 COOKIES = ROOT / "ig_cookies.json"
@@ -80,115 +84,46 @@ def authenticated(cookies):
     )
 
 
-def find_chrome():
-    paths = [
-        Path(directory) / "Google/Chrome/Application/chrome.exe"
-        for key in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
-        if (directory := os.environ.get(key))
-    ]
-    paths.append(Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))
-    return next((str(path) for path in paths if path.is_file()), None) or shutil.which("google-chrome") or shutil.which("chrome")
+def instagram_cookies(context):
+    pages = (urlparse(page.url) for page in context.pages)
+    if not any(url.scheme == "https" and instagram_host(url.hostname or "") and url.path in {"", "/"}
+               for url in pages):
+        return []
 
-
-def chrome_debug_endpoint(data_directory):
-    port, path, *_ = (data_directory / "DevToolsActivePort").read_text(encoding="utf-8").splitlines()
-    if not port.isascii() or not port.isdecimal() or not 0 < int(port) <= 65535:
-        raise ValueError("Invalid Chrome debugging port.")
-    if not re.fullmatch(r"/devtools/browser/[0-9a-f-]+", path, re.I):
-        raise ValueError("Invalid Chrome debugging address.")
-    return f"ws://127.0.0.1:{port}{path}"
-
-
-def start_login_chrome(profile):
-    chrome = find_chrome()
-    if not chrome:
-        raise SystemExit("Google Chrome could not be found.")
-    profile.mkdir(parents=True, exist_ok=True)
-    try:
-        previous_endpoint = chrome_debug_endpoint(profile)
-    except (OSError, ValueError):
-        previous_endpoint = None
-    process = subprocess.Popen([
-        chrome, f"--user-data-dir={profile}", "--remote-debugging-address=127.0.0.1",
-        "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
-        f"{ORIGIN}/accounts/login/",
-    ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        deadline = time.monotonic() + 20
-        while time.monotonic() < deadline and process.poll() is None:
-            try:
-                endpoint = chrome_debug_endpoint(profile)
-                if endpoint != previous_endpoint:
-                    return process, endpoint
-            except (OSError, ValueError):
-                pass
-            time.sleep(0.2)
-        raise SystemExit("The Instagram sign-in window could not connect. Close any previous Instagram setup window and retry.")
-    except BaseException:
-        if process.poll() is None:
-            process.terminate()
-        raise
-
-
-def instagram_cookies(browser):
-    matches = []
-    for context in browser.contexts:
-        for page in context.pages:
-            url = urlparse(page.url)
-            if url.scheme == "https" and instagram_host(url.hostname or "") and url.path in {"", "/"}:
-                matches.append((context, page))
-                break
-    if not matches:
-        raise ValueError("Open the Instagram home page in the Chrome profile you want to connect.")
-    if len(matches) > 1:
-        raise ValueError("Instagram is open in multiple Chrome profiles. Leave its home page open in the profile you want to connect.")
-
-    context, page = matches[0]
-    debugger = context.new_cdp_session(page)
-    try:
-        response = debugger.send("Network.getCookies", {"urls": [ORIGIN + "/"]})
-    finally:
-        debugger.detach()
     fields = ("name", "value", "domain", "path", "expires", "httpOnly", "secure", "sameSite")
     return [
         {key: cookie[key] for key in fields if key in cookie}
-        for cookie in response["cookies"]
+        for cookie in context.cookies([ORIGIN + "/"])
         if instagram_host(cookie.get("domain", "").lstrip(".")) and not cookie.get("partitionKey")
     ]
 
 
 def login():
-    process, endpoint = start_login_chrome(LOGIN_PROFILE)
+    prompt = "Sign in in Chrome. When you see your Instagram home page, leave Chrome open and press Enter here. "
     try:
-        with sync_playwright() as playwright:
-            browser = None
-            while True:
-                input("Sign in in the Chrome window. When you see your Instagram home page, leave Chrome open and press Enter here. ")
+        with open_chrome_for_login(LOGIN_PROFILE, f"{ORIGIN}/accounts/login/") as endpoint:
+            input(prompt)
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.connect_over_cdp(endpoint, timeout=5_000)
                 try:
-                    if browser is None:
-                        browser = playwright.chromium.connect_over_cdp(endpoint, timeout=5_000)
-                    cookies = instagram_cookies(browser)
-                except BrowserError as error:
-                    raise SystemExit("Could not connect to the Instagram sign-in window. Keep it open until the session is saved.") from error
-                except ValueError:
-                    print("Instagram sign-in is still pending.")
-                    continue
-                if not authenticated(cookies):
-                    print("Instagram sign-in is still pending.")
-                    continue
-                write_json(COOKIES, cookies)
-                try:
-                    browser.new_browser_cdp_session().send("Browser.close")
-                except BrowserError:
-                    pass
-                break
-        print("Instagram sign-in saved locally.")
-    finally:
-        if process.poll() is None:
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.terminate()
+                    context = browser.contexts[0]
+                    while True:
+                        if not context.pages:
+                            raise SystemExit("The Instagram sign-in window was closed. Run login again and keep Chrome open.")
+                        cookies = instagram_cookies(context)
+                        if authenticated(cookies):
+                            write_json(COOKIES, cookies)
+                            break
+                        print("Instagram sign-in is still pending.")
+                        input(prompt)
+                finally:
+                    with suppress(BrowserError):
+                        browser.new_browser_cdp_session().send("Browser.close")
+    except ChromeLoginError as error:
+        raise SystemExit(str(error)) from error
+    except BrowserError as error:
+        raise SystemExit("Could not save Instagram sign-in. Keep Chrome open until the session is saved.") from error
+    print("Instagram sign-in saved locally.")
 
 
 def image_url(value):

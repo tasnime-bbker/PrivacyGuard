@@ -15,6 +15,7 @@ import httpx
 from dotenv import dotenv_values
 
 from ..services.agent_process import run_agent_process as _run
+from ..services.session_results import checkpoint_results
 from ..services.session_store import session_store
 from .facebook_dork import find_candidate_posts
 
@@ -303,6 +304,13 @@ async def _collect_facebook_profile(
     )
     progress = _load_json(progress_file, {})
     phase = progress.get("phase")
+    if phase == "platform_blocked":
+        message = (
+            "Facebook stopped the profile scan at a login wall or access restriction. "
+            "Open Facebook manually and complete any prompts. If access is limited, wait for Facebook to lift the restriction."
+        )
+        return {"state": "failed", "facebook_profile_access": "blocked", "message": message,
+                "profile_data": {"Status": message}}
     if phase in {"profile_locked", "profile_private", "profile_unavailable"}:
         access = phase.removeprefix("profile_")
         message = f"This Facebook profile is {access}."
@@ -311,13 +319,15 @@ async def _collect_facebook_profile(
     if completed is None or completed.returncode != 0 or not workbook.is_file():
         state, message = "failed", "The Facebook scraper did not finish the profile workbook."
 
-    profile = _load_json(account_dir / "profile.json", {})
-    if workbook.is_file():
+    profile_file = account_dir / "profile.json"
+    profile = _load_json(profile_file, {})
+    if workbook.is_file() or profile_file.is_file():
         return {
             "state": "partial" if state == "failed" else state,
             "message": message,
             "profile_data": profile,
-            "output_file": str(workbook.relative_to(root)),
+            **({"output_file": str(workbook.relative_to(root))} if workbook.is_file() else {}),
+            **({"profile_file": str(profile_file.relative_to(root))} if profile_file.is_file() else {}),
         }
     return {"state": state, "message": message, **({"profile_data": profile} if profile else {})}
 
@@ -415,8 +425,8 @@ async def run_platforms(
     root = _BACKEND_ROOT.parent
     allowed = set(allowed_platform_ids)
     candidates = [candidate for candidate in selected_candidates if candidate.get("platform") in allowed]
-    session = session_store.get(session_id) or {}
-    full_name = (session.get("identity") or {}).get("name")
+    session = session_store.get(session_id)
+    full_name = session["identity"].get("name") if session is not None else None
     groups: dict[str, list[tuple[int, dict]]] = {}
     for index, candidate in enumerate(candidates):
         groups.setdefault(candidate["platform"], []).append((index, candidate))
@@ -442,7 +452,9 @@ async def run_platforms(
             else:
                 result = {"source": "platform", "platform": platform, "state": "unsupported", "message": "No local agent is configured for this platform."}
             collected[index] = result
-            session["agent_runs"] = [item for _, item in sorted(collected.items())]
+            if session is not None:
+                session["agent_runs"] = [item for _, item in sorted(collected.items())]
+                checkpoint_results(session_id, session)
             report({"state": result["state"], "message": result.get("message", f"{agent_name} finished"), "percentage": 100})
     collected: dict[int, dict] = {}
     async with asyncio.TaskGroup() as tasks:

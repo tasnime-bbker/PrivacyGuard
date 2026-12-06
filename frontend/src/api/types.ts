@@ -55,8 +55,9 @@ export type PlatformAgentRun = {
   records?: unknown[];
   profileData?: Record<string, unknown>;
   outputFile?: string;
-  facebookProfileAccess?: "locked" | "private" | "unavailable";
+  facebookProfileAccess?: "locked" | "private" | "unavailable" | "blocked";
   facebookPreviews?: FacebookPreview[];
+  facebookSearch?: { pagesSearched?: number; resultsSeen?: number; state?: string; message?: string };
   linkedinInteractions?: LinkedInInteraction[];
   linkedinPostComments?: LinkedInPostComment[];
 };
@@ -73,6 +74,12 @@ export type SearchDiagnostics = {
   status: "complete" | "failed" | "running" | "stopped" | "not_started";
   error?: string;
   queries: { type: string; state: string; resultCount?: number; message: string }[];
+};
+
+export type ResultsPageData = {
+  findings: ExposureFinding[];
+  agentRuns: PlatformAgentRun[];
+  diagnostics: SearchDiagnostics;
 };
 
 export type ExposureFinding = {
@@ -104,14 +111,13 @@ export type ApiClient = {
   stopSelfCheck(): Promise<boolean>;
   startExposureSearch(consent: boolean): Promise<{ status: string }>;
   searchExposure(consent: boolean): Promise<ExposureFinding[]>;
-  getExposureResults(): Promise<ExposureFinding[]>;
+  getResultsPage(): Promise<ResultsPageData>;
   downloadWorkbook(): Promise<Blob>;
+  downloadResultsJson(): Promise<Blob>;
   downloadInstagramImages(): Promise<Blob>;
   discoverCandidates(authorizedScope: boolean, retry?: boolean): Promise<{ candidates: Candidate[]; lockedPlatformIds: string[]; scraperPlatformIds: string[]; incomplete: boolean }>;
   confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
   searchPlatforms(allowedPlatformIds: string[]): Promise<PlatformAgentRun[]>;
-  getPlatformRuns(): Promise<PlatformAgentRun[]>;
-  getSearchDiagnostics(): Promise<SearchDiagnostics>;
   searchDorks(): Promise<SearchSource[]>;
   getResults(sessionId: string): Promise<{ results: unknown[]; sources: string[] }>;
   deleteSession(sessionId: string): Promise<{ cleared: boolean }>;

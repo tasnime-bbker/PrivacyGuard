@@ -53,10 +53,18 @@
       "type": "string"
     },
     "http_status": {
-      "maximum": 599,
-      "minimum": 100,
-      "title": "Http Status",
-      "type": "integer"
+      "anyOf": [
+        {
+          "maximum": 599,
+          "minimum": 100,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Http Status"
     },
     "id": {
       "minLength": 1,
@@ -95,7 +103,6 @@
     "user_id",
     "source",
     "fetched_at",
-    "http_status",
     "title",
     "lang",
     "raw_text",

@@ -4,8 +4,8 @@ import { I18nProvider } from "@/lib/i18n";
 import { ToastProvider } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "privacyGuard",
-  description: "Privacy-preserving identity, self-check, compliance, awareness & protection platform",
+  title: "PrivacyGuard | Personal Security Toolkit",
+  description: "Review your public exposure, inspect suspicious messages, protect your forms & privacy rights, and check passwords for known breaches.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

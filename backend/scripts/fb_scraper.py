@@ -12,14 +12,21 @@ import sys
 import urllib.request
 import time
 from collections import Counter
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 import openpyxl
 from openpyxl.styles import Font
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
+
+if __package__:
+    from .chrome_login import ChromeLoginError, open_chrome_for_login
+else:
+    from chrome_login import ChromeLoginError, open_chrome_for_login
 
 sys.setrecursionlimit(20000)
 
@@ -115,7 +122,7 @@ def find_chrome():
     return shutil.which("google-chrome") or shutil.which("chrome")
 
 
-def start_chrome(url=None, headless=False):
+def start_chrome(headless=False):
     exe = find_chrome()
     if not exe:
         sys.exit("Google Chrome not found. Install it or add its path to CHROME_PATHS.")
@@ -125,8 +132,6 @@ def start_chrome(url=None, headless=False):
             "--window-size=1366,850"]
     if headless:
         args.append("--headless=new")
-    if url:
-        args.append(url)
     proc = subprocess.Popen(args)
     for _ in range(30):
         try:
@@ -140,25 +145,23 @@ def start_chrome(url=None, headless=False):
 
 
 def do_login():
-    proc = start_chrome("https://www.facebook.com/login")
-    input("Log in manually (solve any prompts), wait until you see your feed, "
-          "then press Enter here. Leave the Chrome window OPEN... ")
     try:
-        with sync_playwright() as p:
-            browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{DEBUG_PORT}")
-            cookies = [c for c in browser.contexts[0].cookies() if "facebook.com" in c["domain"]]
-            browser.close()
-    except Exception as e:
-        proc.terminate()
-        sys.exit(f"[!] Could not read the session ({e}). Do not close Chrome before pressing Enter.")
-    names = sorted({c["name"] for c in cookies})
-    print("[i] Facebook cookies found (names only):", names)
-    if "c_user" not in names or "xs" not in names:
-        proc.terminate()
-        sys.exit("[!] NOT logged in: login cookies (c_user, xs) are missing. "
-                 "Log in fully, wait for the feed, then press Enter.")
-    COOKIE_FILE.write_text(json.dumps(cookies), encoding="utf-8")
-    proc.terminate()
+        with open_chrome_for_login(PROFILE_DIR, "https://www.facebook.com/login") as endpoint:
+            input("Log in manually, wait until you see your feed, then press Enter here. Keep Chrome open. ")
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.connect_over_cdp(endpoint, timeout=5_000)
+                try:
+                    cookies = browser.contexts[0].cookies(["https://www.facebook.com/"])
+                    if not {"c_user", "xs"} <= {cookie["name"] for cookie in cookies if cookie.get("value")}:
+                        raise SystemExit("Facebook sign-in is incomplete. Wait for your feed before pressing Enter.")
+                    COOKIE_FILE.write_text(json.dumps(cookies), encoding="utf-8")
+                finally:
+                    with suppress(PlaywrightError):
+                        browser.new_browser_cdp_session().send("Browser.close")
+    except ChromeLoginError as error:
+        raise SystemExit(str(error)) from error
+    except PlaywrightError as error:
+        raise SystemExit("Could not save Facebook sign-in. Keep Chrome open until the session is saved.") from error
     print("[+] Login session saved to", COOKIE_FILE)
 
 
@@ -870,28 +873,37 @@ def build_profile(account, base, col, intro_text, keys, about):
 
 
 def save_xlsx(out_dir, account, profile, posts, albums, photos):
+    tables = (("posts", POST_FIELDS, posts), ("albums", ALBUM_FIELDS, albums), ("photos", PHOTO_FIELDS, photos))
+    json_outputs = {"profile": profile, **{name: rows for name, _, rows in tables}}
+    for name, data in json_outputs.items():
+        path = out_dir / f"{name}.json"
+        temporary = path.with_suffix(".json.tmp")
+        try:
+            temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "profile"
     ws.append(["field", "value"])
     for k, v in profile.items():
         ws.append([k, v if isinstance(v, (int, float)) else str(v)[:32000]])
-    for sheet, fields, rows in (("posts", POST_FIELDS, posts),
-                                ("albums", ALBUM_FIELDS, albums),
-                                ("photos", PHOTO_FIELDS, photos)):
+    for sheet, fields, rows in tables:
         w = wb.create_sheet(sheet)
         w.append(fields)
         for r in rows:
-            w.append([str(r.get(f, "")) if not isinstance(r.get(f), (int, float)) else r.get(f)
-                      for f in fields])
+            values = [r.get(field, "") for field in fields]
+            if sheet == "posts":
+                values = ["" if value is None else value for value in values]
+            w.append([value if isinstance(value, (int, float)) else str(value) for value in values])
     for w in wb.worksheets:
         for c in w[1]:
             c.font = Font(name="Arial", bold=True)
     path = out_dir / f"{safe_name(account)}.xlsx"
     wb.save(path)
     print(f"    -> saved {path}")
-    (out_dir / "profile.json").write_text(json.dumps(profile, ensure_ascii=False, indent=2),
-                                          encoding="utf-8")
 
 
 def scrape_account(ctx, account):
@@ -946,8 +958,8 @@ def scrape_account(ctx, account):
             "post_id": s["post_id"], "date": dt.strftime("%Y-%m-%d %H:%M:%S"),
             "author": s.get("author", ""), "text": (s.get("text") or "").replace("\n", " ").strip(),
             "shared_text": (s.get("shared_text") or "").replace("\n", " ").strip(),
-            "url": s.get("url", ""), "reactions": s.get("reactions", ""),
-            "comments": s.get("comments", ""), "shares": s.get("shares", ""),
+            "url": s.get("url", ""), "reactions": s.get("reactions"),
+            "comments": s.get("comments"), "shares": s.get("shares"),
             "photo_urls": " | ".join(s["photos"].values()),
             "video_ids": " | ".join(s["videos"]), "local_photos": " | ".join(local),
         })
@@ -1238,6 +1250,7 @@ def main(accounts, interactions=None, by=None):
                     print(f"[!] {e}")
                     done_now += 1
                 except Blocked as e:
+                    report_progress("platform_blocked", "Facebook stopped the profile scan at a login wall or access restriction.", 100)
                     print(f"\n[!] STOPPED: {e}\n    Do NOT retry now. Open Facebook manually, "
                           f"resolve any prompt, and wait 24-48h before running again.")
                     blocked_now = True

@@ -1,0 +1,14 @@
+.git
+**/.env*
+**/.venv
+**/node_modules
+**/.next
+**/__pycache__
+**/.pytest_cache
+**/*.pem
+**/*.key
+**/*cookies*.json
+fb_output
+**/*_chrome_profile
+apify-profile
+.privacyguard
