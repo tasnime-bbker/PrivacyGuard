@@ -9,11 +9,14 @@ Le gabarit de prompt est VERSIONNÉ (`gabarits/classification_vN.txt`) : chaque 
 est figée, la constante `GABARIT` désigne celle en vigueur (v2), et on re-mesure l'effet
 d'un changement dans `eval/` sans toucher au code de ce module. Il isole la donnée non
 fiable entre délimiteurs et pose une consigne système (défense d'injection de prompt
-annoncée en ADR-0004).
+annoncée en ADR-0004). Avant insertion, la donnée est NEUTRALISÉE (aucune séquence
+de délimiteur ne peut fermer le bloc) et bornée au budget dérivé de la limite
+d'entrée de la passerelle : tronquée explicitement plutôt que refusée (ADR-0009).
 
-Repli déterministe : toute sortie non exploitable — erreur passerelle, schéma non
-conforme, ou catégorie inconnue — donne la catégorie `other` avec une confiance
-nulle et laisse une trace. Jamais de boucle de relance (contrainte ADR-0002).
+Repli déterministe : toute sortie non exploitable — erreur passerelle (y compris un
+refus de la politique, dont le motif codé est tracé), schéma non conforme, ou
+catégorie inconnue — donne la catégorie `other` avec une confiance nulle et laisse
+une trace. Jamais de boucle de relance (contrainte ADR-0002).
 
 Noms d'API en français ; commentaires en français.
 """
@@ -25,10 +28,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.contracts_models import FindingCategory, MaskedDocument
-from app.llm_gateway import MODELE_DEFAUT, ErreurPasserelle, interroger_modele_valide
+from app.llm_gateway import (
+    LIMITES_DEFAUT,
+    MODELE_DEFAUT,
+    ErreurPasserelle,
+    PolitiqueRefusee,
+    interroger_modele_valide,
+    neutraliser,
+)
 
 _journal = logging.getLogger("classification")
 
@@ -61,7 +71,12 @@ class SortieModele(BaseModel):
     inventé une catégorie » (catégorie inconnue) de « le modèle a mal formé sa
     réponse » (schéma non respecté). Ce sont deux défauts différents, à mesurer
     séparément (B8) ; l'énum les confondrait.
+
+    `extra="forbid"` (FR-S33) : un champ hors schéma est refusé, et le schéma imposé
+    à Ollama porte `additionalProperties: false`.
     """
+
+    model_config = ConfigDict(extra="forbid")
 
     categorie: str
     confiance: float = Field(ge=0.0, le=1.0)
@@ -75,6 +90,7 @@ class ResultatClassification:
     confiance: float            # 0.0 en repli
     repli: bool                 # True si repli déterministe
     raison: str | None = None   # motif du repli (pour la trace), sinon None
+    tronque: bool = False       # True si le texte a été tronqué au budget d'entrée
 
 
 class Interrogateur(Protocol):
@@ -108,19 +124,38 @@ def _charger_gabarit() -> tuple[str, str]:
 
 _SYSTEME, _GABARIT_UTILISATEUR = _charger_gabarit()
 
+# Budget du texte DÉRIVÉ de la limite d'entrée de la passerelle (prompt + consigne) :
+# un prompt construit ici n'est jamais refusé pour sa longueur. Échoue au
+# chargement si le gabarit lui-même dépasse la limite.
+_MAX_TEXTE_CAR = (
+    LIMITES_DEFAUT.max_entree_car
+    - len(_SYSTEME)
+    - (len(_GABARIT_UTILISATEUR) - len(_MARQUEUR_TEXTE))
+)
+if _MAX_TEXTE_CAR <= 0:
+    raise RuntimeError("le gabarit de classification dépasse la limite d'entrée de la passerelle")
 
-def _construire_prompt(texte_masque: str) -> str:
-    """Insère le texte masqué du document dans le gabarit utilisateur."""
-    return _GABARIT_UTILISATEUR.replace(_MARQUEUR_TEXTE, texte_masque)
+
+def _construire_prompt(texte_masque: str) -> tuple[str, bool]:
+    """Insère le texte masqué, NEUTRALISÉ et borné, dans le gabarit utilisateur.
+
+    Renvoie (prompt, tronqué ?).
+    """
+    donnee = neutraliser(texte_masque, max_car=_MAX_TEXTE_CAR)
+    return _GABARIT_UTILISATEUR.replace(_MARQUEUR_TEXTE, donnee.texte), donnee.tronque
 
 
-def _replier(raison: str, document: MaskedDocument) -> ResultatClassification:
+def _replier(
+    raison: str, document: MaskedDocument, *, tronque: bool = False
+) -> ResultatClassification:
     """Repli déterministe sur `other` (confiance nulle) + trace — jamais le texte."""
     _journal.warning(
         "repli de classification vers `other` (%s) pour la capture %s",
         raison, document.source_capture_id,
     )
-    return ResultatClassification(categorie=_REPLI, confiance=0.0, repli=True, raison=raison)
+    return ResultatClassification(
+        categorie=_REPLI, confiance=0.0, repli=True, raison=raison, tronque=tronque
+    )
 
 
 def classifier_signalement(
@@ -137,7 +172,7 @@ def classifier_signalement(
     un repli déterministe sur `other` (confiance nulle) avec une trace. Aucune boucle
     de relance.
     """
-    prompt = _construire_prompt(document.text)
+    prompt, tronque = _construire_prompt(document.text)
     try:
         sortie = interroger(
             prompt,
@@ -147,18 +182,24 @@ def classifier_signalement(
             delai_s=delai_s,
             reprise=False,
         )
+    except PolitiqueRefusee as exc:
+        # Refus de la politique (ADR-0009) : le MOTIF CODÉ entre dans la trace (jamais
+        # le contenu), pour compter les refus par type en évaluation.
+        return _replier(f"passerelle : PolitiqueRefusee ({exc.motif.value})", document,
+                        tronque=tronque)
     except ErreurPasserelle as exc:
         # Couvre délai dépassé, erreur réseau/serveur, modèle indisponible ET sortie
         # non conforme au schéma (SortieNonConforme) : tous mènent au même repli.
-        return _replier(f"passerelle : {type(exc).__name__}", document)
+        return _replier(f"passerelle : {type(exc).__name__}", document, tronque=tronque)
 
     if not isinstance(sortie, SortieModele):  # garde-fou ; ne devrait pas arriver
-        return _replier("sortie de type inattendu", document)
+        return _replier("sortie de type inattendu", document, tronque=tronque)
     if sortie.categorie not in _CATEGORIES:
-        return _replier(f"catégorie inconnue : {sortie.categorie!r}", document)
+        return _replier(f"catégorie inconnue : {sortie.categorie!r}", document, tronque=tronque)
 
     return ResultatClassification(
         categorie=FindingCategory(sortie.categorie),
         confiance=sortie.confiance,
         repli=False,
+        tronque=tronque,
     )
