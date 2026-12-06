@@ -25,11 +25,30 @@ import { apiFetch, TutorCatalogue } from "@/lib/api-client";
 import { Badge, Card, useToast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
+interface RagCitation {
+  lesson_id?: string;
+  title: string;
+  module_label?: string;
+  module_href?: string;
+  relevance?: number;
+  source_name: string;
+  source_url: string;
+  validated_at: string;
+}
+
 interface RagAnswer {
   grounded: boolean;
   out_of_scope: boolean;
+  mode?: string;
+  confidence?: number;
   answer: string;
-  citations: Array<{ title: string; source_name: string; source_url: string; validated_at: string }>;
+  citations: RagCitation[];
+}
+
+interface RagMessage {
+  id: number;
+  question: string;
+  response: RagAnswer;
 }
 
 interface LegalTrainingData {
@@ -40,20 +59,19 @@ interface LegalTrainingData {
 type TutorTab = "courses" | "assistant" | "progress";
 
 function TutorPage() {
-  const { tr } = useI18n();
+  const { locale, tr } = useI18n();
   const { pushToast } = useToast();
   const [tab, setTab] = useState<TutorTab>("courses");
   const [data, setData] = useState<TutorCatalogue | null>(null);
   const [legalTraining, setLegalTraining] = useState<LegalTrainingData | null>(null);
 
   const [selectedModule, setSelectedModule] = useState<string>("all");
-  const [selectedTheme, setSelectedTheme] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
   const [quizFeedback, setQuizFeedback] = useState<Record<string, { passed: boolean; score: number; nextDays: number }>>({});
 
   const [question, setQuestion] = useState("");
-  const [ragAnswer, setRagAnswer] = useState<RagAnswer | null>(null);
+  const [ragHistory, setRagHistory] = useState<RagMessage[]>([]);
   const [asking, setAsking] = useState(false);
 
   const [showDpiaTable, setShowDpiaTable] = useState(false);
@@ -96,11 +114,10 @@ function TutorPage() {
     const q = searchQuery.trim().toLowerCase();
     return data.lessons.filter((l) => {
       if (selectedModule !== "all" && l.module_key !== selectedModule) return false;
-      if (selectedTheme !== "all" && l.theme !== selectedTheme) return false;
       if (q && !`${l.title} ${l.summary} ${l.module_label || ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [data, selectedModule, selectedTheme, searchQuery]);
+  }, [data, selectedModule, searchQuery]);
 
   const activeLesson = useMemo(() => {
     if (!activeLessonId || !data?.lessons) return null;
@@ -110,14 +127,16 @@ function TutorPage() {
   const activeIndex = activeLesson ? filteredLessons.findIndex((l) => l.id === activeLesson.id) : -1;
 
   const askQuestion = async (qText: string) => {
-    if (!qText.trim()) return;
+    const clean = qText.trim();
+    if (!clean) return;
     setAsking(true);
     try {
       const res = await apiFetch<RagAnswer>("/api/v1/tutor/ask", {
         method: "POST",
-        body: JSON.stringify({ question: qText }),
+        body: JSON.stringify({ question: clean, language: locale }),
       });
-      setRagAnswer(res);
+      setRagHistory((prev) => [...prev, { id: Date.now(), question: clean, response: res }]);
+      setQuestion("");
     } catch (err) {
       pushToast(err instanceof Error ? err.message : tr("Erreur de requête", "Request failed"), "error");
     } finally {
@@ -397,30 +416,15 @@ function TutorPage() {
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={tr("Rechercher un cours...", "Search courses...")}
-                      className="ps-8 pe-3 py-1.5 rounded-xl border border-slate-200 text-xs w-44 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                  </div>
-                  <select
-                    value={selectedTheme}
-                    onChange={(e) => setSelectedTheme(e.target.value)}
-                    aria-label={tr("Filtrer par thème", "Filter by theme")}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white"
-                  >
-                    <option value="all">{tr("Tous les thèmes", "All themes")}</option>
-                    {data?.themes.map((th) => (
-                      <option key={th.id} value={th.id}>
-                        {th.label}
-                      </option>
-                    ))}
-                  </select>
+                <div className="relative shrink-0">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={tr("Rechercher un cours...", "Search courses...")}
+                    className="ps-8 pe-3 py-1.5 rounded-xl border border-slate-200 text-xs w-52 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
                 </div>
               </div>
 
@@ -608,20 +612,31 @@ function TutorPage() {
         </div>
       )}
 
-      {/* TAB 2: AI TUTOR ASSISTANT */}
+      {/* TAB 2: HYBRID RAG AI TUTOR ASSISTANT */}
       {tab === "assistant" && (
         <Card className="p-6 space-y-5 max-w-4xl">
-          <div>
-            <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-indigo-600" />
-              {tr("Assistant Tuteur Sourcé", "Grounded Tutor Assistant")}
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {tr(
-                "Posez une question sur vos droits, les délais ou la sécurité ; chaque réponse s'appuie uniquement sur les fiches vérifiées.",
-                "Ask a question about your rights, deadlines, or security; every answer is strictly grounded in verified lessons."
-              )}
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-indigo-600" />
+                {tr("Agent RAG Tuteur — Assistant Sourcé", "RAG Tutor Agent — Grounded Assistant")}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {tr(
+                  "Recherche vectorielle TF-IDF sur nos 24 cours vérifiés (+ synthèse Ollama si actif), avec citations obligatoires et refus hors périmètre.",
+                  "TF-IDF vector retrieval across 24 verified lessons (+ Ollama synthesis when active), with mandatory citations and out-of-scope guardrails."
+                )}
+              </p>
+            </div>
+            {ragHistory.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setRagHistory([])}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                {tr("Effacer l'historique", "Clear history")}
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -629,18 +644,96 @@ function TutorPage() {
               <button
                 key={sq}
                 type="button"
-                onClick={() => {
-                  setQuestion(sq);
-                  askQuestion(sq);
-                }}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-xs font-medium text-slate-700 transition-colors cursor-pointer text-start"
+                disabled={asking}
+                onClick={() => askQuestion(sq)}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-xs font-medium text-slate-700 transition-colors cursor-pointer text-start disabled:opacity-50"
               >
                 {sq}
               </button>
             ))}
           </div>
 
-          <form onSubmit={askTutor} className="flex flex-col sm:flex-row gap-2">
+          {ragHistory.length > 0 && (
+            <div className="space-y-4 max-h-[520px] overflow-y-auto pe-1">
+              {ragHistory.map((item) => {
+                const ans = item.response;
+                const isOllama = ans.mode?.startsWith("ollama_rag");
+                return (
+                  <div key={item.id} className="space-y-2.5">
+                    <div className="flex justify-end">
+                      <div className="bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-2xl rounded-ee-sm max-w-[85%]">
+                        {item.question}
+                      </div>
+                    </div>
+
+                    <div
+                      className={`p-4 rounded-2xl rounded-ss-sm border text-sm space-y-3 ${
+                        ans.out_of_scope ? "bg-amber-50 border-amber-200" : "bg-indigo-50/70 border-indigo-200"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <Badge variant={ans.out_of_scope ? "amber" : isOllama ? "emerald" : "indigo"}>
+                          {ans.out_of_scope
+                            ? tr("Hors périmètre", "Out of scope")
+                            : isOllama
+                            ? "RAG Ollama"
+                            : tr("RAG Vectoriel Local", "Local Vector RAG")}
+                        </Badge>
+                        {typeof ans.confidence === "number" && !ans.out_of_scope && (
+                          <span className="font-semibold text-slate-500">
+                            {tr("Pertinence", "Confidence")} : {Math.round(ans.confidence * 100)}%
+                          </span>
+                        )}
+                      </div>
+
+                      <p className="whitespace-pre-wrap text-slate-800 leading-relaxed text-xs sm:text-sm">{ans.answer}</p>
+
+                      {ans.citations.length > 0 && (
+                        <div className="pt-2 border-t border-indigo-200/80 space-y-1.5">
+                          <div className="text-[11px] font-semibold text-slate-600">
+                            {tr("Sources & cours associés :", "Sources & linked courses:")}
+                          </div>
+                          <div className="flex flex-wrap gap-2 text-xs">
+                            {ans.citations.map((c) => (
+                              <div
+                                key={c.title}
+                                className="inline-flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-indigo-200"
+                              >
+                                <span className="font-semibold text-slate-800">{c.title}</span>
+                                {c.lesson_id && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setTab("courses");
+                                      setSelectedModule("all");
+                                      setActiveLessonId(c.lesson_id!);
+                                    }}
+                                    className="text-indigo-600 hover:underline font-semibold cursor-pointer"
+                                  >
+                                    {tr("Ouvrir la leçon", "Open lesson")}
+                                  </button>
+                                )}
+                                <a
+                                  href={c.source_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-slate-500 hover:text-indigo-700 hover:underline"
+                                >
+                                  {c.source_name} <ExternalLink className="w-3 h-3" />
+                                </a>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <form onSubmit={askTutor} className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100">
             <input
               type="text"
               required
@@ -654,34 +747,9 @@ function TutorPage() {
               disabled={asking}
               className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
             >
-              {asking ? tr("Recherche...", "Searching...") : tr("Demander", "Ask")}
+              {asking ? tr("Analyse RAG...", "Searching...") : tr("Demander", "Ask")}
             </button>
           </form>
-
-          {ragAnswer && (
-            <div
-              className={`p-4 rounded-2xl border text-sm space-y-3 ${
-                ragAnswer.out_of_scope ? "bg-amber-50 border-amber-200" : "bg-indigo-50/70 border-indigo-200"
-              }`}
-            >
-              <p className="whitespace-pre-wrap text-slate-800 leading-relaxed">{ragAnswer.answer}</p>
-              {ragAnswer.citations.length > 0 && (
-                <div className="pt-2 border-t border-indigo-200 flex flex-wrap gap-2 text-xs">
-                  {ragAnswer.citations.map((c) => (
-                    <a
-                      key={c.title}
-                      href={c.source_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:underline"
-                    >
-                      {c.title} ({c.source_name}) <ExternalLink className="w-3 h-3" />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </Card>
       )}
 

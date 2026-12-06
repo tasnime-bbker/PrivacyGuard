@@ -37,7 +37,7 @@ class Settings(BaseSettings):
 
     # LLM Gateway
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "qwen2.5:7b"
+    ollama_model: str = "qwen2.5:1.5b"
     llm_cloud_enabled: bool = False
     llm_monthly_budget_eur: float = 50.0
 

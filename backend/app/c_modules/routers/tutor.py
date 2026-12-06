@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -13,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.c_modules.core.auth import get_current_user
 from app.c_modules.core.database import Profile, TutorProgress, get_db
+from app.c_modules.services.rag_agent import TutorRagAgent
 
 router = APIRouter(prefix="/api/v1/tutor", tags=["C5-tutor"])
 
@@ -231,12 +231,7 @@ def _build_catalogue() -> list[dict[str, Any]]:
 
 
 LESSONS_CATALOGUE = _build_catalogue()
-
-STOPWORDS = frozenset({
-    "est", "les", "des", "une", "que", "qui", "pour", "dans", "avec", "sur", "par",
-    "pas", "plus", "comment", "quelle", "quel", "quels", "quelles", "quoi", "the",
-    "and", "for", "with", "what", "how", "why", "can", "are", "mon", "mes", "vos", "sont",
-})
+RAG_AGENT = TutorRagAgent(LESSONS_CATALOGUE, MODULES_GUIDE)
 
 
 class PlacementSubmit(BaseModel):
@@ -393,53 +388,8 @@ async def contextual_trigger(body: TriggerEventRequest):
 
 @router.post("/ask")
 async def ask_rag_tutor(body: RagQueryRequest):
-    """FR-T06: Grounded RAG Q&A over curated catalogue with citations and out-of-scope refusal."""
-    q_tokens = {
-        t for t in re.findall(r"[a-zA-ZÀ-ÿ0-9\-]{3,}", body.question.lower())
-        if t not in STOPWORDS
-    }
-    scored: list[tuple[int, dict[str, Any]]] = []
-    for lesson in LESSONS_CATALOGUE:
-        corpus_tokens = set(
-            re.findall(
-                r"[a-zA-ZÀ-ÿ0-9\-]{3,}",
-                f"{lesson['title']} {lesson['summary']} {lesson['content_md']}".lower(),
-            )
-        )
-        overlap = len(q_tokens & corpus_tokens)
-        if overlap > 0:
-            scored.append((overlap, lesson))
-
-    scored.sort(key=lambda x: x[0], reverse=True)
-    if not scored:
-        return {
-            "grounded": False,
-            "out_of_scope": True,
-            "answer": (
-                "Je ne sais pas répondre à cette question à partir des fiches vérifiées de PrivacyGuard AI (hors périmètre). "
-                "Posez une question sur les mots de passe/MFA, le phishing, la loi 2004-63 / RGPD, "
-                "les dark patterns, l'OSINT ou l'hygiène numérique."
-            ),
-            "citations": [],
-        }
-
-    top = [item[1] for item in scored[:2]]
-    answer = "\n\n".join(f"• Selon « {l['title']} » : {l['content_md']}" for l in top)
-    return {
-        "grounded": True,
-        "out_of_scope": False,
-        "answer": answer,
-        "citations": [
-            {
-                "lesson_id": l["id"],
-                "title": l["title"],
-                "source_name": l["source_name"],
-                "source_url": l["source_url"],
-                "validated_at": l["validated_at"],
-            }
-            for l in top
-        ],
-    }
+    """FR-T06: Hybrid RAG Agent (TF-IDF cosine retrieval + optional local Ollama synthesis)."""
+    return RAG_AGENT.answer(body.question, language=body.language)
 
 
 @router.post("/charter")
