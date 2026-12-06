@@ -11,7 +11,6 @@ import {
   Award,
   CheckCircle2,
   ExternalLink,
-  ShieldCheck,
   Scale,
   ArrowRight,
   ArrowLeft,
@@ -58,12 +57,6 @@ function TutorPage() {
   const [asking, setAsking] = useState(false);
 
   const [showDpiaTable, setShowDpiaTable] = useState(false);
-  const [placementScores, setPlacementScores] = useState<Record<string, number>>({});
-  const [charterText, setCharterText] = useState<string[]>([
-    "Utiliser un mot de passe unique par service + TOTP / Passkey",
-    "Ne jamais fournir de données excessives dans les formulaires",
-    "Vérifier l'expéditeur officiel avant tout clic sur un lien urgent",
-  ]);
 
   const loadCatalogue = async () => {
     try {
@@ -73,9 +66,6 @@ function TutorPage() {
       ]);
       setData(cat);
       setLegalTraining(comp);
-      if (cat.charter?.commitments?.length) {
-        setCharterText(cat.charter.commitments);
-      }
     } catch {
       // unauthenticated
     }
@@ -166,37 +156,10 @@ function TutorPage() {
     }
   };
 
-  const submitPlacement = async () => {
-    try {
-      const res = await apiFetch<{ recommended_themes: string[] }>("/api/v1/tutor/placement", {
-        method: "POST",
-        body: JSON.stringify({ answers: placementScores }),
-      });
-      pushToast(
-        tr(
-          `Profil calculé ! Thèmes prioritaires : ${res.recommended_themes.join(", ") || "Tous maîtrisés"}`,
-          `Profile computed! Priority themes: ${res.recommended_themes.join(", ") || "All mastered"}`
-        ),
-        "success"
-      );
-      await loadCatalogue();
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : tr("Erreur de calcul", "Failed to compute profile"), "error");
-    }
-  };
-
-  const signCharter = async () => {
-    try {
-      await apiFetch("/api/v1/tutor/charter", {
-        method: "POST",
-        body: JSON.stringify({ commitments: charterText, signed: true }),
-      });
-      pushToast(tr("Charte personnelle de sécurité enregistrée", "Personal security charter saved"), "success");
-      await loadCatalogue();
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : tr("Erreur d'enregistrement", "Save failed"), "error");
-    }
-  };
+  const nextLesson = useMemo(() => {
+    if (!data?.lessons?.length) return null;
+    return data.lessons.find((l) => !completedSet.has(l.id)) || data.lessons[0];
+  }, [data, completedSet]);
 
   const progressPct = data && data.total_lessons > 0 ? Math.round((data.completed_count / data.total_lessons) * 100) : 0;
 
@@ -252,7 +215,7 @@ function TutorPage() {
           [
             { id: "courses", label: tr("Cours par module", "Module Courses"), icon: BookOpen },
             { id: "assistant", label: tr("Assistant IA", "AI Assistant"), icon: MessageSquare },
-            { id: "progress", label: tr("Mon Parcours & Charte", "Progress & Charter"), icon: Award },
+            { id: "progress", label: tr("Mon Parcours", "My Progress"), icon: Award },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -722,122 +685,139 @@ function TutorPage() {
         </Card>
       )}
 
-      {/* TAB 4: SKILL PROFILE, PLACEMENT & CHARTER */}
-      {tab === "progress" && (
+      {/* TAB 3: CLEAN & SIMPLE PROGRESS DASHBOARD */}
+      {tab === "progress" && data && (
         <div className="space-y-5">
-          {data && (
-            <div className="grid lg:grid-cols-3 gap-4">
-              <Card className="lg:col-span-2 p-5 space-y-3">
-                <h3 className="font-bold text-sm text-slate-900">
-                  {tr("Profil de compétences par thème", "Skill profile by theme")}
-                </h3>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {data.themes.map((t) => {
-                    const prog = data.progress[t.id];
-                    const score = prog?.skill_score ?? 0;
-                    return (
-                      <div key={t.id} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-medium text-slate-700">{t.label}</span>
-                          <span className="font-bold text-indigo-600">{score}%</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                          <div className="h-full bg-indigo-600 rounded-full transition-all" style={{ width: `${score}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </Card>
-
-              <Card className="p-5 space-y-3">
-                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                  <Award className="w-4 h-4 text-amber-500" /> {tr("Badges & Certificat", "Badges & Certificate")}
-                </h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {data.badges.length > 0 ? (
-                    data.badges.map((b) => (
-                      <Badge key={b} variant="amber">
-                        {b}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className="text-xs text-slate-500">
-                      {tr("Complétez un quiz pour débloquer votre premier badge.", "Complete a quiz to unlock your first badge.")}
-                    </span>
-                  )}
-                </div>
-                {data.certificate_eligible && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-semibold flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    {tr("Certificat de maîtrise débloqué !", "Mastery certificate unlocked!")}
-                  </div>
-                )}
-              </Card>
-            </div>
-          )}
-
-          {data && (
-            <Card className="p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-bold text-sm text-slate-900">
-                  {tr("Évaluation de positionnement (7 thèmes)", "Placement self-assessment (7 themes)")}
-                </h3>
-                <button
-                  type="button"
-                  onClick={submitPlacement}
-                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
-                >
-                  {tr("Calculer mon niveau", "Compute my level")}
-                </button>
+          {/* 3 Clean Summary KPI Cards */}
+          <div className="grid md:grid-cols-3 gap-4">
+            <Card className="p-5 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {tr("Avancement global", "Overall progress")}
               </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {data.themes.map((t) => (
-                  <div key={t.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                    <div className="text-xs font-semibold text-slate-900">{t.label}</div>
-                    <select
-                      value={placementScores[t.id] ?? 1}
-                      onChange={(e) => setPlacementScores((p) => ({ ...p, [t.id]: Number(e.target.value) }))}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
-                    >
-                      <option value={0}>{tr("Débutant", "Beginner")}</option>
-                      <option value={1}>{tr("Intermédiaire", "Intermediate")}</option>
-                      <option value={2}>{tr("Avancé", "Advanced")}</option>
-                    </select>
-                  </div>
-                ))}
+              <div className="flex items-baseline justify-between">
+                <span className="text-3xl font-extrabold text-slate-900">{progressPct}%</span>
+                <span className="text-xs font-medium text-slate-500">
+                  {data.completed_count} / {data.total_lessons} {tr("leçons", "lessons")}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-full bg-indigo-600 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
               </div>
             </Card>
-          )}
 
-          <Card className="p-5 space-y-3">
-            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              {tr("Ma Charte Personnelle de Sécurité", "My Personal Security Charter")}
-            </h3>
-            <div className="space-y-2">
-              {charterText.map((c, idx) => (
-                <input
-                  key={idx}
-                  type="text"
-                  value={c}
-                  onChange={(e) => {
-                    const next = [...charterText];
-                    next[idx] = e.target.value;
-                    setCharterText(next);
+            <Card className="p-5 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {tr("Certificat de maîtrise", "Mastery certificate")}
+              </div>
+              {data.certificate_eligible ? (
+                <div className="flex items-center gap-2 text-emerald-700 font-bold text-sm pt-1">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                  {tr("Certificat débloqué !", "Certificate unlocked!")}
+                </div>
+              ) : (
+                <>
+                  <div className="text-sm font-bold text-slate-900">
+                    {tr(
+                      `Encore ${Math.max(0, 5 - data.completed_count)} quiz validé(s)`,
+                      `${Math.max(0, 5 - data.completed_count)} more quiz(zes) needed`
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {tr("Validez 5 leçons au total pour obtenir votre certificat.", "Complete 5 lessons overall to unlock your certificate.")}
+                  </p>
+                </>
+              )}
+            </Card>
+
+            {nextLesson && (
+              <Card className="p-5 border-indigo-200 bg-indigo-50/40 flex flex-col justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+                    {tr("Prochaine leçon conseillée", "Recommended next")}
+                  </div>
+                  <div className="text-sm font-bold text-slate-900 line-clamp-2">{nextLesson.title}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab("courses");
+                    setSelectedModule("all");
+                    setActiveLessonId(nextLesson.id);
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                />
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={signCharter}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-            >
-              {tr("Enregistrer ma charte", "Save my charter")}
-            </button>
-          </Card>
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer w-fit"
+                >
+                  {tr("Reprendre ici", "Continue here")} <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </Card>
+            )}
+          </div>
+
+          {/* Progression par module + Badges */}
+          <div className="grid lg:grid-cols-3 gap-4">
+            <Card className="lg:col-span-2 p-5 space-y-4">
+              <h3 className="font-bold text-sm text-slate-900">
+                {tr("Progression par module", "Progress by module")}
+              </h3>
+              <div className="space-y-3">
+                {(data.modules || []).map((m) => {
+                  const modLessons = data.lessons.filter((l) => l.module_key === m.key);
+                  const modDone = modLessons.filter((l) => completedSet.has(l.id)).length;
+                  const pct = modLessons.length > 0 ? Math.round((modDone / modLessons.length) * 100) : 0;
+                  return (
+                    <div key={m.key} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-800">{m.label}</span>
+                        <div className="flex items-center gap-3">
+                          <span className="text-slate-500">
+                            {modDone}/{modLessons.length}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedModule(m.key);
+                              setActiveLessonId(null);
+                              setTab("courses");
+                            }}
+                            className="text-indigo-600 hover:underline font-semibold cursor-pointer"
+                          >
+                            {tr("Voir", "Open")} →
+                          </button>
+                        </div>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${pct === 100 ? "bg-emerald-500" : "bg-indigo-600"}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+
+            <Card className="p-5 space-y-3">
+              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+                <Award className="w-4 h-4 text-amber-500" /> {tr("Mes badges", "My badges")}
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {data.badges.length > 0 ? (
+                  data.badges.map((b) => (
+                    <Badge key={b} variant="amber">
+                      {b}
+                    </Badge>
+                  ))
+                ) : (
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    {tr(
+                      "Réussissez un premier quiz dans « Cours par module » pour débloquer vos badges.",
+                      "Pass your first quiz in 'Module Courses' to start earning badges."
+                    )}
+                  </p>
+                )}
+              </div>
+            </Card>
+          </div>
         </div>
       )}
     </div>
