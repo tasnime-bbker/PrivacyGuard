@@ -13,8 +13,9 @@ Garde-fous : refus d'écraser un rapport `*_v1` existant sans `--force` ; échec
 explicite si `posts.json` est absent ou présent en plusieurs exemplaires.
 
 Usage (depuis la racine du dépôt) :
-    python eval/metrics/mesure_integration.py --donnees C:/.../donnees-amont --out <préfixe>
-    python eval/metrics/mesure_integration.py --max-classif 40 --out <préfixe>  # essai
+    python eval/metrics/mesure_integration.py --donnees <dossier-amont> --out <préfixe>
+    PG_DONNEES_AMONT=<dossier-amont> python eval/metrics/mesure_integration.py \
+        --max-classif 40 --out <préfixe>  # essai ; --donnees est obligatoire sans la variable
 
 Noms de variables en anglais quand ils sortent du domaine métier ; commentaires
 en français.
@@ -24,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import sys
 import time
@@ -36,6 +38,8 @@ for _stream in (sys.stdout, sys.stderr):
         _stream.reconfigure(encoding="utf-8")
 
 ROOT = Path(__file__).resolve().parents[2]
+# Variable de repli pour --donnees (aucun chemin par défaut propre à une machine).
+ENV_DONNEES = "PG_DONNEES_AMONT"
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.classification import classifier_signalement  # noqa: E402
@@ -362,18 +366,39 @@ def verifier_destination_rapport(out: str, force: bool) -> None:
         )
 
 
+def resoudre_donnees(option: str | None) -> Path:
+    """Dossier des données amont : `--donnees`, sinon la variable `PG_DONNEES_AMONT`.
+
+    Aucun chemin par défaut propre à une machine. Le message d'erreur ne cite jamais
+    le chemin fourni (il peut contenir un nom de personne).
+    """
+    valeur = option or os.environ.get(ENV_DONNEES)
+    if not valeur:
+        raise SystemExit(
+            f"données amont non indiquées : passer --donnees <dossier> ou définir la "
+            f"variable d'environnement {ENV_DONNEES}. Rien n'est mesuré."
+        )
+    chemin = Path(valeur)
+    if not chemin.is_dir():
+        source = "--donnees" if option else ENV_DONNEES
+        raise SystemExit(f"données amont introuvables : le dossier donné par {source} "
+                         "n'existe pas. Rien n'est mesuré.")
+    return chemin
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--donnees", default="C:/Users/sahar/Desktop/IGL4/donnees-amont")
+    parser.add_argument("--donnees", default=None,
+                        help=f"dossier des sorties amont (défaut : variable {ENV_DONNEES})")
     parser.add_argument("--max-classif", type=int, default=None)
     parser.add_argument("--out", default=str(ROOT / "eval" / "reports" / "resultats_integration_v1"))
     parser.add_argument("--force", action="store_true",
                         help="autorise l'écrasement d'un rapport *_v1 existant")
     args = parser.parse_args(argv)
+    donnees = resoudre_donnees(args.donnees)
     verifier_destination_rapport(args.out, args.force)  # avant tout calcul
 
-    donnees = Path(args.donnees)
     data, caps = charger(donnees)
     identifiers, profil = construire_profil(data)
     print(f"{len(caps)} captures ; profil : {len(identifiers)} identifiants reconstruits "

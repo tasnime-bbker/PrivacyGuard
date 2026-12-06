@@ -9,6 +9,7 @@ Noms d'API en français ; commentaires en français.
 
 from __future__ import annotations
 
+import logging
 import urllib.request
 
 import pytest
@@ -114,7 +115,21 @@ def test_categorie_inconnue_replie_sur_other() -> None:
     assert resultat.confiance == 0.0
     assert resultat.repli is True
     assert "inconnue" in resultat.raison
-    assert "spam" in resultat.raison
+    assert "spam" not in resultat.raison  # longueur seulement, jamais la valeur
+    assert "(4 car.)" in resultat.raison
+
+
+def test_categorie_inconnue_jamais_journalisee(caplog) -> None:
+    # Une injection peut faire recopier du texte dans `categorie` : ce texte,
+    # produit par le modèle, ne doit apparaître ni dans les journaux ni dans la trace.
+    caplog.set_level(logging.DEBUG)
+    piege = "VALEUR_INJECTEE_par_le_modele <USER_EMAIL>"
+    faux = _FauxInterrogateur(renvoie=SortieModele(categorie=piege, confiance=0.9))
+    resultat = classifier_signalement(DOCUMENT, interroger=faux)
+    assert resultat.repli is True
+    assert "VALEUR_INJECTEE" not in caplog.text
+    assert "VALEUR_INJECTEE" not in resultat.raison
+    assert f"({len(piege)} car.)" in caplog.text
 
 
 def test_delai_depasse_replie_sur_other() -> None:

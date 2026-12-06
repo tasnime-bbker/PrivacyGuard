@@ -195,7 +195,10 @@ def classifier_signalement(
     if not isinstance(sortie, SortieModele):  # garde-fou ; ne devrait pas arriver
         return _replier("sortie de type inattendu", document, tronque=tronque)
     if sortie.categorie not in _CATEGORIES:
-        return _replier(f"catégorie inconnue : {sortie.categorie!r}", document, tronque=tronque)
+        # Jamais la valeur elle-même : elle est produite par le modèle, et une
+        # injection pourrait y recopier du texte vers les journaux. Longueur seule.
+        return _replier(f"catégorie inconnue ({len(sortie.categorie)} car.)", document,
+                        tronque=tronque)
 
     return ResultatClassification(
         categorie=FindingCategory(sortie.categorie),
