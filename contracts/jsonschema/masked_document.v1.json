@@ -1,0 +1,34 @@
+{
+  "additionalProperties": false,
+  "description": "Document masqué prêt à être envoyé au modèle.\n\nIMPORTANT : la table de correspondance jeton -> valeur réelle n'est PAS un\nchamp de ce modèle. Elle vit uniquement en mémoire dans le service de\nmasquage et ne doit jamais être sérialisée avec le document. `tokens` ne\ncontient que les jetons substituts présents dans le texte (ex. \"[EMAIL_1]\"),\njamais les valeurs d'origine.",
+  "properties": {
+    "lang": {
+      "pattern": "^[a-z]{2}$",
+      "title": "Lang",
+      "type": "string"
+    },
+    "source_capture_id": {
+      "minLength": 1,
+      "title": "Source Capture Id",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    },
+    "tokens": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tokens",
+      "type": "array"
+    }
+  },
+  "required": [
+    "text",
+    "source_capture_id",
+    "lang"
+  ],
+  "title": "MaskedDocument",
+  "type": "object"
+}

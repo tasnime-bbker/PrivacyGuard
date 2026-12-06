@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # --------------------------------------------------------------- #
+  # Détecte les projets Python dont les fichiers ont changé, pour ne
+  # lancer la matrice que sur ceux-là (économie du quota de minutes).
+  # --------------------------------------------------------------- #
+  changes:
+    name: Détection des changements
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            services/api: ['services/api/**']
+            services/guardian: ['services/guardian/**']
+            services/collector: ['services/collector/**']
+            services/connectors: ['services/connectors/**']
+            services/safe_inspect: ['services/safe_inspect/**']
+            services/remediation: ['services/remediation/**']
+            services/analysis: ['services/analysis/**']
+            services/letters: ['services/letters/**']
+            services/reports: ['services/reports/**']
+            services/form_analyzer: ['services/form_analyzer/**']
+            services/tutor: ['services/tutor/**']
+            services/simulation_delivery: ['services/simulation_delivery/**']
+            packages/masking: ['packages/masking/**']
+            packages/llm_gateway: ['packages/llm_gateway/**']
+            packages/er: ['packages/er/**']
+            packages/persona: ['packages/persona/**']
+            packages/risk: ['packages/risk/**']
+            packages/simulation_engine: ['packages/simulation_engine/**']
+
+  # --------------------------------------------------------------- #
+  # Lint (ruff) + tests (pytest) + seuil de couverture, UNIQUEMENT
+  # sur les projets Python modifiés.
+  # --------------------------------------------------------------- #
+  python:
+    name: Python · ${{ matrix.project }}
+    needs: changes
+    if: ${{ needs.changes.outputs.projects != '' && needs.changes.outputs.projects != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.changes.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Installer l'outillage de dev
+        working-directory: ${{ matrix.project }}
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        working-directory: ${{ matrix.project }}
+        run: ruff check .
+      - name: Tests + couverture (pytest)
+        working-directory: ${{ matrix.project }}
+        run: pytest
+
+  # --------------------------------------------------------------- #
+  # SAST — Semgrep (règles du registre, sans compte ni télémétrie).
+  # --------------------------------------------------------------- #
+  semgrep:
+    name: Semgrep (SAST)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Installer Semgrep
+        run: pip install semgrep==1.90.0
+      - name: Analyse
+        run: semgrep scan --config p/python --config p/secrets --error --metrics=off
+
+  # --------------------------------------------------------------- #
+  # Secrets — gitleaks (binaire officiel, pas de licence requise).
+  # --------------------------------------------------------------- #
+  gitleaks:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Installer et exécuter gitleaks
+        run: |
+          VERSION=8.18.4
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o gitleaks.tar.gz
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks detect --source . --config .gitleaks.toml --redact --no-banner --verbose
+
+  # --------------------------------------------------------------- #
+  # Garde-fou RGPD — aucune donnée réelle dans fixtures/.
+  # --------------------------------------------------------------- #
+  fixtures-pii:
+    name: Garde-fou PII des fixtures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Scanner fixtures/
+        run: python infra/ci/check_fixtures_pii.py fixtures

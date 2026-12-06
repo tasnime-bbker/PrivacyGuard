@@ -1,12 +1,13 @@
 {
-  "name": "@pg/extension",
-  "version": "1.0.0",
+  "name": "@privacyguard/extension",
   "private": true,
+  "version": "0.0.0",
   "scripts": {
-    "build": "tsc"
+    "build": "tsc -p tsconfig.json",
+    "lint": "tsc --noEmit"
   },
   "devDependencies": {
-    "@types/chrome": "^0.0.280",
-    "typescript": "^5.7.2"
+    "typescript": "5.6.2",
+    "@types/chrome": "0.0.270"
   }
 }

@@ -1,0 +1,62 @@
+name: "🏛️ ADR (décision d'architecture)"
+description: "Proposer une décision d'architecture (aboutit à un fichier docs/adr/)."
+title: "[ADR] "
+labels: ["adr"]
+body:
+  - type: markdown
+    attributes:
+      value: "Une fois la décision prise, créez le fichier `docs/adr/000X-titre-court.md` à partir de `docs/adr/0001-template.md`."
+  - type: textarea
+    id: context
+    attributes:
+      label: "Contexte / problème"
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: "Options envisagées"
+      value: "1. \n2. \n3. "
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "Décision proposée"
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: "Propriétaire (porteur)"
+      options: ["A — Plateforme / collecte", "B — IA / pipeline / évaluation", "C — Produit / conformité"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Priorité (MoSCoW)"
+      options: ["M — Must", "S — Should", "C — Could"]
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Module concerné"
+      options: ["api", "guardian", "analysis", "letters", "masking", "llm_gateway", "er", "persona", "risk", "simulation_engine", "ui", "api-client", "web", "extension", "contracts", "infra", "eval", "docs", "migrations", "autre"]
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: "Estimation"
+      placeholder: "ex. 0,5 j de rédaction"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Critères d'acceptation"
+      value: "- [ ] Options comparées\n- [ ] Décision + conséquences écrites dans docs/adr/\n- [ ] Approbations requises obtenues (contrats/chemins sensibles)"
+    validations:
+      required: true

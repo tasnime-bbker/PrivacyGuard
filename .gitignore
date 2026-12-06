@@ -1,40 +1,116 @@
-# Environments & Secrets
+# ------------------------------------------------------------------ #
+# Secrets et environnement - NE JAMAIS committer (voir .env.example)
+# ------------------------------------------------------------------ #
 .env
-.env.local
-.env.*.local
-*.pem
+.env.*
+!.env.example
 *.key
+*.pem
+*.p12
+*.pfx
+secrets/
+infra/vault/data/
+infra/vault/*.hcl.local
 
+# ------------------------------------------------------------------ #
+# Securite PrivacyGuard - donnees personnelles JAMAIS versionnees
+# Table de correspondance du masquage + captures brutes (en clair)
+# ------------------------------------------------------------------ #
+*.mapping
+*mapping*.json
+*mapping*.csv
+masking-map/
+raw-captures/
+*.raw
+captures/
+pii/
+# fixtures contenant de VRAIES donnees (seules les synthetiques sont suivies)
+fixtures/real/
+fixtures/**/*.real.*
+
+# ------------------------------------------------------------------ #
+# Sessions et profils de navigateur - contiennent des identifiants
+# ------------------------------------------------------------------ #
+fb_cookies.json
+ig_cookies.json
+ig_cookies.json.tmp
+ig_chrome_profile/
+ig_output/
+fb_chrome_profile/
+apify-profile/
+gs_cache/
+
+# ------------------------------------------------------------------ #
+# Sorties de collecte et rapports generes
+# ------------------------------------------------------------------ #
+fb_output/
+fb_probe_output/
+/results.json
+/actors.json
+/interactions.json
+/posts.json
+/backend/results.json
+/backend/actors.json
+/backend/interactions.json
+/backend/posts.json
+exposure_report.xlsx
+privacyguard-results*.xlsx
+debug-profile.png
+debug-interactions.png
+debug-posts.png
+
+# ------------------------------------------------------------------ #
+# Modeles Ollama / LLM locaux (volumineux, hors depot)
+# ------------------------------------------------------------------ #
+.ollama/
+ollama/
+models/
+*.gguf
+*.bin
+*.safetensors
+
+# ------------------------------------------------------------------ #
 # Python
+# ------------------------------------------------------------------ #
 __pycache__/
 *.py[cod]
 *$py.class
 .venv/
 venv/
+env/
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
 .pytest_cache/
-.mypy_cache/
 .ruff_cache/
-htmlcov/
+.mypy_cache/
 .coverage
-*.db
-*.sqlite
-*.sqlite3
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
 
-# Node / Next.js / Extension
+# ------------------------------------------------------------------ #
+# Node / Next.js
+# ------------------------------------------------------------------ #
 node_modules/
 .next/
 out/
-dist/
-build/
-coverage/
+.turbo/
 *.tsbuildinfo
-next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# Supabase local
-supabase/.branches/
-supabase/.temp/
-
-# Logs & OS
-*.log
+# ------------------------------------------------------------------ #
+# Divers
+# ------------------------------------------------------------------ #
 .DS_Store
 Thumbs.db
+*.log
+.idea/
+.vscode/
+*.swp

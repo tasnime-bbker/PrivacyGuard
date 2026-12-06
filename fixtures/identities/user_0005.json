@@ -1,0 +1,113 @@
+{
+  "address": {
+    "ar": "18 شارع الحرية",
+    "fr": "18 avenue de la Liberté"
+  },
+  "city": {
+    "ar": "بنزرت",
+    "latin": "Bizerte"
+  },
+  "emails": [
+    "sahar.bz@privacyguard.example"
+  ],
+  "employer": "BanqueExemple",
+  "handles": [
+    "sahar_bz"
+  ],
+  "id": "user_0005",
+  "name": {
+    "ar": "سحر بوقارس",
+    "arabizi": [
+      "sa7ar bou9ares"
+    ],
+    "latin": [
+      "Sahar Bougares",
+      "Sahar Bouqares"
+    ]
+  },
+  "phone": {
+    "formats": {
+      "intl_compact": "0021627119966",
+      "intl_spaced": "00216 27 119 966",
+      "national_compact": "27119966",
+      "national_dotted": "27.119.966",
+      "national_spaced": "27 119 966"
+    },
+    "national": "27119966"
+  },
+  "role": "homonym",
+  "school": "ENIT",
+  "slug": "sahar-bizerte",
+  "verified_identifiers": [
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "سحر بوقارس",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "Sahar Bougares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "Sahar Bouqares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "sa7ar bou9ares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "email",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "sahar.bz@privacyguard.example",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "phone",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "27 119 966",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "city",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "Bizerte",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "employer",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "BanqueExemple",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "school",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "ENIT",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "handle",
+      "method": "synthetic",
+      "user_id": "user_0005",
+      "value": "sahar_bz",
+      "verified_at": "2025-12-01T12:00:00Z"
+    }
+  ]
+}

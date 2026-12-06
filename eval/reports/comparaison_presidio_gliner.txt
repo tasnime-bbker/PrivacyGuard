@@ -1,0 +1,94 @@
+﻿Chargement de Presidio et des modeles spaCy...
+Chargement de GLiNER (urchade/gliner_multi-v2.1)...
+Seuil GLiNER : 0.4
+
+=== fr-01  (langue fr) ===
+    Contactez Sahar Bougares au +216 20 123 456 ou par courriel a sahar.b.test@exemple.tn
+    PERSON           "Sahar Bougares                    " | presidio RATE     | gliner OK 0.80
+    PHONE_NUMBER     "+216 20 123 456                   " | presidio OK 0.40 | gliner OK 0.73
+    EMAIL_ADDRESS    "sahar.b.test@exemple.tn           " | presidio OK 1.00 | gliner RATE    
+
+=== fr-02  (langue fr) ===
+    Elle reside au 12 rue des Oliviers, 2080 Ariana, en Tunisie, et travaille a Tunis.
+    LOCATION         "Ariana                            " | presidio OK 0.85 | gliner OK 0.83
+    LOCATION         "Tunisie                           " | presidio OK 0.85 | gliner OK 0.76
+    LOCATION         "Tunis                             " | presidio OK 0.85 | gliner OK 0.76
+
+=== fr-03  (langue fr) ===
+    Mon numero tunisien est le 20 123 456, appelez avant 18h.
+    PHONE_NUMBER     "20 123 456                        " | presidio RATE     | gliner OK 0.83
+
+=== fr-04  (langue fr) ===
+    Son pseudo sur le forum est sahar_fst, inscrite depuis 2017.
+    HANDLE           "sahar_fst                         " | presidio RATE     | gliner OK 0.77
+
+=== fr-05  (langue fr) ===
+    Compte bancaire TN59 1000 6035 1835 9847 8831 ouvert a Ariana.
+    IBAN_CODE        "TN59 1000 6035 1835 9847 8831     " | presidio RATE     | gliner OK 0.61
+
+=== ar-01  (langue ar) ===
+    Ï│Ï¡Ï▒ Ï¿┘ê┘éÏºÏ▒Ï│ - Ïº┘ä┘çÏºÏ¬┘ü: +216 20 123 456 - Ïº┘äÏ¿Ï▒┘èÏ»: sahar.b.test@exemple.tn
+    PERSON           "Ï│Ï¡Ï▒ Ï¿┘ê┘éÏºÏ▒Ï│                        " | presidio RATE     | gliner OK 0.80
+    PHONE_NUMBER     "+216 20 123 456                   " | presidio OK 0.40 | gliner OK 0.84
+    EMAIL_ADDRESS    "sahar.b.test@exemple.tn           " | presidio OK 1.00 | gliner RATE    
+
+=== ar-02  (langue ar) ===
+    ÏºÏ¬ÏÁ┘ä Ï¿┘è Ï╣┘ä┘ë Ïº┘äÏ▒┘é┘à 20 123 456 Ïú┘ê Ï▓Ï▒ ┘à┘âÏ¬Ï¿┘è ┘ü┘è Ï¬┘ê┘åÏ│ Ïº┘äÏ╣ÏºÏÁ┘àÏ®.
+    PHONE_NUMBER     "20 123 456                        " | presidio RATE     | gliner OK 0.73
+    LOCATION         "Ï¬┘ê┘åÏ│                              " | presidio RATE     | gliner OK 0.91
+
+=== en-01  (langue en) ===
+    Contact Sahar Bougares at +216 20 123 456 or sahar.b.test@exemple.tn, based in Tunis.
+    PERSON           "Sahar Bougares                    " | presidio OK 0.85 | gliner OK 0.90
+    PHONE_NUMBER     "+216 20 123 456                   " | presidio OK 0.40 | gliner OK 0.78
+    EMAIL_ADDRESS    "sahar.b.test@exemple.tn           " | presidio OK 1.00 | gliner OK 0.43
+    LOCATION         "Tunis                             " | presidio RATE     | gliner OK 0.94
+
+=== mix-01  (langue fr) ===
+    Arabizi sur Instagram : sa7ar b9ares, tel 20123456, 7ayet tounsiya.
+    PERSON           "sa7ar b9ares                      " | presidio RATE     | gliner RATE    
+    PHONE_NUMBER     "20123456                          " | presidio RATE     | gliner OK 0.80
+
+======================================================================
+RAPPEL PAR TYPE D'ENTITE
+======================================================================
+  Type                   Presidio       GLiNER
+  EMAIL_ADDRESS      3/3 100.0 %   1/3  33.3 %
+  HANDLE             0/1   0.0 %   1/1 100.0 %
+  IBAN_CODE          0/1   0.0 %   1/1 100.0 %
+  LOCATION           3/5  60.0 %   5/5 100.0 %
+  PERSON             1/4  25.0 %   3/4  75.0 %
+  PHONE_NUMBER       3/6  50.0 %   6/6 100.0 %
+
+RAPPEL PAR LANGUE
+======================================================================
+  Langue                 Presidio       GLiNER
+  ar                 2/5  40.0 %   4/5  80.0 %
+  en                 3/4  75.0 %   4/4 100.0 %
+  fr                 5/11  45.5 %   9/11  81.8 %
+
+======================================================================
+CE QUE GLINER RATTRAPE
+======================================================================
+  + fr-01 (fr) PERSON : "Sahar Bougares"
+  + fr-03 (fr) PHONE_NUMBER : "20 123 456"
+  + fr-04 (fr) HANDLE : "sahar_fst"
+  + fr-05 (fr) IBAN_CODE : "TN59 1000 6035 1835 9847 8831"
+  + ar-01 (ar) PERSON : "Ï│Ï¡Ï▒ Ï¿┘ê┘éÏºÏ▒Ï│"
+  + ar-02 (ar) PHONE_NUMBER : "20 123 456"
+  + ar-02 (ar) LOCATION : "Ï¬┘ê┘åÏ│"
+  + en-01 (en) LOCATION : "Tunis"
+  + mix-01 (fr) PHONE_NUMBER : "20123456"
+
+CE QUE GLINER PERD PAR RAPPORT A PRESIDIO
+======================================================================
+  - fr-01 (fr) EMAIL_ADDRESS : "sahar.b.test@exemple.tn"
+  - ar-01 (ar) EMAIL_ADDRESS : "sahar.b.test@exemple.tn"
+
+======================================================================
+  Presidio : 10/20 (50.0 %)   detections en trop : 15
+  GLiNER   : 17/20 (85.0 %)   detections en trop : 7
+
+  Rappel = part des donnees personnelles effectivement reperees.
+  Detections en trop = texte masque inutilement (cout de lisibilite,
+  pas de confidentialite). Pour un masquage, le rappel prime.

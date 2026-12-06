@@ -1,0 +1,43 @@
+{
+  "arabizi_substitutions": {
+    "ح": "7",
+    "ع": "3",
+    "ق": "9"
+  },
+  "by_concern": {
+    "homonym": 104,
+    "user": 116
+  },
+  "by_genre": {
+    "annuaire": 44,
+    "breach": 44,
+    "forum": 44,
+    "press": 44,
+    "social_profile": 44
+  },
+  "by_lang": {
+    "ar": 75,
+    "en": 70,
+    "fr": 75
+  },
+  "captures": 220,
+  "identities": 6,
+  "labeled_pairs": 220,
+  "planted_a_masquer": 572,
+  "planted_by_form": {
+    "arabizi": 96,
+    "standard": 542,
+    "translitteree": 198
+  },
+  "planted_entities": 836,
+  "seed": 42,
+  "truth_schema": {
+    "capture_id": "str",
+    "concerns": "user | homonym",
+    "genre": "annuaire | social_profile | forum | breach | press",
+    "lang": "fr | ar | en | …",
+    "planted": "[{type, value, start, end, form, a_masquer}]",
+    "subject_identity_id": "str",
+    "user_id": "str"
+  }
+}

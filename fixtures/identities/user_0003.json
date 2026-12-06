@@ -1,0 +1,113 @@
+{
+  "address": {
+    "ar": "23 نهج الزياتين",
+    "fr": "23 rue des Oliviers"
+  },
+  "city": {
+    "ar": "سوسة",
+    "latin": "Sousse"
+  },
+  "emails": [
+    "s.bougares@example.net"
+  ],
+  "employer": "Clinique des Oliviers",
+  "handles": [
+    "sbougares"
+  ],
+  "id": "user_0003",
+  "name": {
+    "ar": "سحر بوقارس",
+    "arabizi": [
+      "sa7ar bou9ares"
+    ],
+    "latin": [
+      "Sahar Bougares",
+      "Sahar Bouqares"
+    ]
+  },
+  "phone": {
+    "formats": {
+      "intl_compact": "0021629330077",
+      "intl_spaced": "00216 29 330 077",
+      "national_compact": "29330077",
+      "national_dotted": "29.330.077",
+      "national_spaced": "29 330 077"
+    },
+    "national": "29330077"
+  },
+  "role": "homonym",
+  "school": "IHEC Carthage",
+  "slug": "sahar-sousse",
+  "verified_identifiers": [
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "سحر بوقارس",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "Sahar Bougares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "Sahar Bouqares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "name",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "sa7ar bou9ares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "email",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "s.bougares@example.net",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "phone",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "29 330 077",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "city",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "Sousse",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "employer",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "Clinique des Oliviers",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "school",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "IHEC Carthage",
+      "verified_at": "2025-12-01T12:00:00Z"
+    },
+    {
+      "kind": "handle",
+      "method": "synthetic",
+      "user_id": "user_0003",
+      "value": "sbougares",
+      "verified_at": "2025-12-01T12:00:00Z"
+    }
+  ]
+}

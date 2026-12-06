@@ -1,0 +1,39 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+email-validator>=2.2.0
+langchain>=0.3.0
+langgraph>=0.2.0
+httpx>=0.27.0
+openpyxl>=3.1.0
+python-dotenv>=1.0.0
+playwright>=1.61.0
+structlog>=24.4.0
+pytest>=8.3.0
+pytest-asyncio>=0.24.0
+pydantic-settings>=2.6.0
+sqlalchemy[asyncio]>=2.0.35
+aiosqlite>=0.20.0
+asyncpg>=0.30.0
+supabase>=2.9.0
+cryptography>=43.0.0
+pyotp>=2.9.0
+PyJWT>=2.9.0
+beautifulsoup4>=4.12.3
+jinja2>=3.1.4
+python-multipart>=0.0.17
+jsonschema>=4.23.0
+# Lint des paquets Python rejoints au backend (réorganisation, ADR-0005).
+ruff
+#
+# Dépendances d'EXÉCUTION de app/masking, VOLONTAIREMENT différées (décision B) :
+# le backend ne l'importe pas encore, et ces paquets alourdissent fortement l'image
+# (torch via gliner, modèles spaCy/GLiNER à télécharger hors pip). À réactiver —
+# avec l'étape de téléchargement des modèles dans le Dockerfile — le jour où le
+# backend appellera réellement app.masking :
+#   presidio-analyzer
+#   spacy            # modèles : python -m spacy download fr_core_news_md / en_core_web_md
+#   gliner           # tire PyTorch ; modèle urchade/gliner_multi-v2.1 (cache HF)
+#   rapidfuzz
+# app/contracts_models et app/llm_gateway n'ajoutent rien : pydantic (ci-dessus)
+# suffit.

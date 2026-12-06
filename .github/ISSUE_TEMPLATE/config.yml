@@ -1,0 +1,6 @@
+blank_issues_enabled: false
+# TODO ÉQUIPE : ajouter un lien de discussions une fois le dépôt réel créé, p. ex. :
+#   contact_links:
+#     - name: Question ou discussion ouverte
+#       url: https://github.com/<org>/<repo>/discussions
+#       about: Pour les questions ouvertes, utilisez les Discussions.

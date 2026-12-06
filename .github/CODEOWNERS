@@ -1,0 +1,75 @@
+# CODEOWNERS — autorité par chemin. La DERNIÈRE règle correspondante gagne.
+#
+# TODO ÉQUIPE : remplacez @membre-a / @membre-b / @membre-c par les identifiants
+# GitHub réels (ou des équipes @org/equipe-x).
+#
+# Les chemins sensibles listent DEUX propriétaires et les contrats TROIS. Pour que
+# cela IMPOSE réellement N approbations, activez en protection de branche :
+#   - « Require a pull request before merging »
+#   - « Require review from Code Owners »
+#   - « Required approvals » = 2
+# (CODEOWNERS seul ne compte qu'une revue de propriétaire ; voir docs/security/.)
+
+# --- Défaut : toute l'équipe ---
+*                               @membre-a @membre-b @membre-c
+
+# --- Contrats partagés — TROIS propriétaires (A + B + C) ---
+/contracts/                     @membre-a @membre-b @membre-c
+
+# --- Services (A) : plateforme, confiance, collecte ---
+/services/api/                  @membre-a
+/services/collector/            @membre-a
+/services/connectors/           @membre-a
+/services/safe_inspect/         @membre-a
+/services/remediation/          @membre-a
+
+# --- Services (B) : IA, pipeline, évaluation ---
+/services/analysis/             @membre-b
+
+# --- Services (C) : produit, sensibilisation, conformité ---
+/services/letters/              @membre-c
+/services/reports/              @membre-c
+/services/form_analyzer/        @membre-c
+/services/tutor/                @membre-c
+/services/simulation_delivery/  @membre-c
+
+# --- Packages (B) ---
+/packages/er/                   @membre-b
+/packages/persona/              @membre-b
+/packages/risk/                 @membre-b
+/packages/simulation_engine/    @membre-b
+
+# --- Packages (C) ---
+/packages/ui/                   @membre-c
+/packages/api-client/           @membre-c
+
+# --- Applications front-end (C) ---
+/apps/                          @membre-c
+
+# --- Migrations (un dossier par membre) ---
+/migrations/a/                  @membre-a
+/migrations/b/                  @membre-b
+/migrations/c/                  @membre-c
+
+# --- Périmètre B : évaluation, fixtures ---
+/eval/                          @membre-b
+/fixtures/                      @membre-b
+
+# --- Périmètre A : CI/CD, infra, traçabilité ---
+/.github/                       @membre-a
+/infra/                         @membre-a
+/tools/trace/                   @membre-a
+
+# --- Documentation à propriétaire dédié ---
+/docs/security/                 @membre-a
+/docs/traceability/             @membre-a
+/docs/evaluation/               @membre-b
+/docs/ethics/                   @membre-c
+/docs/dpia/                     @membre-c
+/docs/legal/                    @membre-c
+/docs/register/                 @membre-c
+
+# --- Chemins sensibles — DEUX propriétaires (A + B) → double revue ---
+/services/guardian/             @membre-a @membre-b
+/packages/masking/              @membre-a @membre-b
+/packages/llm_gateway/          @membre-a @membre-b

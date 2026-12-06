@@ -1,0 +1,67 @@
+name: "⚠️ Risk (risque)"
+description: "Consigner un risque (technique, sécurité, RGPD, planning)."
+title: "[RISK] "
+labels: ["risk"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: "Description du risque"
+      description: "Si <cause>, alors <conséquence>."
+    validations:
+      required: true
+  - type: dropdown
+    id: likelihood
+    attributes:
+      label: "Probabilité"
+      options: ["Faible", "Moyenne", "Élevée"]
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: "Impact"
+      options: ["Faible", "Moyen", "Élevé", "Critique"]
+    validations:
+      required: true
+  - type: textarea
+    id: mitigation
+    attributes:
+      label: "Mitigation / plan"
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: "Propriétaire"
+      options: ["A — Plateforme / collecte", "B — IA / pipeline / évaluation", "C — Produit / conformité"]
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: "Priorité (MoSCoW)"
+      options: ["M — Must", "S — Should", "C — Could"]
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: "Module"
+      options: ["api", "guardian", "analysis", "letters", "masking", "llm_gateway", "er", "persona", "risk", "simulation_engine", "ui", "api-client", "web", "extension", "contracts", "infra", "eval", "docs", "migrations", "autre"]
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: "Estimation (coût de la mitigation)"
+      placeholder: "ex. 1 j"
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: "Critères d'acceptation (risque maîtrisé)"
+      value: "- [ ] Mitigation en place\n- [ ] Risque ré-évalué\n- [ ] Consigné (docs/security/ ou docs/dpia/ si pertinent)"
+    validations:
+      required: true
