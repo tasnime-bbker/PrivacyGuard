@@ -68,6 +68,7 @@ function FormsPage() {
   const { pushToast } = useToast();
   const [inputTab, setInputTab] = useState<"html" | "url">("html");
   const [purpose, setPurpose] = useState("newsletter");
+  const [customPurpose, setCustomPurpose] = useState("");
   const [url, setUrl] = useState("");
   const [html, setHtml] = useState(PRESETS.abusive_newsletter.html);
   const [result, setResult] = useState<FormAnalysisResult | null>(null);
@@ -84,12 +85,13 @@ function FormsPage() {
 
   const analyze = async (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedPurpose = purpose === "custom" ? customPurpose.trim() || tr("Formulaire personnalisé", "Custom form") : purpose;
     setLoading(true);
     try {
       const res = await apiFetch<FormAnalysisResult>("/api/v1/forms/analyze", {
         method: "POST",
         body: JSON.stringify({
-          purpose,
+          purpose: resolvedPurpose,
           url: inputTab === "url" ? url : "",
           html: inputTab === "html" ? html : "",
         }),
@@ -191,9 +193,27 @@ function FormsPage() {
               <option value="login">{tr("Connexion", "Login")}</option>
               <option value="contact">{tr("Formulaire de contact", "Contact form")}</option>
               <option value="ecommerce_checkout">{tr("Commande / Livraison", "Checkout / Delivery")}</option>
+              <option value="custom">{tr("Autre objectif (préciser...)", "Other purpose (specify...)")}</option>
             </select>
           </div>
         </div>
+
+        {purpose === "custom" && (
+          <div>
+            <label htmlFor="custom-purpose" className="block text-xs font-semibold text-slate-700 mb-1">
+              {tr("Précisez le contexte du formulaire (utilisé par l'IA pour évaluer chaque champ) :", "Specify the form context (used by AI to evaluate each field):")}
+            </label>
+            <input
+              id="custom-purpose"
+              type="text"
+              required
+              value={customPurpose}
+              onChange={(e) => setCustomPurpose(e.target.value)}
+              placeholder={tr("Ex : Candidature de stage, Téléchargement livre blanc PDF, Prise de RDV médical...", "E.g.: Internship application, Whitepaper download, Doctor booking...")}
+              className="w-full px-3.5 py-2 rounded-xl border border-indigo-300 bg-indigo-50/30 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+        )}
 
         <form onSubmit={analyze} className="space-y-3">
           {inputTab === "url" ? (

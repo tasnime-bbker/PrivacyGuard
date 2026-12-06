@@ -74,12 +74,13 @@ def _is_field_necessary(name: str, label: str, ftype: str, purpose: str) -> tupl
     blob = f"{name} {label} {ftype}".lower()
     if ftype == "checkbox" and any(k in blob for k in MARKETING_OPTIN_KEYWORDS):
         return False, "Option commerciale / partenaires : ne doit jamais être imposée ni pré-cochée (RGPD Art. 7)."
-    essential = PURPOSE_ESSENTIAL_MAP.get(purpose, {"email", "name"})
+    is_custom = purpose not in PURPOSE_ESSENTIAL_MAP
+    essential = PURPOSE_ESSENTIAL_MAP.get(purpose, {"email", "mail", "name", "nom"})
     if any(e in blob for e in essential):
         return True, f"Indispensable pour la finalité « {purpose} »."
     if any(k in blob for k in ("cin", "identite", "carte d'identité", "passport", "passeport", "birth", "naissance", "dob", "salary", "salaire", "revenu", "iban", "rib", "cvv", "ssn")):
-        if purpose in ("newsletter", "contact", "account_signup", "login"):
-            return False, f"Donnée très sensible et excessive pour « {purpose} » (principe de minimisation)."
+        if purpose in ("newsletter", "contact", "account_signup", "login") or is_custom:
+            return False, f"Donnée très sensible et a priori excessive pour « {purpose} » (minimisation RGPD Art. 5)."
     if any(k in blob for k in ("phone", "téléphone", "telephone", "tel", "mobile", "address", "adresse", "city", "ville", "company", "entreprise", "age", "âge", "gender", "genre")):
         if purpose in ("newsletter", "login"):
             return False, f"Information superflue pour une simple finalité « {purpose} »."
@@ -293,16 +294,16 @@ def analyze_form_structure(
 
     recs: list[str] = []
     if unnecessary:
-        optional_unnec = [f["label"] or f["name"] for f in unnecessary if not f["required"]]
-        req_unnec = [f["label"] or f["name"] for f in unnecessary if f["required"]]
+        optional_unnec = [f["label"] or f["name"] for f in unnecessary if not f["required"] and f.get("type") != "checkbox"]
+        req_unnec = [f["label"] or f["name"] for f in unnecessary if f["required"] and f.get("type") != "checkbox"]
         if optional_unnec:
             recs.append(f"Laissez vides les champs facultatifs superflus : {', '.join(optional_unnec)}.")
         if req_unnec:
             recs.append(f"Champs obligatoires excessifs ({', '.join(req_unnec)}) : vérifiez si ce service est vraiment indispensable.")
-    if dark_patterns:
+    if dark_patterns or any(f.get("type") == "checkbox" and not f.get("necessary", True) for f in fields):
         recs.append("Décochez les cases marketing ou partenaires avant de soumettre le formulaire.")
     if correlations:
-        recs.append("Certaines informations demandées ont déjà fuité publiquement : utilisez un alias email dédié.")
+        recs.append("Certaines informations demandées figurent déjà dans des expositions publiques connues : limitez leur diffusion.")
     if not policy_links and html.strip():
         recs.append("Aucune politique de confidentialité liée : vérifiez comment le site gère vos données avant de valider.")
     if not https_ok:
@@ -315,6 +316,7 @@ def analyze_form_structure(
         "target_url": url,
         "domain": host,
         "purpose": purpose,
+        "is_custom_purpose": purpose not in PURPOSE_ESSENTIAL_MAP,
         "input_mode": input_mode,
         "risk_score": score,
         "verdict": {
