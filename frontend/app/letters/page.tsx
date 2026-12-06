@@ -6,7 +6,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileText,
-  Send,
+  Mail,
   Copy,
   Download,
   Clock,
@@ -140,11 +140,58 @@ function LettersPage() {
     }
   };
 
-  const sendLetter = async (id: string, channel: "copy" | "download" | "smtp", bodyText: string, subject: string) => {
+  const formatLetterStatus = (status: string) => {
+    switch (status) {
+      case "draft":
+        return tr("Brouillon", "Draft");
+      case "ready":
+        return tr("Prêt à envoyer", "Ready to send");
+      case "sent":
+        return tr("Envoyée (suivi 30j)", "Sent (30d tracking)");
+      case "escalated":
+        return tr("Escaladée en Signalement", "Escalated to Report");
+      case "resolved":
+        return tr("Résolue", "Resolved");
+      default:
+        return status;
+    }
+  };
+
+  const formatRecheckStatus = (status: string) => {
+    switch (status) {
+      case "pending":
+        return tr("Non vérifié", "Not checked");
+      case "still_indexed_monitor":
+        return tr("Toujours en ligne", "Still online");
+      case "not_found_on_page":
+        return tr("Absent de la page", "Not found on page");
+      case "removed_verified":
+        return tr("Suppression confirmée", "Removal verified");
+      case "unreachable_source":
+        return tr("Site inaccessible", "Source unreachable");
+      default:
+        return status;
+    }
+  };
+
+  const sendLetter = async (
+    id: string,
+    channel: "copy" | "download" | "email",
+    bodyText: string,
+    subject: string,
+    recipientEmail?: string
+  ) => {
     const confirmed = Boolean(confirmSendMap[id]);
     if (!confirmed) {
-      pushToast(tr("Cochez la confirmation humaine explicite avant l'envoi (FR-S84)", "Check explicit human confirmation before sending (FR-S84)"), "error");
+      pushToast(
+        tr("Cochez la confirmation d'envoi avant de continuer", "Check send confirmation before continuing"),
+        "error"
+      );
       return;
+    }
+    if (channel === "email" && recipientEmail) {
+      const mailtoHref = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+      window.location.href = mailtoHref;
     }
     try {
       await apiFetch(`/api/v1/letters/${id}/send`, {
@@ -152,17 +199,17 @@ function LettersPage() {
         body: JSON.stringify({ channel, confirm_send: true }),
       });
       if (channel === "copy") {
-        navigator.clipboard.writeText(bodyText);
-        pushToast(tr("Copié dans le presse-papiers et journalisé (échéance 30 jours activée)", "Copied and audited (30-day deadline started)"), "success");
+        navigator.clipboard.writeText(`${subject}\n\n${bodyText}`);
+        pushToast(tr("Lettre copiée et délai de 30 jours démarré", "Letter copied and 30-day deadline started"), "success");
       } else if (channel === "download") {
         const blob = new Blob([`${subject}\n\n${bodyText}`], { type: "text/plain;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = `demande-rgpd-${id.slice(0, 8)}.txt`;
         a.click();
-        pushToast(tr("Lettre téléchargée et échéance 30 jours démarrée", "Letter downloaded and 30-day deadline started"), "success");
+        pushToast(tr("Lettre téléchargée (.txt) et délai de 30 jours démarré", "Letter downloaded (.txt) and 30-day deadline started"), "success");
       } else {
-        pushToast(tr("Envoyé par SMTP (adresse liste blanche) et journalisé", "Sent via SMTP (whitelisted address) and audited"), "success");
+        pushToast(tr("Messagerie Courrier ouverte et délai de 30 jours démarré", "Mail app opened and 30-day deadline started"), "success");
       }
       await loadAll();
     } catch (err) {
@@ -175,7 +222,7 @@ function LettersPage() {
       method: "POST",
       body: JSON.stringify({ days_elapsed: 31 }),
     });
-    pushToast(tr("Horloge simulée (+31 jours) : alerte d'échéance dépassée", "Simulated clock (+31 days): overdue alert triggered"), "info");
+    pushToast(tr("Test +31 jours appliqué : le délai légal de 30 jours est expiré", "31-day test applied: 30-day deadline expired"), "info");
     await loadAll();
   };
 
@@ -188,10 +235,10 @@ function LettersPage() {
     try {
       const res = await apiFetch<RecheckResult>(`/api/v1/letters/${l.id}/recheck`, { method: "POST" });
       setRecheckMap((prev) => ({ ...prev, [l.id]: res }));
-      pushToast(`${tr("Re-vérification effectuée", "Re-check complete")}: ${res.recheck_status}`, "info");
+      pushToast(`${tr("Vérification sur site", "Source check")}: ${formatRecheckStatus(res.recheck_status)}`, "info");
       await loadAll();
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : tr("Erreur de re-vérification", "Re-check failed"), "error");
+      pushToast(err instanceof Error ? err.message : tr("Erreur de vérification", "Check failed"), "error");
     }
   };
 
@@ -270,7 +317,7 @@ function LettersPage() {
         <form onSubmit={generateLetter} className="space-y-4">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">{tr("Fondement / Type (FR-S80)", "Legal basis / Type (FR-S80)")}</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">{tr("Fondement juridique", "Legal basis")}</label>
               <select
                 value={reqType}
                 onChange={(e) => setReqType(e.target.value)}
@@ -297,7 +344,7 @@ function LettersPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">{tr("Responsable / DPO (FR-S83)", "Controller / DPO (FR-S83)")}</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">{tr("Responsable / DPO", "Controller / DPO")}</label>
               <input
                 type="text"
                 required
@@ -307,7 +354,7 @@ function LettersPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">{tr("Email DPO (liste blanche)", "DPO Email (whitelisted)")}</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">{tr("Email du DPO / responsable", "DPO / Controller Email")}</label>
               <input
                 type="email"
                 value={controllerEmail}
@@ -348,7 +395,7 @@ function LettersPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">{tr("Motif court borné (FR-S82)", "Bounded short reason (FR-S82)")}</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">{tr("Motif de la demande", "Request reason")}</label>
               <input
                 type="text"
                 maxLength={280}
@@ -366,7 +413,7 @@ function LettersPage() {
                 checked={controllerValidated}
                 onChange={(e) => setControllerValidated(e.target.checked)}
               />
-              {tr("Je valide l'identité du responsable de traitement / DPO (FR-S83)", "I validate the identified Data Controller / DPO (FR-S83)")}
+              {tr("Je valide l'identité du responsable de traitement / DPO", "I validate the identified Data Controller / DPO")}
             </label>
             <button
               type="submit"
@@ -386,10 +433,14 @@ function LettersPage() {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h4 className="font-bold text-slate-900">{l.subject}</h4>
-                  <Badge variant={l.status === "sent" ? "indigo" : l.status === "resolved" ? "emerald" : "slate"}>
-                    {l.status}
+                  <Badge variant={l.status === "sent" ? "indigo" : l.status === "resolved" ? "emerald" : l.status === "escalated" ? "rose" : "slate"}>
+                    {formatLetterStatus(l.status)}
                   </Badge>
-                  {l.whitelisted_recipient && <Badge variant="emerald">{tr("Destinataire liste blanche", "Whitelisted recipient")}</Badge>}
+                  {l.recheck_status && l.recheck_status !== "pending" && (
+                    <Badge variant={l.recheck_status === "removed_verified" ? "emerald" : "amber"}>
+                      {formatRecheckStatus(l.recheck_status)}
+                    </Badge>
+                  )}
                   {l.overdue && (
                     <Badge variant="rose">
                       {tr("Échéance 30j dépassée — Escalade vers Signalement recommandée", "30-day deadline expired — Escalate to Report")}
@@ -421,7 +472,7 @@ function LettersPage() {
               <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-indigo-950">
-                    {tr("Vérification sur le lien source", "Source link verification")} ({recheckMap[l.id].recheck_status})
+                    {tr("Vérification sur le lien source", "Source link verification")} — {formatRecheckStatus(recheckMap[l.id].recheck_status)}
                   </span>
                   {recheckMap[l.id].http_status !== null && (
                     <Badge variant={recheckMap[l.id].http_status === 200 ? "amber" : "emerald"}>
@@ -459,46 +510,46 @@ function LettersPage() {
                   onChange={(e) => setConfirmSendMap((prev) => ({ ...prev, [l.id]: e.target.checked }))}
                 />
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                {tr("Confirmation explicite avant envoi (FR-S84)", "Explicit confirmation before sending (FR-S84)")}
+                {tr("Je confirme vouloir envoyer cette demande", "I confirm sending this request")}
               </label>
 
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => sendLetter(l.id, "copy", l.body_text, l.subject)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
                 >
-                  <Copy className="w-3.5 h-3.5" /> {tr("Copier & Démarrer suivi", "Copy & Start tracker")}
+                  <Copy className="w-3.5 h-3.5" /> {tr("Copier la lettre", "Copy letter")}
                 </button>
                 <button
                   type="button"
                   onClick={() => sendLetter(l.id, "download", l.body_text, l.subject)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" /> {tr("Télécharger .txt", "Download .txt")}
+                  <Download className="w-3.5 h-3.5" /> {tr("Télécharger en .txt", "Download .txt")}
                 </button>
-                {l.whitelisted_recipient && (
+                {l.controller_email && (
                   <button
                     type="button"
-                    onClick={() => sendLetter(l.id, "smtp", l.body_text, l.subject)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
+                    onClick={() => sendLetter(l.id, "email", l.body_text, l.subject, l.controller_email)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
                   >
-                    <Send className="w-3.5 h-3.5" /> {tr("Envoyer SMTP (liste blanche)", "Send SMTP (whitelisted)")}
+                    <Mail className="w-3.5 h-3.5" /> {tr("Ouvrir dans Courrier", "Send via Mail app")}
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => simulateOverdue(l.id)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-semibold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold cursor-pointer"
                 >
-                  {tr("Simuler +31j", "Simulate +31d")}
+                  {tr("Tester délai expiré (+31j)", "Simulate 31d expiry")}
                 </button>
                 <button
                   type="button"
                   onClick={() => triggerRecheck(l)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" /> {tr("Re-vérifier", "Re-check")} ({l.recheck_status})
+                  <RefreshCw className="w-3.5 h-3.5" /> {tr("Vérifier sur le site source", "Check source page")}
                 </button>
                 <button
                   type="button"
