@@ -619,14 +619,8 @@ function TutorPage() {
             <div>
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-indigo-600" />
-                {tr("Agent RAG Tuteur — Assistant Sourcé", "RAG Tutor Agent — Grounded Assistant")}
+                {tr("Assistant Tuteur Vie Privée", "Privacy Tutor Assistant")}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {tr(
-                  "Recherche vectorielle TF-IDF sur nos 24 cours vérifiés (+ synthèse Ollama si actif), avec citations obligatoires et refus hors périmètre.",
-                  "TF-IDF vector retrieval across 24 verified lessons (+ Ollama synthesis when active), with mandatory citations and out-of-scope guardrails."
-                )}
-              </p>
             </div>
             {ragHistory.length > 0 && (
               <button

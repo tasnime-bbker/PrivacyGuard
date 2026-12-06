@@ -114,7 +114,10 @@ export interface FormAnalysisResult {
   purpose: string;
   input_mode: string;
   risk_score: number;
+  verdict?: { level: "high" | "moderate" | "low"; title: string; summary: string };
+  score_breakdown?: Array<{ label: string; points: number }>;
   field_count: number;
+  essential_count?: number;
   unnecessary_count: number;
   fields: Array<{
     name: string;
@@ -137,6 +140,7 @@ export interface FormAnalysisResult {
   recommendations: string[];
   analysis_duration_ms: number;
   typed_values_stored: boolean;
+  analysis_engine?: string;
 }
 
 export interface TutorCatalogue {

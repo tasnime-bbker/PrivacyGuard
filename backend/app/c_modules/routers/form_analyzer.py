@@ -6,6 +6,7 @@ Hard privacy guarantee (FR-F10):
 """
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
@@ -24,23 +25,29 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.c_modules.core.auth import get_current_user
 from app.c_modules.core.database import FormAnalysisRecord, Profile, get_db
+from app.c_modules.services.form_ai_evaluator import evaluate_form_with_ai
 from app.c_modules.stubs.contracts import FIXTURE_FINDINGS
 
 router = APIRouter(prefix="/api/v1/forms", tags=["C3-forms"])
 
 SENSITIVE_KEYWORDS = {
-    "critical": ("password", "mot de passe", "cin", "carte d'identité", "passport", "passeport", "iban", "rib", "cvv", "ssn", "carte bancaire"),
-    "high": ("phone", "téléphone", "tel", "mobile", "birth", "naissance", "address", "adresse", "salary", "salaire"),
-    "medium": ("email", "mail", "name", "nom", "prénom", "firstname", "lastname", "city", "ville", "company", "entreprise"),
+    "critical": ("password", "mot de passe", "pass", "cin", "carte d'identité", "identite", "passport", "passeport", "iban", "rib", "cvv", "ssn", "carte bancaire", "credit card"),
+    "high": ("phone", "téléphone", "telephone", "tel", "mobile", "birth", "naissance", "dob", "address", "adresse", "salary", "salaire", "revenu", "income"),
+    "medium": ("email", "mail", "name", "nom", "prénom", "prenom", "firstname", "lastname", "city", "ville", "company", "entreprise", "organisation", "age", "âge", "genre", "gender"),
 }
 
 PURPOSE_ESSENTIAL_MAP = {
-    "newsletter": {"email"},
-    "login": {"email", "password"},
-    "contact": {"name", "email"},
-    "ecommerce_checkout": {"name", "email", "address", "phone"},
-    "account_signup": {"name", "email", "password"},
+    "newsletter": {"email", "mail"},
+    "login": {"email", "mail", "password", "pass", "mot de passe", "username", "login"},
+    "contact": {"name", "nom", "email", "mail", "message", "subject", "sujet", "objet"},
+    "ecommerce_checkout": {"name", "nom", "email", "mail", "address", "adresse", "city", "ville", "zip", "postal", "phone", "tel", "téléphone"},
+    "account_signup": {"name", "nom", "prenom", "prénom", "email", "mail", "password", "pass", "mot de passe", "username"},
 }
+
+MARKETING_OPTIN_KEYWORDS = (
+    "newsletter", "marketing", "partenaire", "partners", "offre", "offers", "promo",
+    "commercial", "publicit", "promotional", "subscribe", "partage", "third party", "tiers",
+)
 
 
 class FormAnalyzeRequest(BaseModel):
@@ -65,14 +72,20 @@ def _classify_field(name: str, label: str, ftype: str) -> str:
 
 def _is_field_necessary(name: str, label: str, ftype: str, purpose: str) -> tuple[bool, str]:
     blob = f"{name} {label} {ftype}".lower()
+    if ftype == "checkbox" and any(k in blob for k in MARKETING_OPTIN_KEYWORDS):
+        return False, "Option commerciale / partenaires : ne doit jamais être imposée ni pré-cochée (RGPD Art. 7)."
     essential = PURPOSE_ESSENTIAL_MAP.get(purpose, {"email", "name"})
     if any(e in blob for e in essential):
-        return True, f"Nécessaire pour la finalité « {purpose} »."
-    if any(k in blob for k in ("cin", "passport", "birth", "naissance", "salary", "iban", "cvv")) and purpose in ("newsletter", "contact", "account_signup"):
-        return False, f"Donnée excessive pour « {purpose} » (minimisation RGPD Art. 5 / Loi 2004-63)."
-    if any(k in blob for k in ("phone", "téléphone", "address", "adresse")) and purpose == "newsletter":
-        return False, "Téléphone ou adresse inutile pour une newsletter."
-    return True, "Champ acceptable selon la finalité déclarée."
+        return True, f"Indispensable pour la finalité « {purpose} »."
+    if any(k in blob for k in ("cin", "identite", "carte d'identité", "passport", "passeport", "birth", "naissance", "dob", "salary", "salaire", "revenu", "iban", "rib", "cvv", "ssn")):
+        if purpose in ("newsletter", "contact", "account_signup", "login"):
+            return False, f"Donnée très sensible et excessive pour « {purpose} » (principe de minimisation)."
+    if any(k in blob for k in ("phone", "téléphone", "telephone", "tel", "mobile", "address", "adresse", "city", "ville", "company", "entreprise", "age", "âge", "gender", "genre")):
+        if purpose in ("newsletter", "login"):
+            return False, f"Information superflue pour une simple finalité « {purpose} »."
+    if any(k in blob for k in ("name", "nom", "prénom", "prenom")) and purpose == "newsletter":
+        return False, "Un nom complet n'est pas nécessaire pour recevoir une newsletter."
+    return True, "Champ cohérent avec la finalité déclarée."
 
 
 def analyze_form_structure(
@@ -129,17 +142,24 @@ def analyze_form_structure(
                 continue
             name = str(inp.get("name") or inp.get("id") or "")
             fid = str(inp.get("id") or "")
-            label = label_for.get(fid) or str(inp.get("placeholder") or inp.get("aria-label") or name)
+            parent_label_text = inp.parent.get_text(" ", strip=True) if inp.parent and inp.parent.name == "label" else ""
+            label = label_for.get(fid) or parent_label_text or str(inp.get("placeholder") or inp.get("aria-label") or name)
 
-            if ftype == "checkbox" and inp.has_attr("checked"):
+            if ftype == "checkbox":
                 sibling_text = str(inp.next_sibling or "")
-                parent_text = inp.parent.get_text(" ", strip=True) if inp.parent and inp.parent.name == "label" else ""
-                text_near = f"{label} {parent_text} {sibling_text}".lower()
-                if any(w in text_near for w in ("newsletter", "marketing", "partenaire", "offre", "promo", "partner")):
+                text_near = f"{label} {parent_label_text} {sibling_text}".lower()
+                is_marketing = any(w in text_near for w in MARKETING_OPTIN_KEYWORDS)
+                if inp.has_attr("checked") and (is_marketing or "accept" in text_near or "consent" in text_near or "rgpd" in text_near):
                     dark_patterns.append({
                         "pattern": "prechecked_marketing_box",
                         "severity": "high",
-                        "detail": f"Case marketing pré-cochée : « {(label or parent_text or sibling_text).strip()[:80]} »",
+                        "detail": f"Case pré-cochée détectée : « {(label or sibling_text).strip()[:90]} » — un consentement doit être actif.",
+                    })
+                if inp.has_attr("required") and is_marketing:
+                    dark_patterns.append({
+                        "pattern": "forced_marketing_consent",
+                        "severity": "high",
+                        "detail": f"Consentement forcé : la case « {(label or sibling_text).strip()[:90]} » est marquée obligatoire.",
                     })
 
             sensitivity = _classify_field(name, label, ftype)
@@ -157,12 +177,28 @@ def analyze_form_structure(
 
         # Confirm-shaming or forced bundling text check (FR-F07)
         full_text = soup.get_text(" ", strip=True).lower()
-        if any(p in full_text for p in ("non merci, je préfère payer plus", "no thanks, i don't care about security", "en continuant vous acceptez tous nos partenaires")):
+        if any(p in full_text for p in (
+            "non merci, je préfère payer plus",
+            "no thanks, i don't care",
+            "en continuant vous acceptez tous nos partenaires",
+            "en cliquant vous acceptez de recevoir",
+            "partager avec nos partenaires",
+            "share with partners",
+        )):
             dark_patterns.append({
                 "pattern": "forced_bundling_or_confirm_shaming",
                 "severity": "medium",
-                "detail": "Formulation manipulative (consentement groupé ou culpabilisation) détectée.",
+                "detail": "Formulation manipulative (consentement groupé avec partenaires ou culpabilisation) détectée.",
             })
+
+        for frm in soup.find_all("form"):
+            act = str(frm.get("action") or "").strip().lower()
+            if act.startswith("http://"):
+                dark_patterns.append({
+                    "pattern": "insecure_form_action",
+                    "severity": "high",
+                    "detail": f"Le formulaire envoie ses données en HTTP non chiffré ({act[:80]}).",
+                })
 
         for a in soup.find_all("a", href=True):
             txt = a.get_text(" ", strip=True).lower()
@@ -212,20 +248,65 @@ def analyze_form_structure(
                 })
 
     unnecessary = [f for f in fields if not f["necessary"]]
-    score = 10.0 + len(unnecessary) * 18.0 + len(dark_patterns) * 20.0 + (0 if https_ok else 30.0)
-    score += (15.0 if typosquat_flag else 0.0) + min(15.0, len(set(third_party_scripts)) * 5.0)
-    score += (10.0 if not policy_links and html.strip() else 0.0)
-    score = min(100.0, round(score, 1))
+    essential_count = len(fields) - len(unnecessary)
+    score_breakdown: list[dict[str, Any]] = []
+
+    pts_unnecessary = len(unnecessary) * 18.0
+    if pts_unnecessary:
+        score_breakdown.append({"label": f"{len(unnecessary)} champ(s) excessif(s) / optionnel(s)", "points": int(pts_unnecessary)})
+
+    pts_dp = len(dark_patterns) * 20.0
+    if pts_dp:
+        score_breakdown.append({"label": f"{len(dark_patterns)} piège(s) d'interface (dark pattern)", "points": int(pts_dp)})
+
+    pts_http = 0.0 if https_ok else 30.0
+    if pts_http:
+        score_breakdown.append({"label": "Connexion HTTP non chiffrée", "points": int(pts_http)})
+
+    pts_typo = 15.0 if typosquat_flag else 0.0
+    if pts_typo:
+        score_breakdown.append({"label": "Domaine suspect (typosquatting / punycode)", "points": int(pts_typo)})
+
+    pts_scripts = min(15.0, len(set(third_party_scripts)) * 5.0)
+    if pts_scripts:
+        score_breakdown.append({"label": f"{len(set(third_party_scripts))} script(s) tiers détecté(s)", "points": int(pts_scripts)})
+
+    pts_policy = 10.0 if not policy_links and html.strip() else 0.0
+    if pts_policy:
+        score_breakdown.append({"label": "Aucun lien vers une politique de confidentialité", "points": int(pts_policy)})
+
+    base_score = 5.0 if fields else 0.0
+    score = min(100.0, round(base_score + pts_unnecessary + pts_dp + pts_http + pts_typo + pts_scripts + pts_policy, 1))
+
+    if score >= 65:
+        verdict_level = "high"
+        verdict_title = "Formulaire intrusif — Prudence recommandée"
+        verdict_summary = "Ce formulaire collecte des données excessives ou utilise des pièges d'interface. Évitez de fournir les champs superflus."
+    elif score >= 30:
+        verdict_level = "moderate"
+        verdict_title = "Formulaire perfectible — Vigilance modérée"
+        verdict_summary = "Certains points (consentement, transparence ou champs optionnels) méritent votre attention avant validation."
+    else:
+        verdict_level = "low"
+        verdict_title = "Formulaire sobre et respectueux"
+        verdict_summary = "La collecte semble proportionnée à la finalité déclarée et aucun piège majeur n'a été détecté."
 
     recs: list[str] = []
     if unnecessary:
-        recs.append(f"Évitez de remplir {len(unnecessary)} champ(s) excessif(s) : {', '.join(f['label'] or f['name'] for f in unnecessary)}.")
+        optional_unnec = [f["label"] or f["name"] for f in unnecessary if not f["required"]]
+        req_unnec = [f["label"] or f["name"] for f in unnecessary if f["required"]]
+        if optional_unnec:
+            recs.append(f"Laissez vides les champs facultatifs superflus : {', '.join(optional_unnec)}.")
+        if req_unnec:
+            recs.append(f"Champs obligatoires excessifs ({', '.join(req_unnec)}) : vérifiez si ce service est vraiment indispensable.")
     if dark_patterns:
-        recs.append("Décochez les cases marketing pré-sélectionnées avant validation.")
+        recs.append("Décochez les cases marketing ou partenaires avant de soumettre le formulaire.")
     if correlations:
-        recs.append("Certaines données demandées sont déjà exposées publiquement : utilisez un alias dédié (FR-F12).")
+        recs.append("Certaines informations demandées ont déjà fuité publiquement : utilisez un alias email dédié.")
+    if not policy_links and html.strip():
+        recs.append("Aucune politique de confidentialité liée : vérifiez comment le site gère vos données avant de valider.")
     if not https_ok:
-        recs.append("Page non chiffrée (HTTP) : abandonnez la saisie.")
+        recs.append("Page non chiffrée (HTTP) : ne saisissez aucune donnée personnelle ou mot de passe.")
     if not recs:
         recs.append("Formulaire globalement sobre et conforme au principe de minimisation.")
 
@@ -236,8 +317,15 @@ def analyze_form_structure(
         "purpose": purpose,
         "input_mode": input_mode,
         "risk_score": score,
+        "verdict": {
+            "level": verdict_level,
+            "title": verdict_title,
+            "summary": verdict_summary,
+        },
+        "score_breakdown": score_breakdown,
         "fields": fields,
         "field_count": len(fields),
+        "essential_count": essential_count,
         "unnecessary_count": len(unnecessary),
         "technical_checks": technical_checks,
         "policy_summary": policy_summary,
@@ -284,6 +372,11 @@ async def analyze_form(
         sec_headers=sec_headers,
         redirects_count=redirects,
     )
+
+    visible_text = ""
+    if html_to_parse.strip():
+        visible_text = BeautifulSoup(html_to_parse, "html.parser").get_text(" ", strip=True)[:600]
+    result = await asyncio.to_thread(evaluate_form_with_ai, result, visible_text)
 
     rec = FormAnalysisRecord(
         user_id=user.id,

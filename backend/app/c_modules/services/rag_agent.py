@@ -16,17 +16,16 @@ Architecture:
 """
 from __future__ import annotations
 
-import json
 import math
 import re
 import unicodedata
-import urllib.request
 from collections import Counter
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from app.c_modules.core.config import settings
+from app.c_modules.services.ollama_helper import pick_installed_ollama_model
 
 STOPWORDS = frozenset({
     "est", "les", "des", "une", "que", "qui", "pour", "dans", "avec", "sur", "par",
@@ -160,44 +159,13 @@ class TutorRagAgent:
         scored.sort(key=lambda item: item[0], reverse=True)
         return scored[:top_k]
 
-    def _pick_ollama_model(self) -> str | None:
-        """Return an actually installed Ollama model name (fast 0.4s probe), or None."""
-        try:
-            req = urllib.request.Request(f"{settings.ollama_base_url}/api/tags", method="GET")
-            with urllib.request.urlopen(req, timeout=0.4) as resp:
-                if resp.status != 200:
-                    return None
-                payload = json.loads(resp.read().decode("utf-8"))
-                names = [m.get("name", "") for m in payload.get("models", []) if m.get("name")]
-                if not names:
-                    return None
-                preferred = [
-                    settings.ollama_model,
-                    "qwen2.5:3b",
-                    "qwen2.5:1.5b",
-                    "llama3.2:3b",
-                    "llama3.2:1b",
-                    "gemma2:2b",
-                    "phi3:mini",
-                ]
-                for cand in preferred:
-                    if cand in names:
-                        return cand
-                    base = cand.split(":")[0]
-                    match = next((n for n in names if n == base or n.startswith(f"{base}:")), None)
-                    if match:
-                        return match
-                return names[0]
-        except Exception:
-            return None
-
     def _try_ollama_synthesize(
         self,
         question: str,
         retrieved: list[tuple[float, dict[str, Any]]],
         language: str,
     ) -> tuple[_RagLlmSchema | None, str | None]:
-        model_name = self._pick_ollama_model()
+        model_name = pick_installed_ollama_model()
         if not model_name:
             return None, None
         try:
