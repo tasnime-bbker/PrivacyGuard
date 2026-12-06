@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Chaîne complète sur les vraies sorties amont (chantier intégration + B5).
 
-Convertit les sorties du pipeline de la collègue (`results.json` + `apify/posts.json`)
-en `RawCapture` via `app.integration`, puis fait tourner la chaîne : **masquage
-(use_gliner=False), classification (Ollama local), résolution d'entité, score de
-risque**. Produit un rapport SANS AUCUNE DONNÉE PERSONNELLE : comptes, taux, noms
-de champs. Les données d'entrée concernent une personne réelle et ne sont jamais
-recopiées ni dans le rapport ni dans le dépôt.
+Convertit les sorties du pipeline de la collègue (`results.json` +
+`apify/<dossier>/posts.json`) en `RawCapture` via `app.integration`, puis fait tourner
+la chaîne : **masquage (use_gliner=False), classification (Ollama local), résolution
+d'entité, score de risque**. Produit un rapport SANS AUCUNE DONNÉE PERSONNELLE :
+comptes, taux, noms de champs. Les données d'entrée concernent une personne réelle et
+ne sont jamais recopiées ni dans le rapport ni dans le dépôt. Aucun texte n'atteint le
+modèle sans être passé par le masquage.
+
+Garde-fous : refus d'écraser un rapport `*_v1` existant sans `--force` ; échec
+explicite si `posts.json` est absent ou présent en plusieurs exemplaires.
 
 Usage (depuis la racine du dépôt) :
-    python eval/metrics/mesure_integration.py --donnees C:/.../donnees-amont
-    python eval/metrics/mesure_integration.py --max-classif 40   # essai rapide
+    python eval/metrics/mesure_integration.py --donnees C:/.../donnees-amont --out <préfixe>
+    python eval/metrics/mesure_integration.py --max-classif 40 --out <préfixe>  # essai
 
 Noms de variables en anglais quand ils sortent du domaine métier ; commentaires
 en français.
@@ -48,7 +52,7 @@ from app.integration import (  # noqa: E402
     resoudre_entite_amont,
     statuts_profils,
 )
-from app.masking import process  # noqa: E402
+from app.masking import mask, process  # noqa: E402
 from app.risk import scorer_risque  # noqa: E402
 
 _SEUIL_EXPLOITABLE = 10  # < 10 caractères utiles = texte non exploitable (seuil B)
@@ -215,10 +219,18 @@ def traiter(caps, identifiers, profil, *, max_classif=None, delai_s=60.0) -> lis
 
 
 # --- Sous-question 2a : que fait la classification d'un texte non exploitable ?
-def classifier_textes_vides(caps, *, limite=None, delai_s=60.0) -> Counter:
+def classifier_textes_vides(caps, identifiers, *, limite=None, delai_s=60.0) -> Counter:
     """Force la classification des captures de contenu sans texte exploitable, pour
     montrer ce que le modèle leur attribue (hors chaîne, puisque le portillon les
-    écarterait)."""
+    écarterait).
+
+    Correctif de vie privée : jusqu'ici, le texte BRUT était envoyé au modèle
+    (`MaskedDocument(text=cap.raw_text)` contournait le masquage). Il passe désormais
+    par `mask()` — le masquage SANS le portillon d'occurrence, puisque l'expérience
+    consiste justement à court-circuiter ce portillon. L'expérience est conservée :
+    c'est elle qui montre que le modèle invente une catégorie sur du vide, donc
+    pourquoi le portillon doit rester en amont (ADR-0008, rapport v1).
+    """
     compte: Counter = Counter()
     n = 0
     for amont in caps:
@@ -227,7 +239,8 @@ def classifier_textes_vides(caps, *, limite=None, delai_s=60.0) -> Counter:
             continue
         if limite is not None and n >= limite:
             break
-        doc = MaskedDocument(text=cap.raw_text, source_capture_id=cap.id, lang=cap.lang)
+        texte_masque, _table = mask(cap.raw_text, identifiers, lang=cap.lang, use_gliner=False)
+        doc = MaskedDocument(text=texte_masque, source_capture_id=cap.id, lang=cap.lang)
         rc = classifier_signalement(doc, delai_s=delai_s)
         compte[("repli→" + rc.categorie.value) if rc.repli else rc.categorie.value] += 1
         n += 1
@@ -238,10 +251,27 @@ def _pct(n: int, total: int) -> float:
     return round(100.0 * n / total, 1) if total else 0.0
 
 
+def trouver_posts(donnees: Path) -> Path:
+    """Localise l'UNIQUE `posts.json` d'Apify, ou échoue explicitement.
+
+    Le fichier réel vit dans `apify/<dossier temporaire>/posts.json`. Auparavant, une
+    absence donnait silencieusement 0 post, et plusieurs exemplaires étaient départagés
+    au hasard. Le message ne donne que des comptes, aucun chemin de donnée.
+    """
+    apify = donnees / "apify"
+    candidats = sorted(apify.glob("posts.json")) + sorted(apify.glob("*/posts.json"))
+    if len(candidats) != 1:
+        raise SystemExit(
+            f"posts.json attendu exactement une fois sous apify/ (ou apify/<dossier>/) : "
+            f"{len(candidats)} trouvé(s). Rien n'est mesuré."
+        )
+    return candidats[0]
+
+
 def charger(donnees: Path):
+    posts_path = trouver_posts(donnees)  # échoue tôt, avant toute lecture
     data = json.loads((donnees / "results.json").read_text(encoding="utf-8"))
-    posts_path = next((donnees / "apify").glob("*/posts.json"), None)
-    posts = json.loads(posts_path.read_text(encoding="utf-8")) if posts_path else []
+    posts = json.loads(posts_path.read_text(encoding="utf-8"))
     caps = depuis_results_json(data, date_ingestion=_MAINTENANT)
     caps += depuis_posts_apify(
         posts, date_ingestion=_MAINTENANT,
@@ -321,13 +351,27 @@ def construire_rapport(lignes, vides, test_dist, meta) -> dict:
     }
 
 
+def verifier_destination_rapport(out: str, force: bool) -> None:
+    """Refuse d'écraser un rapport de référence `*_v1` existant sans `--force`."""
+    prefixe = Path(out)
+    existants = [p for p in (Path(f"{out}.json"), Path(f"{out}.md")) if p.exists()]
+    if prefixe.name.endswith("_v1") and existants and not force:
+        raise SystemExit(
+            f"refus : {prefixe.name} est un rapport de référence déjà présent "
+            f"({len(existants)} fichier(s)). Choisir un autre --out, ou --force."
+        )
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--donnees", default="C:/Users/sahar/Desktop/IGL4/donnees-amont")
     parser.add_argument("--max-classif", type=int, default=None)
     parser.add_argument("--out", default=str(ROOT / "eval" / "reports" / "resultats_integration_v1"))
+    parser.add_argument("--force", action="store_true",
+                        help="autorise l'écrasement d'un rapport *_v1 existant")
     args = parser.parse_args(argv)
+    verifier_destination_rapport(args.out, args.force)  # avant tout calcul
 
     donnees = Path(args.donnees)
     data, caps = charger(donnees)
@@ -340,7 +384,7 @@ def main(argv=None) -> int:
 
     t0 = time.perf_counter()
     lignes = traiter(caps, identifiers, profil, max_classif=args.max_classif)
-    vides = classifier_textes_vides(caps)
+    vides = classifier_textes_vides(caps, identifiers)
     duree = time.perf_counter() - t0
 
     cases = json.loads((ROOT / "eval" / "datasets" / "cases_classification_v2.json")
