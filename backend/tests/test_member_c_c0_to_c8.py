@@ -142,9 +142,50 @@ async def test_c6_simulation_c7_fraud_and_c8_compliance_gate():
 
         fraud = await client.post(
             "/api/v1/fraud/analyze",
-            json={"content": "URGENT Poste Tunisienne http://p0ste-tn.xyz/pay code OTP", "input_kind": "text", "do_not_keep": True},
+            json={"content": "URGENT Poste Tunisienne http://p0ste-tn.xyz/pay code OTP", "input_kind": "sms", "do_not_keep": True, "use_ai": False},
             headers=headers,
         )
         assert fraud.status_code == 200
-        assert fraud.json()["stored"] is False
-        assert fraud.json()["browser_links_opened"] is False
+        fdata = fraud.json()
+        assert fdata["stored"] is False
+        assert fdata["browser_links_opened"] is False
+        assert fdata["risk_level"] in ("high", "critical")
+        assert any("hxxp://p0ste-tn[.]xyz/pay" in u["defanged"] for u in fdata["extracted_urls"])
+        assert "shared_otp_or_card" in fdata["emergency_playbooks"]
+
+        eml_scam = await client.post(
+            "/api/v1/fraud/analyze",
+            json={
+                "input_kind": "eml",
+                "do_not_keep": True,
+                "use_ai": False,
+                "content": (
+                    'From: "BIAT Sécurité" <alerte@evil-support.top>\n'
+                    "Reply-To: hacker@other-domain.xyz\n"
+                    "Authentication-Results: mx; spf=fail; dmarc=fail\n"
+                    "Subject: Compte bloque\n"
+                    "Content-Type: text/html; charset=utf-8\n\n"
+                    '<a href="http://b1at-login.xyz/otp">https://www.biat.com.tn</a>'
+                ),
+            },
+            headers=headers,
+        )
+        assert eml_scam.status_code == 200
+        edata = eml_scam.json()
+        assert edata["email_forensics"]["display_name_spoofing"] is True
+        assert edata["email_forensics"]["spf"] == "fail"
+        assert len(edata["email_forensics"]["mismatched_anchors"]) >= 1
+        assert edata["risk_level"] == "critical"
+
+        clean = await client.post(
+            "/api/v1/fraud/analyze",
+            json={
+                "content": "Information La Poste Tunisienne : votre colis est disponible au guichet. Suivi sur https://www.poste.tn",
+                "input_kind": "text",
+                "do_not_keep": True,
+                "use_ai": False,
+            },
+            headers=headers,
+        )
+        assert clean.status_code == 200
+        assert clean.json()["risk_level"] == "low"
