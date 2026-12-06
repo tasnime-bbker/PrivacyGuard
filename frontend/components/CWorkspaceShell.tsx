@@ -10,7 +10,6 @@ import {
   FolderLock,
   ClipboardCheck,
   GraduationCap,
-  MailWarning,
   ShieldAlert,
   LogOut,
   LogIn,
@@ -74,7 +73,6 @@ export function CWorkspaceShell({ children }: { children: React.ReactNode }) {
     { href: "/reports", label: t("navReports"), icon: FolderLock },
     { href: "/forms", label: t("navForms"), icon: ClipboardCheck },
     { href: "/tutor", label: t("navTutor"), icon: GraduationCap },
-    { href: "/simulation", label: t("navSimulation"), icon: MailWarning },
     { href: "/fraud", label: t("navFraud"), icon: ShieldAlert },
   ];
 

@@ -28,11 +28,11 @@ THEMES = [
 
 
 MODULES_GUIDE = [
-    {"key": "self_check", "label": "Auto-vérification", "href": "/check", "description": "Détection d'expositions publiques et empreintes de preuve."},
-    {"key": "letters", "label": "Lettres RGPD & Délais (30j)", "href": "/letters", "description": "RGPD Art. 15–21, Loi 2004-63, délai d'un mois et re-vérification."},
-    {"key": "reports", "label": "Signalements & Escalade", "href": "/reports", "description": "Cas de signalement direct, dossier SHA-256 et escalade INPDP/CNIL après 30j."},
-    {"key": "forms", "label": "Analyseur de Formulaires", "href": "/forms", "description": "Minimisation (Art. 5), dark patterns, alias email et confidentialité."},
-    {"key": "simulation", "label": "Simulation Phishing", "href": "/simulation", "description": "Ingénierie sociale, hameçonnage ciblé et consentement éthique."},
+    {"key": "self_check", "label": "Auto-vérification", "href": "/check", "description": "Détection d'expositions publiques sur le web."},
+    {"key": "letters", "label": "Lettres RGPD & Délais (30j)", "href": "/letters", "description": "RGPD Art. 15–21, Loi 2004-63, délai d'un mois et vérification sur site."},
+    {"key": "reports", "label": "Signalements & Escalade", "href": "/reports", "description": "6 cas de signalement direct, annuaire vérifié et escalade INPDP/CNIL après 30j."},
+    {"key": "forms", "label": "Analyseur de Formulaires", "href": "/forms", "description": "Minimisation (Art. 5), dark patterns et confidentialité sans collecte."},
+    {"key": "simulation", "label": "Entraînement Phishing", "href": "/tutor?tab=training", "description": "Mises en situation pratiques, débriefing et réflexes anti-hameçonnage."},
     {"key": "fraud", "label": "Inspecteur de Fraude", "href": "/fraud", "description": "Analyse SPF/DMARC, homoglyphes et réflexe d'urgence après clic."},
     {"key": "legal", "label": "Cadre Légal & DPIA", "href": "/tutor#legal-training", "description": "Registre de traitements, DPIA, Décret-loi 2022-54 et gouvernance."},
 ]
@@ -64,6 +64,105 @@ LESSON_MODULE_MAP = {
     "lesson-soc-01": ("simulation", ["Désactiver l'indexation moteur et masquer ses contacts sur les réseaux.", "Restreindre la liste d'amis limite les attaques sur vos proches."]),
     "lesson-soc-02": ("reports", ["Avant de bloquer un usurpateur ou harceleur : noter l'URL exacte, la date et le contenu.", "Rédiger un signalement puis l'envoyer à la plateforme et aux autorités."]),
     "lesson-soc-03": ("legal", ["Auditer son export RGPD (Meta, Google) révèle les données conservées.", "Révoquer les permissions OAuth inutilisées."]),
+}
+
+EXTRA_QUIZZES: dict[str, list[tuple[str, list[str], int, str]]] = {
+    "lesson-passwords-01": [
+        ("Quel risque concret court-on en réutilisant le même mot de passe sur un forum et sa banque ?", ["Aucun si le mot de passe fait 8 caractères", "Des bots testent automatiquement les identifiants fuités sur la banque (credential stuffing)", "La banque bloque le navigateur"], 1, "Les attaquants automatisent la réutilisation d'identifiants volés d'un petit site vers les banques et emails."),
+        ("Quelle caractéristique rend un gestionnaire comme Bitwarden ou KeePassXC sûr ?", ["Les mots de passe sont stockés en texte clair dans le cloud", "Le coffre est chiffré localement par votre phrase secrète maîtresse", "Il désactive l'authentification MFA"], 1, "Un gestionnaire chiffre votre coffre avec une clé dérivée de votre mot de passe maître."),
+    ],
+    "lesson-passwords-02": [
+        ("Que doit faire un service respectueux de la vie privée avant de consulter Have I Been Pwned ?", ["Envoyer votre mot de passe en clair en HTTPS", "Calculer le SHA-1 localement et n'envoyer que les 5 premiers caractères", "Enregistrer votre mot de passe en base pour comparer"], 1, "Le modèle k-anonymat garantit que le secret complet ne quitte jamais votre appareil."),
+        ("Si un test k-anonymat révèle qu'un de vos mots de passe a fuité, que faire ?", ["Le garder s'il contient une majuscule", "Le remplacer immédiatement par un mot de passe unique généré", "Ajouter juste un chiffre à la fin"], 1, "Un mot de passe compromis ou sa variante simple figure dans les dictionnaires d'attaque."),
+    ],
+    "lesson-passwords-03": [
+        ("Pourquoi un attaquant arrive-t-il parfois à intercepter un code MFA par SMS ?", ["Par SIM swapping (transfert frauduleux du numéro vers une autre carte SIM)", "Parce que les SMS utilisent SHA-256", "Parce que les SMS expirent trop vite"], 0, "Le SIM swapping détourne votre ligne mobile chez l'opérateur pour recevoir vos SMS."),
+        ("Pourquoi une Passkey (FIDO2) protège-t-elle aussi contre un faux site sosie ?", ["Elle vérifie cryptographiquement le nom de domaine exact avant de signer", "Elle bloque toutes les images du site", "Elle change votre adresse IP"], 0, "Une Passkey liée à `poste.tn` refusera automatiquement de s'activer sur `p0ste-tn.xyz`."),
+    ],
+    "lesson-phishing-01": [
+        ("Vous recevez un SMS « Colis bloqué, payez 4,50 TND sous 2h » avec un lien court bit.ly. Quel indice alerte en premier ?", ["La combinaison urgence extrême + demande de paiement via un lien non officiel", "L'utilisation de la langue française", "Le montant inférieur à 10 TND"], 0, "Les petits montants et l'urgence visent à faire baisser la garde pour voler votre carte bancaire."),
+        ("Comment vérifier légitimement une alerte prétendument envoyée par votre banque ?", ["Répondre au SMS avec votre code client", "Ouvrir vous-même l'application officielle de la banque sans cliquer sur le lien", "Cliquer pour voir si le cadenas HTTPS apparaît"], 1, "Un cadenas HTTPS garantit seulement le chiffrement du trafic, pas que le site est légitime."),
+    ],
+    "lesson-phishing-02": [
+        ("Que signifie un domaine commençant par « xn-- » dans un lien suspect ?", ["Une adresse gouvernementale certifiée", "Un encodage Punycode pouvant masquer des caractères homoglyphes", "Un serveur mail chiffré"], 1, "Le Punycode permet d'imiter visuellement des lettres latines avec d'autres alphabets (ex. cyrillique)."),
+        ("Dans un fichier .eml, l'expéditeur affiché est `support@banque.tn` mais `Reply-To` pointe vers `recup@gmail.com`. Que déduire ?", ["C'est une procédure normale", "Tentative probable de détournement des réponses vers un compte tiers", "Le message est signé DKIM"], 1, "Un Reply-To vers une adresse gratuite ou externe est un signal classique d'usurpation."),
+    ],
+    "lesson-phishing-03": [
+        ("Vous venez de saisir votre mot de passe email sur une fausse page. Que faire en plus du changement de mot de passe ?", ["Révoquer toutes les sessions actives et vérifier les règles de transfert mail", "Attendre 30 jours pour voir", "Supprimer uniquement le SMS"], 0, "Un attaquant connecté peut créer une règle cachée qui transfère vos futurs emails."),
+        ("Pourquoi conserver le fichier .eml ou une capture du message frauduleux avant suppression ?", ["Pour pouvoir le signaler aux autorités / TunCERT ou à la plateforme", "Pour accélérer votre ordinateur", "Aucune utilité"], 0, "Les en-têtes techniques et l'URL servent à bloquer le domaine frauduleux et documenter le signalement."),
+    ],
+    "lesson-rgpd-01": [
+        ("Quel texte encadre spécifiquement la protection des données personnelles en Tunisie ?", ["La loi organique n° 2004-63", "Le code de la route", "Uniquement la norme ISO 9001"], 0, "La loi organique 2004-63 du 27 juillet 2004 fonde le droit à la protection des données en Tunisie."),
+        ("Dans quels cas un citoyen peut-il solliciter l'INPDP ?", ["En cas de refus ou silence d'un organisme après une demande d'effacement/opposition", "Uniquement pour créer un compte email", "Pour acheter un nom de domaine"], 0, "L'INPDP intervient en tant qu'autorité de contrôle lorsque vos droits ne sont pas respectés."),
+    ],
+    "lesson-rgpd-02": [
+        ("À partir de quel moment court le délai légal de 30 jours ?", ["À partir de l'envoi de votre demande au responsable / DPO", "À partir de la création du site web", "Uniquement après appel téléphonique"], 0, "Le suivi démarre dès l'envoi confirmé de votre lettre pour laisser 1 mois au destinataire."),
+        ("Pourquoi utiliser le bouton « Vérifier sur le site source » après l'envoi ?", ["Pour ouvrir la page source et vérifier si vos données apparaissent toujours", "Pour envoyer un second email automatique toutes les heures", "Pour supprimer votre navigateur"], 0, "La vérification contrôle la présence effective de vos informations sur l'URL ciblée."),
+    ],
+    "lesson-rgpd-03": [
+        ("Que devez-vous faire si les 30 jours s'écoulent sans réponse ou sans suppression ?", ["Abandonner la démarche", "Utiliser « Escalader en Signalement » pour saisir l'INPDP ou la CNIL", "Renvoyer la même lettre indéfiniment sans trace"], 1, "Passé 30 jours, l'escalade vers l'autorité permet d'exiger le respect de vos droits."),
+        ("Comment effectuez-vous l'envoi réel du dossier préparé à l'INPDP ?", ["PrivacyGuard envoie tout automatiquement sans relecture", "Vous copiez le texte, téléchargez le .txt ou ouvrez votre email / portail officiel de l'INPDP", "Uniquement par courrier postal sans texte"], 1, "Vous gardez la maîtrise finale via Copier, Télécharger .txt, Envoyer par Email ou Portail officiel."),
+    ],
+    "lesson-rgpd-04": [
+        ("Un annuaire affiche une ancienne adresse postale erronée vous concernant. Quel droit invoquer en priorité ?", ["Droit de rectification (Art. 16) ou d'effacement (Art. 17)", "Droit d'auteur", "Aucun recours"], 0, "L'article 16 permet de faire corriger des données inexactes, et l'art. 17 de demander leur suppression."),
+        ("Pour faire disparaître un résultat sur Google sans pouvoir contacter le site source, quelle option choisir ?", ["Déréférencement moteur de recherche", "Droit d'accès uniquement", "Changement de mot de passe"], 0, "Le déréférencement retire le lien des résultats de recherche associés à votre nom."),
+    ],
+    "lesson-reports-01": [
+        ("À qui adressez-vous une Lettre RGPD vs un Signalement ?", ["Les deux vont toujours au même DPO", "La Lettre vise le DPO du site fautif ; le Signalement saisit une autorité ou plateforme vérifiée", "Le Signalement vise uniquement vos contacts"], 1, "On écrit d'abord au responsable (Lettre), puis on alerte les autorités/plateformes (Signalement)."),
+        ("Pourquoi le module Signalements fournit-il un Annuaire vérifié ?", ["Pour garantir des adresses et portails officiels contrôlés (INPDP, CNIL, TunCERT, Meta, Google)", "Pour envoyer de la publicité", "Pour remplacer votre navigateur"], 0, "Utiliser des contacts vérifiés évite d'envoyer des signalements sur de fausses adresses."),
+    ],
+    "lesson-reports-02": [
+        ("Quel destinataire est le plus adapté face à un faux profil qui usurpe votre identité sur Facebook/Instagram ?", ["Meta Safety (et l'Unité Cybercriminalité en cas d'atteinte grave)", "Uniquement votre employeur", "Personne avant 30 jours"], 0, "Les plateformes disposent de formulaires dédiés d'usurpation pour agir rapidement."),
+        ("En cas de diffusion non consentie de contenu intime, devez-vous attendre 30 jours ?", ["Oui toujours", "Non, c'est un cas d'urgence prioritaire à signaler immédiatement", "Uniquement par lettre RGPD simple"], 1, "Les contenus intimes non consentis et le harcèlement exigent un signalement immédiat."),
+    ],
+    "lesson-min-01": [
+        ("Pour télécharger un PDF gratuit, un site exige votre numéro de téléphone et votre CIN. Que conclure ?", ["C'est normal et obligatoire", "Collecte excessive contraire au principe de minimisation (Art. 5)", "C'est indispensable pour lire un PDF"], 1, "Seul un email (ou rien du tout) suffit pour fournir un document numérique."),
+        ("Que faire devant un champ facultatif indiscret sur un formulaire ?", ["Le remplir par politesse", "Le laisser vide et ne saisir que les champs strictement nécessaires", "Inventer un vrai numéro d'un proche"], 1, "Laisser vides les champs facultatifs superflus réduit immédiatement votre exposition."),
+    ],
+    "lesson-min-02": [
+        ("Une case « Recevoir les offres de nos partenaires » est cochée d'avance et marquée obligatoire. De quoi s'agit-il ?", ["D'une bonne pratique UX", "D'un double dark pattern (pré-cochage + consentement forcé)", "D'une norme de sécurité HTTPS"], 1, "Le consentement marketing doit être libre, non forcé et résulter d'un choix positif."),
+        ("Quel exemple illustre du confirm-shaming ?", ["Un bouton « Refuser » neutre", "Un lien « Non merci, je préfère payer le plein tarif et perdre mes avantages »", "Une case non cochée"], 1, "Le confirm-shaming utilise la culpabilisation ou le ridicule pour dissuader de refuser."),
+    ],
+    "lesson-min-03": [
+        ("Comment fonctionne un alias `+tag` sur Gmail ou Outlook (ex. `nom+boutique@gmail.com`) ?", ["Il crée un nouveau compte payant", "Les emails arrivent dans votre boîte normale mais portent la trace du site « boutique »", "Il chiffre automatiquement vos pièces jointes"], 1, "La mention après `+` permet d'identifier quel site a cédé ou fuité votre adresse."),
+        ("Si un alias dédié commence à recevoir des spams, quelle action devient facile ?", ["Créer un filtre pour supprimer tout message destiné à cet alias précis", "Supprimer votre adresse email principale", "Changer de fournisseur internet"], 0, "Vous bloquez l'alias compromis sans impacter vos autres services."),
+    ],
+    "lesson-osint-01": [
+        ("Pourquoi un attaquant cherche-t-il votre nom d'employeur ou d'université avant d'envoyer un phishing ?", ["Pour personnaliser un faux mail interne RH ou campus très crédible", "Pour vérifier votre vitesse réseau", "Aucune raison particulière"], 0, "Le spear phishing exploite vos informations publiques pour paraître légitime."),
+        ("Comment réduire votre surface d'attaque OSINT sans disparaître d'Internet ?", ["Supprimer les vieux profils inutilisés et demander l'effacement des annuaires intrusifs", "Publier votre numéro de téléphone partout", "Utiliser le même pseudo partout"], 0, "Nettoyer les anciens comptes et limiter les attributs publics coupe l'exploitation ciblée."),
+    ],
+    "lesson-osint-02": [
+        ("Pourquoi un compte créé il y a 8 ans sur un forum oublié reste-t-il dangereux aujourd'hui ?", ["S'il subit une fuite, l'ancien mot de passe peut correspondre à d'autres services encore actifs", "Il consomme de la batterie sur votre téléphone", "Il ralentit les moteurs de recherche"], 0, "Les bases de forums anciens sont fréquemment revendues ou publiées des années plus tard."),
+        ("Si vous ne connaissez plus vos identifiants sur un ancien site exposant votre profil, comment agir ?", ["Exercer votre droit à l'effacement via une Lettre RGPD / Loi 2004-63 au DPO", "Laisser le profil indéfiniment", "Créer un second profil"], 0, "Le droit à l'effacement permet d'exiger la suppression même sans accès au vieux compte."),
+    ],
+    "lesson-osint-03": [
+        ("Pourquoi PrivacyGuard impose-t-il le principe « self-check only » ?", ["Pour empêcher toute utilisation de l'outil afin d'espionner ou harceler une autre personne", "Pour limiter le nombre de couleurs de l'interface", "Pour désactiver l'export"], 0, "La plateforme protège la vie privée des tiers autant que la vôtre."),
+        ("Quel consentement est requis avant de lancer une auto-vérification sur vos coordonnées ?", ["Aucun", "Confirmation explicite qu'il s'agit bien de vos propres informations", "Autorisation bancaire"], 1, "La case d'attestation engage l'utilisateur sur la légitimité de sa recherche."),
+    ],
+    "lesson-dev-01": [
+        ("En cas de vol de votre ordinateur portable, qu'est-ce qui empêche un tiers de lire vos fichiers en branchant le disque ?", ["Le chiffrement complet du disque (BitLocker / FileVault)", "Un simple fond d'écran verrouillé sans mot de passe", "Vider la corbeille"], 0, "Sans chiffrement complet, il suffit de démarrer sur une clé USB pour lire tout le disque."),
+        ("Pourquoi installer rapidement les mises à jour système et navigateur ?", ["Elles corrigent des failles de sécurité activement exploitées", "Uniquement pour changer les icônes", "Pour augmenter l'espace disque"], 0, "Les attaquants exploitent en priorité les failles publiques non corrigées."),
+    ],
+    "lesson-dev-02": [
+        ("Quelle garantie stricte doit respecter un analyseur de formulaires respectueux de la vie privée ?", ["Ne jamais lire ni transmettre les valeurs saisies (`input.value`)", "Enregistrer tous les mots de passe pour vérification", "Envoyer le DOM complet avec vos champs remplis à un serveur tiers"], 0, "Seule la structure (`name`, `label`, `type`) doit être inspectée."),
+        ("Pourquoi préférer la permission `activeTab` à `<all_urls>` pour une extension navigateur ?", ["L'extension n'accède à la page qu'au moment où vous cliquez dessus", "Elle fonctionne sans navigateur", "Elle désactive les cookies"], 0, "Le moindre privilège limite fortement l'accès permanent à votre navigation."),
+    ],
+    "lesson-dev-03": [
+        ("Sur le Wi-Fi public d'un café ou d'un aéroport, quel danger existe face à un faux point d'accès ?", ["Interception de requêtes non chiffrées ou redirection vers de fausses pages", "Usure du clavier", "Perte de la garantie constructeur"], 0, "Un réseau public non fiable peut observer tout trafic en clair (HTTP) ou DNS non chiffré."),
+        ("Quel réflexe adopter si une page bancaire affiche un avertissement de certificat invalide sur un Wi-Fi public ?", ["Forcer l'accès quand même", "Quitter immédiatement la page et basculer sur la 4G/5G ou un VPN fiable", "Désactiver l'antivirus"], 1, "Un certificat invalide signale souvent une attaque par homme du milieu (MitM)."),
+    ],
+    "lesson-soc-01": [
+        ("Quel réglage empêche votre profil social d'apparaître dans les résultats Google ?", ["Désactiver « Autoriser les moteurs de recherche à lier votre profil » dans la confidentialité", "Changer sa photo chaque semaine", "Poster plus souvent"], 0, "Couper l'indexation moteur réduit immédiatement la découverte passive via votre nom."),
+        ("Pourquoi éviter de rendre votre date de naissance complète publique sur les réseaux ?", ["Elle sert souvent à l'usurpation d'identité et aux questions de récupération de compte", "Cela bloque les notifications", "Aucun risque"], 0, "Nom + date de naissance + ville suffisent souvent à passer des contrôles d'identité faibles."),
+    ],
+    "lesson-soc-02": [
+        ("Si un compte usurpant votre identité vous bloque avant que vous ayez relevé les preuves, quel problème survient ?", ["Vous perdez l'URL exacte et les preuves nécessaires pour le signaler", "Votre propre compte est supprimé", "Aucun problème"], 0, "Notez toujours l'URL du faux profil et les faits avant toute interaction ou blocage."),
+        ("Vers qui pouvez-vous signaler une campagne d'usurpation persistante ?", ["La plateforme (Meta/Google) puis l'autorité (Cybercriminalité / INPDP) via le module Signalements", "Uniquement un commentaire public", "Un forum anonyme"], 0, "Utilisez les canaux officiels vérifiés pour obtenir le retrait et tracer la plainte."),
+    ],
+    "lesson-soc-03": [
+        ("À quoi correspond le droit à la portabilité (RGPD Art. 20) ?", ["Récupérer vos données dans un format structuré réutilisable", "Publier votre profil en page d'accueil", "Supprimer Internet"], 0, "Les grandes plateformes fournissent un export complet de vos données et historiques."),
+        ("Que devez-vous vérifier en priorité dans les paramètres « Applications connectées » de Google ou Meta ?", ["Révoquer les anciennes applications ou jeux qui n'ont plus besoin d'accéder à votre compte", "Tout autoriser par défaut", "Partager vos jetons OAuth"], 0, "Les vieilles applis tierces compromises constituent un vecteur discret de fuite."),
+    ],
 }
 
 
@@ -208,6 +307,21 @@ def _build_catalogue() -> list[dict[str, Any]]:
     for lid, theme, level, dur, title, summary, content, src_name, src_url, q_txt, q_opts, q_ans in raw:
         m_key, key_points = LESSON_MODULE_MAP.get(lid, ("legal", []))
         m_info = MODULE_META.get(m_key, MODULES_GUIDE[0])
+        quiz_items = [
+            {
+                "question": q_txt,
+                "options": q_opts,
+                "correct_index": q_ans,
+                "explanation": key_points[0] if key_points else summary,
+            }
+        ]
+        for eq_txt, eq_opts, eq_ans, eq_exp in EXTRA_QUIZZES.get(lid, []):
+            quiz_items.append({
+                "question": eq_txt,
+                "options": eq_opts,
+                "correct_index": eq_ans,
+                "explanation": eq_exp,
+            })
         lessons.append({
             "id": lid,
             "theme": theme,
@@ -225,7 +339,7 @@ def _build_catalogue() -> list[dict[str, Any]]:
             "source_name": src_name,
             "source_url": src_url,
             "validated_at": "2026-11-29",
-            "quiz": [{"question": q_txt, "options": q_opts, "correct_index": q_ans}],
+            "quiz": quiz_items,
         })
     return lessons
 
@@ -325,7 +439,19 @@ async def submit_quiz(
         raise HTTPException(status_code=404, detail="Lesson not found")
 
     quiz = lesson.get("quiz", [])
-    correct = sum(1 for idx, q in enumerate(quiz) if idx < len(body.answers) and body.answers[idx] == q["correct_index"])
+    details = []
+    correct = 0
+    for idx, q in enumerate(quiz):
+        chosen = body.answers[idx] if idx < len(body.answers) else -1
+        is_ok = chosen == q["correct_index"]
+        if is_ok:
+            correct += 1
+        details.append({
+            "question_index": idx,
+            "correct": is_ok,
+            "correct_index": q["correct_index"],
+            "explanation": q.get("explanation", ""),
+        })
     score = int((correct / len(quiz)) * 100) if quiz else 100
 
     res = await db.execute(select(TutorProgress).where(TutorProgress.user_id == user.id, TutorProgress.theme == lesson["theme"]))
@@ -365,8 +491,11 @@ async def submit_quiz(
     return {
         "lesson_id": lesson["id"],
         "score": score,
+        "correct_count": correct,
+        "total_questions": len(quiz),
         "passed": score >= 50,
         "next_review_in_days": prog.interval_days,
+        "details": details,
     }
 
 

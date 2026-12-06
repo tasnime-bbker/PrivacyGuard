@@ -161,7 +161,7 @@ export interface TutorCatalogue {
     source_name: string;
     source_url: string;
     validated_at: string;
-    quiz: Array<{ question: string; options: string[]; correct_index: number }>;
+    quiz: Array<{ question: string; options: string[]; correct_index: number; explanation?: string }>;
   }>;
   total_lessons: number;
   completed_count: number;

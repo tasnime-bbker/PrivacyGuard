@@ -119,6 +119,66 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
             "Lien hors domaine académique",
         ],
     },
+    "tax_refund_scam": {
+        "brand": "Portail e-Fiscalité & CNSS",
+        "subject": "Remboursement d'un trop-perçu fiscal de 340,00 TND",
+        "body": (
+            "{marker}\nBonjour {name},\n\n"
+            "Suite à la régularisation annuelle, vous êtes éligible à un remboursement de 340,00 TND. "
+            "Saisissez votre carte bancaire ou RIB sous 24h pour recevoir le virement : "
+            "https://remboursement-fiscal-tn.example.invalid/rib"
+        ),
+        "clues": [
+            "Appât financier inattendu (« remboursement de 340 TND »)",
+            "Demande de carte bancaire ou RIB pour recevoir de l'argent",
+            "Nom de domaine non gouvernemental (.example.invalid au lieu de .gov.tn)",
+        ],
+    },
+    "social_copyright_strike": {
+        "brand": "Support Sécurité Réseaux",
+        "subject": "Avertissement : suspension de votre compte sous 12 heures",
+        "body": (
+            "{marker}\nBonjour {name},\n\n"
+            "Votre profil ({email}) a fait l'objet d'un signalement pour violation de droits d'auteur. "
+            "Faites appel immédiatement via ce formulaire pour éviter la suppression définitive : "
+            "https://meta-appeal-center.example.invalid/appeal"
+        ),
+        "clues": [
+            "Pression psychologique extrême (« suppression sous 12 heures »)",
+            "Menace de perte de compte sans détails précis",
+            "Domaine d'appel externe usurpant la plateforme",
+        ],
+    },
+    "cloud_storage_full": {
+        "brand": "Messagerie Cloud Pro",
+        "subject": "Boîte mail saturée à 99 % — messages entrants bloqués",
+        "body": (
+            "{marker}\nBonjour {name},\n\n"
+            "Votre espace lié à {email} a atteint 99 % de capacité. Vos prochains messages seront rejetés "
+            "si vous ne revalidez pas votre mot de passe pour débloquer +10 Go gratuits : "
+            "https://webmail-quota-fix.example.invalid/login"
+        ),
+        "clues": [
+            "Prétexte technique courant (« boîte mail pleine »)",
+            "Demande de reconnexion par mot de passe sur un lien externe",
+            "Lien différent du fournisseur officiel de messagerie",
+        ],
+    },
+    "ceo_giftcard_fraud": {
+        "brand": "Direction Interne ({employer})",
+        "subject": "Demande confidentielle urgente — en réunion",
+        "body": (
+            "{marker}\nBonjour {name},\n\n"
+            "Je suis en déplacement pour {employer} et je ne peux pas appeler. "
+            "Peux-tu acheter 3 cartes prépayées de 100 TND et m'envoyer les codes sur {email} avant 17h ? "
+            "Je te rembourse dès mon retour.\nMerci."
+        ),
+        "clues": [
+            "Usurpation d'un supérieur ou collègue (« fraude au président »)",
+            "Refus d'appel téléphonique (« je ne peux pas appeler »)",
+            "Demande inhabituelle de cartes prépayées / codes confidentiels urgents",
+        ],
+    },
 }
 
 OFFICIAL_TUNISIAN_DOMAINS = {
@@ -142,15 +202,18 @@ def stub_mask_pii(text: str) -> str:
 def stub_generate_simulation(scenario_type: str, difficulty: int, attrs: dict[str, str]) -> dict[str, Any]:
     """Stub for I-12 SimulationScenario generator from B6."""
     tpl = SIMULATION_SCENARIO_STUBS.get(scenario_type) or SIMULATION_SCENARIO_STUBS["urgent_delivery"]
-    body = tpl["body"].format(
-        marker=SIMULATION_MARKER,
-        name=attrs.get("full_name", "Utilisateur"),
-        city=attrs.get("city", "Tunis"),
-        phone=attrs.get("phone", "+216 00 000 000"),
-        employer=attrs.get("employer", "votre organisation"),
-        email=attrs.get("email", "vous@exemple.local"),
-        school=attrs.get("school", "votre établissement"),
-    )
+    ctx = {
+        "marker": SIMULATION_MARKER,
+        "name": attrs.get("full_name", "Utilisateur"),
+        "city": attrs.get("city", "Tunis"),
+        "phone": attrs.get("phone", "+216 00 000 000"),
+        "employer": attrs.get("employer", "votre organisation"),
+        "email": attrs.get("email", "vous@exemple.local"),
+        "school": attrs.get("school", "votre établissement"),
+    }
+    body = tpl["body"].format(**ctx)
+    brand = tpl["brand"].format(**ctx)
+    subject_text = tpl["subject"].format(**ctx)
     clues = list(tpl["clues"])
     if difficulty >= 4:
         clues.append("Personnalisation multicritères (nom + contexte professionnel/local)")
@@ -160,8 +223,8 @@ def stub_generate_simulation(scenario_type: str, difficulty: int, attrs: dict[st
         "stub": True,
         "scenario_type": scenario_type if scenario_type in SIMULATION_SCENARIO_STUBS else "urgent_delivery",
         "difficulty": difficulty,
-        "fictional_brand": tpl["brand"],
-        "subject": f"{SIMULATION_MARKER} {tpl['subject']}",
+        "fictional_brand": brand,
+        "subject": f"{SIMULATION_MARKER} {subject_text}",
         "body_text": body,
         "simulation_marker": SIMULATION_MARKER,
         "clues": clues,

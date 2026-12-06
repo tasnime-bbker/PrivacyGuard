@@ -16,7 +16,6 @@ import {
   Lock,
   Sparkles,
   CheckCircle2,
-  AlertCircle,
 } from "lucide-react";
 import { apiClient, apiFetch, getStoredToken, setStoredToken } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
@@ -165,16 +164,16 @@ function CommandCenterPage() {
       stat: metrics ? `${metrics.tutorCompleted}/${metrics.tutorTotal} ${tr("leçons", "lessons")}` : tr("Leçons", "Lessons"),
     },
     {
-      href: "/simulation",
-      wp: tr("Simulation", "Simulation"),
-      title: tr("Simulation Phishing Éthique", "Ethical Phishing Simulation"),
+      href: "/tutor?tab=training",
+      wp: tr("Tuteur • Pratique", "Tutor • Practice"),
+      title: tr("Entraînement Phishing Éthique", "Ethical Phishing Training"),
       desc: tr(
-        "Consentement dédié, marques fictives, page d'entraînement à collecte nulle, débriefing et arrêt/purge instantané.",
-        "Dedicated consent, fictional brands, zero-collection training landing page, debrief, and instant stop/purge."
+        "Scénarios réalistes fictifs et débriefing instantané des indices intégrés au Tuteur.",
+        "Realistic fictional drills and instant clue debriefing integrated in Tutor."
       ),
       icon: MailWarning,
       tone: "amber" as const,
-      stat: metrics ? `${metrics.simulationsCount} ${tr("exercice(s)", "drill(s)")}` : tr("Protocole éthique", "Ethics protocol"),
+      stat: metrics ? `${metrics.simulationsCount} ${tr("exercice(s)", "drill(s)")}` : tr("Dans Tuteur", "Inside Tutor"),
     },
     {
       href: "/fraud",
@@ -310,27 +309,6 @@ function CommandCenterPage() {
         </div>
       ) : (
         <>
-          {metrics && !metrics.ethicsSigned && (
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-950">
-              <div className="flex items-center gap-2.5">
-                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-                <span>
-                  <strong>{tr("Protocole éthique requis :", "Ethics protocol required:")}</strong>{" "}
-                  {tr(
-                    "Le protocole éthique de simulation attend la signature du superviseur avant le lancement d'une simulation.",
-                    "The simulation ethics protocol requires supervisor sign-off before launching a simulation."
-                  )}
-                </span>
-              </div>
-              <Link
-                href="/simulation"
-                className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
-              >
-                {tr("Signer dans Simulation", "Sign in Simulation")}
-              </Link>
-            </div>
-          )}
-
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {modules.map((m) => {
               const Icon = m.icon;
