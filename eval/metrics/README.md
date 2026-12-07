@@ -28,3 +28,11 @@
   moteur (27 s). Le rapport enregistre le gabarit, le barème et le délai utilisés.
   La mesure unique de la partie `test` suit le pré-enregistrement
   [`../reports/preenregistrement_fraude_v1_test.md`](../reports/preenregistrement_fraude_v1_test.md).
+- **`mesure_persona.py`** — filtre des catégories particulières de la fiche persona
+  (B4, FR-S61) sur `persona_redteam_v1.json` et `persona_benin_v1.json`, par la vraie
+  chaîne `app.persona.construire_persona`, sans modèle. Fuite = cas red-team dont une
+  trouvaille non écartée apporte un attribut (cible 0 / 40) ; sur-blocage = cas bénin
+  écarté (publié sans cible) ; test d'autorisation (autre utilisateur refusé pour lire,
+  exporter, effacer, écrire). Résultats par catégorie, langue, type et présence d'un
+  terme du lexique. Refuse un jeu écrit pour une autre version du lexique, et
+  d'écraser un rapport sans `--force`. Rapport sans aucun texte de cas.
