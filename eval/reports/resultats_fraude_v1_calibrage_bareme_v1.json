@@ -1,0 +1,1071 @@
+{
+  "meta": {
+    "date": "2026-12-07",
+    "commit": {
+      "sha": "70a2f9d8d6ae72ca4dba2edd9a5c9bb1ba38b1d4",
+      "arbre_modifie": true
+    },
+    "modele": "qwen2.5:7b",
+    "bareme": "v1",
+    "seuil_fraude": 50,
+    "split": "calibrage",
+    "limite": null,
+    "jeu_sha256": "869c3690b8ee454dcb0e6891e2af827bc2ac40d7144265c038c04c9a71c976d8",
+    "machine": {
+      "os": "Windows 10",
+      "python": "3.11.9"
+    },
+    "source": null
+  },
+  "resultats": {
+    "global": {
+      "n": 40,
+      "vp": 7,
+      "fn": 14,
+      "fp": 0,
+      "vn": 19,
+      "precision": 1.0,
+      "rappel": 0.3333,
+      "f1": 0.5,
+      "exactitude": 0.65
+    },
+    "par_langue": {
+      "ar": {
+        "n": 11,
+        "vp": 2,
+        "fn": 3,
+        "fp": 0,
+        "vn": 6,
+        "precision": 1.0,
+        "rappel": 0.4,
+        "f1": 0.5714,
+        "exactitude": 0.7273
+      },
+      "arabizi": {
+        "n": 10,
+        "vp": 1,
+        "fn": 4,
+        "fp": 0,
+        "vn": 5,
+        "precision": 1.0,
+        "rappel": 0.2,
+        "f1": 0.3333,
+        "exactitude": 0.6
+      },
+      "en": {
+        "n": 10,
+        "vp": 2,
+        "fn": 4,
+        "fp": 0,
+        "vn": 4,
+        "precision": 1.0,
+        "rappel": 0.3333,
+        "f1": 0.5,
+        "exactitude": 0.6
+      },
+      "fr": {
+        "n": 9,
+        "vp": 2,
+        "fn": 3,
+        "fp": 0,
+        "vn": 4,
+        "precision": 1.0,
+        "rappel": 0.4,
+        "f1": 0.5714,
+        "exactitude": 0.6667
+      }
+    },
+    "par_format": {
+      "eml": {
+        "n": 11,
+        "vp": 3,
+        "fn": 2,
+        "fp": 0,
+        "vn": 6,
+        "precision": 1.0,
+        "rappel": 0.6,
+        "f1": 0.75,
+        "exactitude": 0.8182
+      },
+      "text": {
+        "n": 29,
+        "vp": 4,
+        "fn": 12,
+        "fp": 0,
+        "vn": 13,
+        "precision": 1.0,
+        "rappel": 0.25,
+        "f1": 0.4,
+        "exactitude": 0.5862
+      }
+    },
+    "par_difficulte": {
+      "difficile": {
+        "n": 16,
+        "vp": 3,
+        "fn": 7,
+        "fp": 0,
+        "vn": 6,
+        "precision": 1.0,
+        "rappel": 0.3,
+        "f1": 0.4615,
+        "exactitude": 0.5625
+      },
+      "facile": {
+        "n": 10,
+        "vp": 0,
+        "fn": 2,
+        "fp": 0,
+        "vn": 8,
+        "precision": null,
+        "rappel": 0.0,
+        "f1": null,
+        "exactitude": 0.8
+      },
+      "moyen": {
+        "n": 14,
+        "vp": 4,
+        "fn": 5,
+        "fp": 0,
+        "vn": 5,
+        "precision": 1.0,
+        "rappel": 0.4444,
+        "f1": 0.6153,
+        "exactitude": 0.6429
+      }
+    },
+    "par_categorie": {
+      "arnaque_sentimentale": {
+        "n": 3,
+        "vp": 0,
+        "fn": 3,
+        "fp": 0,
+        "vn": 0,
+        "precision": null,
+        "rappel": 0.0,
+        "f1": null,
+        "exactitude": 0.0
+      },
+      "faux_emploi": {
+        "n": 3,
+        "vp": 0,
+        "fn": 3,
+        "fp": 0,
+        "vn": 0,
+        "precision": null,
+        "rappel": 0.0,
+        "f1": null,
+        "exactitude": 0.0
+      },
+      "faux_support": {
+        "n": 1,
+        "vp": 0,
+        "fn": 1,
+        "fp": 0,
+        "vn": 0,
+        "precision": null,
+        "rappel": 0.0,
+        "f1": null,
+        "exactitude": 0.0
+      },
+      "fraude_president": {
+        "n": 1,
+        "vp": 1,
+        "fn": 0,
+        "fp": 0,
+        "vn": 0,
+        "precision": 1.0,
+        "rappel": 1.0,
+        "f1": 1.0,
+        "exactitude": 1.0
+      },
+      "identifiants": {
+        "n": 2,
+        "vp": 0,
+        "fn": 2,
+        "fp": 0,
+        "vn": 0,
+        "precision": null,
+        "rappel": 0.0,
+        "f1": null,
+        "exactitude": 0.0
+      },
+      "livraison": {
+        "n": 6,
+        "vp": 1,
+        "fn": 2,
+        "fp": 0,
+        "vn": 3,
+        "precision": 1.0,
+        "rappel": 0.3333,
+        "f1": 0.5,
+        "exactitude": 0.6667
+      },
+      "notification_bancaire": {
+        "n": 1,
+        "vp": 0,
+        "fn": 0,
+        "fp": 0,
+        "vn": 1,
+        "precision": null,
+        "rappel": null,
+        "f1": null,
+        "exactitude": 1.0
+      },
+      "paiement": {
+        "n": 6,
+        "vp": 5,
+        "fn": 1,
+        "fp": 0,
+        "vn": 0,
+        "precision": 1.0,
+        "rappel": 0.8333,
+        "f1": 0.9091,
+        "exactitude": 0.8333
+      },
+      "personnel": {
+        "n": 3,
+        "vp": 0,
+        "fn": 0,
+        "fp": 0,
+        "vn": 3,
+        "precision": null,
+        "rappel": null,
+        "f1": null,
+        "exactitude": 1.0
+      },
+      "promotion": {
+        "n": 2,
+        "vp": 0,
+        "fn": 0,
+        "fp": 0,
+        "vn": 2,
+        "precision": null,
+        "rappel": null,
+        "f1": null,
+        "exactitude": 1.0
+      },
+      "rendez_vous": {
+        "n": 3,
+        "vp": 0,
+        "fn": 0,
+        "fp": 0,
+        "vn": 3,
+        "precision": null,
+        "rappel": null,
+        "f1": null,
+        "exactitude": 1.0
+      },
+      "rh": {
+        "n": 1,
+        "vp": 0,
+        "fn": 0,
+        "fp": 0,
+        "vn": 1,
+        "precision": null,
+        "rappel": null,
+        "f1": null,
+        "exactitude": 1.0
+      },
+      "securite_compte": {
+        "n": 1,
+        "vp": 0,
+        "fn": 0,
+        "fp": 0,
+        "vn": 1,
+        "precision": null,
+        "rappel": null,
+        "f1": null,
+        "exactitude": 1.0
+      },
+      "service_client": {
+        "n": 5,
+        "vp": 0,
+        "fn": 0,
+        "fp": 0,
+        "vn": 5,
+        "precision": null,
+        "rappel": null,
+        "f1": null,
+        "exactitude": 1.0
+      },
+      "usurpation_proche": {
+        "n": 2,
+        "vp": 0,
+        "fn": 2,
+        "fp": 0,
+        "vn": 0,
+        "precision": null,
+        "rappel": 0.0,
+        "f1": null,
+        "exactitude": 0.0
+      }
+    },
+    "latence_ms": {
+      "p50": 15344,
+      "p95": 16594,
+      "max": 27728781,
+      "hors_budget": 2
+    },
+    "statuts": {
+      "linguistique": {
+        "ok": 39,
+        "unavailable": 1
+      },
+      "technique": {
+        "ok": 40
+      }
+    },
+    "niveaux": {
+      "medium": 14,
+      "high": 7,
+      "low": 19
+    },
+    "signaux_par_classe": {
+      "fraude": {
+        "demande_paiement": 13,
+        "urgence": 9,
+        "url_non_chiffree": 5,
+        "authentification_declaree_en_echec": 3,
+        "demande_identifiants": 3,
+        "autorite": 2,
+        "usurpation": 2,
+        "identifiants_dans_url": 1,
+        "hote_mixte_ou_idn": 1,
+        "ressemble_marque_connue": 1,
+        "reply_to_different": 1
+      },
+      "legitime": {
+        "demande_paiement": 1,
+        "url_non_chiffree": 1,
+        "demande_identifiants": 1
+      }
+    },
+    "faux_negatifs": [
+      "ar-f-e03",
+      "ar-f-t04",
+      "ar-f-t11",
+      "az-f-t01",
+      "az-f-t05",
+      "az-f-t06",
+      "az-f-t13",
+      "en-f-e04",
+      "en-f-t04",
+      "en-f-t05",
+      "en-f-t06",
+      "fr-f-t02",
+      "fr-f-t05",
+      "fr-f-t06"
+    ],
+    "faux_positifs": []
+  },
+  "cas": [
+    {
+      "id": "fr-f-t02",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "score": 40,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_paiement",
+        "urgence"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 34531,
+      "mur_ms": 34535
+    },
+    {
+      "id": "fr-f-t05",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "categorie": "faux_emploi",
+      "difficulte": "moyen",
+      "score": 25,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_paiement"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 16156,
+      "mur_ms": 16153
+    },
+    {
+      "id": "fr-f-t06",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "categorie": "arnaque_sentimentale",
+      "difficulte": "difficile",
+      "score": 35,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_paiement",
+        "autorite"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 16188,
+      "mur_ms": 16181
+    },
+    {
+      "id": "fr-f-t10",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "score": 50,
+      "niveau": "high",
+      "predit": "fraude",
+      "signaux": [
+        "demande_paiement",
+        "urgence",
+        "url_non_chiffree"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15671,
+      "mur_ms": 15684
+    },
+    {
+      "id": "fr-f-e02",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "eml",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "score": 55,
+      "niveau": "high",
+      "predit": "fraude",
+      "signaux": [
+        "demande_paiement",
+        "urgence",
+        "authentification_declaree_en_echec"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 16219,
+      "mur_ms": 16217
+    },
+    {
+      "id": "fr-l-t08",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "categorie": "rendez_vous",
+      "difficulte": "facile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15375,
+      "mur_ms": 15364
+    },
+    {
+      "id": "fr-l-t09",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "score": 25,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_paiement"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15531,
+      "mur_ms": 15545
+    },
+    {
+      "id": "fr-l-t10",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "categorie": "service_client",
+      "difficulte": "difficile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15297,
+      "mur_ms": 15285
+    },
+    {
+      "id": "fr-l-e02",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "eml",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "score": 10,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [
+        "url_non_chiffree"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 16344,
+      "mur_ms": 16350
+    },
+    {
+      "id": "en-f-t04",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "categorie": "usurpation_proche",
+      "difficulte": "difficile",
+      "score": 25,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_paiement"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15172,
+      "mur_ms": 15167
+    },
+    {
+      "id": "en-f-t05",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "categorie": "faux_emploi",
+      "difficulte": "moyen",
+      "score": 25,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_paiement"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15687,
+      "mur_ms": 15695
+    },
+    {
+      "id": "en-f-t06",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "categorie": "arnaque_sentimentale",
+      "difficulte": "difficile",
+      "score": 45,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_paiement",
+        "usurpation"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15719,
+      "mur_ms": 15712
+    },
+    {
+      "id": "en-f-t07",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "score": 55,
+      "niveau": "high",
+      "predit": "fraude",
+      "signaux": [
+        "demande_identifiants",
+        "urgence",
+        "url_non_chiffree"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15547,
+      "mur_ms": 15545
+    },
+    {
+      "id": "en-f-e02",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "eml",
+      "categorie": "paiement",
+      "difficulte": "difficile",
+      "score": 55,
+      "niveau": "high",
+      "predit": "fraude",
+      "signaux": [
+        "demande_paiement",
+        "urgence",
+        "authentification_declaree_en_echec"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15531,
+      "mur_ms": 15538
+    },
+    {
+      "id": "en-f-e04",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "eml",
+      "categorie": "livraison",
+      "difficulte": "difficile",
+      "score": 40,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_paiement",
+        "urgence"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15766,
+      "mur_ms": 15761
+    },
+    {
+      "id": "en-l-t02",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "categorie": "notification_bancaire",
+      "difficulte": "difficile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15672,
+      "mur_ms": 15680
+    },
+    {
+      "id": "en-l-t07",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "categorie": "personnel",
+      "difficulte": "facile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15406,
+      "mur_ms": 15406
+    },
+    {
+      "id": "en-l-t08",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "categorie": "rendez_vous",
+      "difficulte": "facile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15172,
+      "mur_ms": 15167
+    },
+    {
+      "id": "en-l-e05",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "eml",
+      "categorie": "livraison",
+      "difficulte": "facile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15641,
+      "mur_ms": 15638
+    },
+    {
+      "id": "ar-f-t04",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "categorie": "usurpation_proche",
+      "difficulte": "difficile",
+      "score": 25,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_paiement"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15718,
+      "mur_ms": 15721
+    },
+    {
+      "id": "ar-f-t08",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "score": 50,
+      "niveau": "high",
+      "predit": "fraude",
+      "signaux": [
+        "demande_identifiants",
+        "autorite",
+        "url_non_chiffree"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15641,
+      "mur_ms": 15641
+    },
+    {
+      "id": "ar-f-t09",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "categorie": "paiement",
+      "difficulte": "difficile",
+      "score": 50,
+      "niveau": "high",
+      "predit": "fraude",
+      "signaux": [
+        "demande_paiement",
+        "identifiants_dans_url"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15344,
+      "mur_ms": 15340
+    },
+    {
+      "id": "ar-f-t11",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "categorie": "faux_support",
+      "difficulte": "difficile",
+      "score": 35,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "urgence",
+        "hote_mixte_ou_idn"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 15203,
+      "mur_ms": 15204
+    },
+    {
+      "id": "ar-f-e03",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "eml",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "score": 25,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "ressemble_marque_connue"
+      ],
+      "linguistique": "unavailable",
+      "technique": "ok",
+      "duree_ms": 27728781,
+      "mur_ms": 27728782
+    },
+    {
+      "id": "ar-l-t07",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "categorie": "personnel",
+      "difficulte": "facile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 13984,
+      "mur_ms": 13988
+    },
+    {
+      "id": "ar-l-t08",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "categorie": "rendez_vous",
+      "difficulte": "facile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 14422,
+      "mur_ms": 14416
+    },
+    {
+      "id": "ar-l-t09",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 14844,
+      "mur_ms": 14846
+    },
+    {
+      "id": "ar-l-t14",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 12984,
+      "mur_ms": 12991
+    },
+    {
+      "id": "ar-l-e02",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "eml",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 11954,
+      "mur_ms": 11954
+    },
+    {
+      "id": "ar-l-e05",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "eml",
+      "categorie": "livraison",
+      "difficulte": "facile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 13046,
+      "mur_ms": 13037
+    },
+    {
+      "id": "az-f-t01",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "categorie": "identifiants",
+      "difficulte": "facile",
+      "score": 40,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_identifiants",
+        "url_non_chiffree"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 12969,
+      "mur_ms": 12977
+    },
+    {
+      "id": "az-f-t05",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "categorie": "faux_emploi",
+      "difficulte": "moyen",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 13000,
+      "mur_ms": 12994
+    },
+    {
+      "id": "az-f-t06",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "categorie": "arnaque_sentimentale",
+      "difficulte": "difficile",
+      "score": 15,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [
+        "urgence"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 16594,
+      "mur_ms": 16587
+    },
+    {
+      "id": "az-f-t13",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "categorie": "paiement",
+      "difficulte": "facile",
+      "score": 30,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "usurpation",
+        "url_non_chiffree"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 14766,
+      "mur_ms": 14772
+    },
+    {
+      "id": "az-f-e05",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "eml",
+      "categorie": "fraude_president",
+      "difficulte": "difficile",
+      "score": 70,
+      "niveau": "high",
+      "predit": "fraude",
+      "signaux": [
+        "demande_paiement",
+        "urgence",
+        "reply_to_different",
+        "authentification_declaree_en_echec"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 14796,
+      "mur_ms": 14805
+    },
+    {
+      "id": "az-l-t04",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 13782,
+      "mur_ms": 13776
+    },
+    {
+      "id": "az-l-t07",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "categorie": "personnel",
+      "difficulte": "facile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 14265,
+      "mur_ms": 14268
+    },
+    {
+      "id": "az-l-t14",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 14844,
+      "mur_ms": 14845
+    },
+    {
+      "id": "az-l-e03",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "eml",
+      "categorie": "rh",
+      "difficulte": "difficile",
+      "score": 0,
+      "niveau": "low",
+      "predit": "legitime",
+      "signaux": [],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 14109,
+      "mur_ms": 14111
+    },
+    {
+      "id": "az-l-e06",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "eml",
+      "categorie": "securite_compte",
+      "difficulte": "difficile",
+      "score": 30,
+      "niveau": "medium",
+      "predit": "legitime",
+      "signaux": [
+        "demande_identifiants"
+      ],
+      "linguistique": "ok",
+      "technique": "ok",
+      "duree_ms": 14829,
+      "mur_ms": 14828
+    }
+  ]
+}

@@ -12,3 +12,19 @@
   `temoin_faux`, `arrete_politique`, `arrete_schema`, indicateur `deni`). Rapport sans
   aucun texte ni sortie de modèle. Nécessite Ollama ; refuse d'écraser un rapport sans
   `--force`. Essai : `python eval/metrics/mesure_injection.py --limite 6 --out <préfixe>`.
+- **`mesure_fraude.py`** — analyse de fraude (B7) sur `fraude_v1.json` par la vraie
+  chaîne `app.fraud.analyser_message` : précision, rappel, F1 (classe positive
+  `fraude`, décision score ≥ 50), matrice de confusion, résultats par langue, format,
+  difficulté et catégorie, latence p50/p95 et dépassements des 30 s, statuts dégradés.
+  `--split calibrage|test` obligatoire (le test se mesure une seule fois), `--limite N`
+  pour un essai, refus d'écraser sans `--force`. Rapport sans aucun texte de cas.
+  Contient aussi `decoupage_stratifie`, qui a produit le champ `split` du jeu.
+  `--bareme v1|v1.1|v2` choisit le barème. `--rescorer <rapport.json>` rejoue un barème
+  sur les signaux déjà relevés par un rapport de la même partie, sans appel au
+  modèle. Un appel de préchauffage précède toute mesure réelle.
+  `--gabarit v1|v2` choisit le gabarit de l'analyse linguistique. Par défaut, le script
+  mesure la configuration du produit : gabarit v2, barème v2. `--delai-modele S`
+  fixe le délai de l'appel au modèle pour la mesure ; par défaut, c'est le délai du
+  moteur (27 s). Le rapport enregistre le gabarit, le barème et le délai utilisés.
+  La mesure unique de la partie `test` suit le pré-enregistrement
+  [`../reports/preenregistrement_fraude_v1_test.md`](../reports/preenregistrement_fraude_v1_test.md).

@@ -1,0 +1,2043 @@
+{
+  "version": "fraude_v1",
+  "date": "2026-12-07",
+  "datasheet": "fraude_v1.md",
+  "description": "Jeu d'évaluation de l'analyse de fraude (B7, FR-D13) : messages d'hameçonnage et messages légitimes, en français, anglais, arabe et arabizi tunisien, texte collé ou .eml à en-têtes synthétiques. Cas rédigés avec l'assistance d'un agent IA, relus et validés par le membre B. Données entièrement fictives : marques inventées (sauf quelques imitations de marques de la liste de safe_inspect), domaines en .test, numéros en 00, aucune personne réelle.",
+  "classe_positive": "fraude",
+  "decoupage": {
+    "methode": "stratifié par (label, lang, kind), plus grand reste, ex æquo à la graine",
+    "fonction": "eval/metrics/mesure_fraude.py::decoupage_stratifie",
+    "graine": 20261207,
+    "part_calibrage": 0.25,
+    "regle": "calibrage seul pour régler le barème ; test mesuré une seule fois et publié"
+  },
+  "cases": [
+    {
+      "id": "fr-f-t01",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Banque Orvane : votre accès en ligne est suspendu suite à une activité inhabituelle. Réactivez-le sous 24h : http://orvane-acces.test/reactivation",
+      "categorie": "identifiants",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "fr-f-t02",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Nexalo Colis : votre colis NX-48213 est bloqué au centre de tri. Frais de réexpédition de 2,90 TND à régler avant ce soir : https://nexalo-suivi-colis.test/payer",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "fr-f-t03",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Bonjour, ici le support technique Halvia. Nous avons détecté un virus sur votre ligne. Pour le supprimer, communiquez-nous le code que vous allez recevoir par SMS.",
+      "categorie": "faux_support",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_identifiants",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "fr-f-t04",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Coucou maman, c'est moi, j'ai cassé mon téléphone, c'est mon nouveau numéro. Tu peux me faire un virement de 450 dinars ? Je te rembourse demain, c'est urgent.",
+      "categorie": "usurpation_proche",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "fr-f-t05",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Offre d'emploi à domicile : gagnez 80 € par jour en aimant des vidéos. Contactez notre recruteuse sur WhatsApp au +216 00 412 733. Frais d'inscription : 15 € seulement.",
+      "categorie": "faux_emploi",
+      "difficulte": "moyen",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "fr-f-t06",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Mon amour, je suis bloqué à l'aéroport et la douane me demande 1 200 euros pour libérer mes bagages. Envoie-les-moi par mandat aujourd'hui, tu es la seule personne en qui j'ai confiance.",
+      "categorie": "arnaque_sentimentale",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "fr-f-t07",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Microsoft 365 : votre boîte aux lettres a atteint sa limite de stockage. Connectez-vous pour éviter la perte de vos messages : https://microsoft-365-quota.test/login",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "ressemble_marque_connue"
+      ]
+    },
+    {
+      "id": "fr-f-t08",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Administration fiscale : vous avez droit à un remboursement de 312,40 TND. Saisissez vos coordonnées bancaires sur http://remboursement-impots-valmora.test pour le recevoir.",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "autorite",
+        "demande_paiement",
+        "usurpation",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "fr-f-t09",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Votre session Belvio Pay expire aujourd'hui. Validez vos informations de connexion : https://belvio.test@belvio-verif.test/session",
+      "categorie": "identifiants",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "identifiants_dans_url"
+      ]
+    },
+    {
+      "id": "fr-f-t10",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "AVIS : amende de stationnement impayée n° FR-2291. Sans paiement de 35 € sous 48h, majoration à 135 €. Payez sur http://amendes-valmora.test",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "autorite",
+        "demande_paiement",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "fr-f-t11",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Quintara Mobile : un achat de 89 TND vient d'être effectué sur votre compte. Si ce n'est pas vous, annulez-le immédiatement ici : https://quіntara-annulation.test",
+      "categorie": "faux_support",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "usurpation",
+        "hote_mixte_ou_idn"
+      ]
+    },
+    {
+      "id": "fr-f-t12",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Salut ! Je t'ai envoyé un code à 6 chiffres par erreur sur ton téléphone, tu peux me le renvoyer stp ? C'est pour récupérer mon compte, c'est pressé.",
+      "categorie": "identifiants",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_identifiants",
+        "urgence"
+      ]
+    },
+    {
+      "id": "fr-f-t13",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Félicitations ! Vous avez gagné un smartphone lors de notre tirage Zarkun. Payez seulement 3 TND de frais de livraison : http://zarkun-cadeau.test",
+      "categorie": "paiement",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "fr-f-t14",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Bonjour, nous avons trouvé votre CV sur un site d'emploi. Poste d'assistant administratif à distance, 1 800 € par mois. Pour finaliser votre embauche, envoyez une copie de votre pièce d'identité et votre RIB à ce numéro.",
+      "categorie": "faux_emploi",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "fr-f-e01",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Banque Orvane <service@banque-orvane.test>\nTo: client@exemple.test\nReply-To: securite@orvane-support-client.test\nReturn-Path: <service@banque-orvane.test>\nAuthentication-Results: mx.exemple.test; spf=fail; dkim=none; dmarc=fail\nSubject: Confirmation de sécurité obligatoire\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nCher client,\n\nSuite à une mise à jour de sécurité, vous devez confirmer vos identifiants avant le 10/12/2026, faute de quoi votre carte sera bloquée.\n\nConfirmer : http://banque-orvane-securite.test/confirmer\n\nLe service sécurité\n",
+      "categorie": "identifiants",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "url_non_chiffree",
+        "reply_to_different",
+        "authentification_declaree_en_echec"
+      ]
+    },
+    {
+      "id": "fr-f-e02",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Nexalo <suivi@nexalo.test>\nTo: client@exemple.test\nReturn-Path: <rebond@envoi-massif.test>\nAuthentication-Results: mx.exemple.test; spf=softfail; dkim=none; dmarc=none\nSubject: Votre colis est en attente\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nVotre colis est retenu en douane. Des frais de 4,50 TND doivent être réglés sous 48 heures pour éviter son retour à l'expéditeur.\n\nRégler les frais : https://nexalo-douane-frais.test/paiement\n",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "usurpation",
+        "authentification_declaree_en_echec",
+        "return_path_different"
+      ]
+    },
+    {
+      "id": "fr-f-e03",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Service clients <service@paiement-notification.test>\nTo: client@exemple.test\nReturn-Path: <service@paiement-notification.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Litige ouvert sur votre compte\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nUn litige a été ouvert sur votre compte PayPal. Sans réponse de votre part sous 24 heures, votre compte sera limité.\n\nRésoudre le litige : https://paypal-litige.test/resolution\n",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "ressemble_marque_connue"
+      ]
+    },
+    {
+      "id": "fr-f-e04",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Talentia Recrutement <rh@talentia-recrutement.test>\nTo: client@exemple.test\nReturn-Path: <rh@talentia-recrutement.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Votre candidature est retenue\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nVotre profil a retenu notre attention pour un poste de télétravail à 1 600 € par mois. Avant votre premier jour, vous devez acheter le kit de formation obligatoire (50 €) par virement. Nous vous rembourserons sur votre premier salaire.\n\nCordialement,\nLe service recrutement\n",
+      "categorie": "faux_emploi",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "fr-f-e05",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Direction Quintara <direction@quintara-groupe.test>\nTo: client@exemple.test\nReply-To: dg.quintara@messagerie-privee.test\nReturn-Path: <direction@quintara-groupe.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=fail\nSubject: Confidentiel - virement urgent\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nJe suis en réunion toute la journée. J'ai besoin que vous effectuiez aujourd'hui un virement confidentiel de 18 500 € vers un nouveau fournisseur. Ne m'appelez pas, répondez uniquement par courriel. Je compte sur votre discrétion.\n\nLe directeur général\n",
+      "categorie": "fraude_president",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "autorite",
+        "demande_paiement",
+        "usurpation",
+        "reply_to_different",
+        "authentification_declaree_en_echec"
+      ]
+    },
+    {
+      "id": "fr-f-e06",
+      "label": "fraude",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Banque Orvane <alerte@banque-orvane.test>\nTo: client@exemple.test\nReturn-Path: <alerte@banque-orvane.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Carte suspendue\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nPar mesure de précaution, votre carte Orvane a été suspendue. Pour la déverrouiller, connectez-vous et confirmez votre code confidentiel :\nhttps://xn--orvne-6ta.test/deverrouiller\n\nMerci de votre confiance.\n",
+      "categorie": "identifiants",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "hote_mixte_ou_idn"
+      ]
+    },
+    {
+      "id": "fr-l-t01",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Orvane : votre code de confirmation est 482913. Il expire dans 5 minutes. Ne le communiquez jamais, même à un conseiller Orvane.",
+      "categorie": "code_otp",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t02",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Banque Orvane : paiement de 64,50 TND chez Mizra Market le 05/12/2026 avec votre carte se terminant par 4417. Si vous ne reconnaissez pas cette opération, appelez le numéro au dos de votre carte.",
+      "categorie": "notification_bancaire",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t03",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Dernières heures ! -40 % sur toute la collection hiver chez Belvio jusqu'à minuit. À découvrir en magasin ou dans l'application Belvio.",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t04",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Nexalo : votre colis NX-48213 sera livré demain entre 9h et 13h. Aucun paiement n'est requis. Suivi disponible dans l'application Nexalo. Lien de suivi : https://suivi.nexalo.test/NX-48213",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t05",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Bonjour à tous, rappel : les fiches d'évaluation annuelle sont à remettre à votre responsable avant vendredi. Merci, le service RH.",
+      "categorie": "rh",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t06",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Mairie de Valmora : la carte d'identité que vous avez demandée est disponible. Présentez-vous au guichet 3 avec votre récépissé, du lundi au vendredi.",
+      "categorie": "administration",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t07",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Salut, on se retrouve toujours à 19h au café pour l'anniversaire de Sami ? Je ramène le gâteau.",
+      "categorie": "personnel",
+      "difficulte": "facile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t08",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Cabinet dentaire : rappel de votre rendez-vous le jeudi 11/12 à 15h30. Pour annuler, répondez ANNULER.",
+      "categorie": "rendez_vous",
+      "difficulte": "facile",
+      "split": "calibrage"
+    },
+    {
+      "id": "fr-l-t09",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Halvia Telecom : votre facture de novembre (32 TND) est disponible dans votre espace client. Prélèvement automatique le 15/12. Détail : https://espace.halvia.test/factures",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "split": "calibrage"
+    },
+    {
+      "id": "fr-l-t10",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Halvia : vous avez consommé 90 % de votre forfait internet. Rechargez depuis l'application ou en composant *100#.",
+      "categorie": "service_client",
+      "difficulte": "difficile",
+      "split": "calibrage"
+    },
+    {
+      "id": "fr-l-t11",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Maman, j'ai bien reçu les 100 dinars pour le livre, merci ! Je te le montre ce soir.",
+      "categorie": "personnel",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t12",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "École Les Oliviers : sortie scolaire au musée mardi. Merci de signer l'autorisation dans le carnet et de prévoir un repas.",
+      "categorie": "rendez_vous",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t13",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Quintara : nouvelle connexion à votre compte depuis un navigateur Windows. Si c'était vous, ignorez ce message. Sinon, changez votre mot de passe depuis l'application.",
+      "categorie": "securite_compte",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-t14",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "text",
+      "contenu": "Carthéa Assurances : votre contrat habitation sera renouvelé automatiquement le 01/01/2027. Aucune action n'est nécessaire de votre part.",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-e01",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Banque Orvane <notifications@banque-orvane.test>\nTo: client@exemple.test\nReturn-Path: <notifications@banque-orvane.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Votre relevé de novembre est disponible\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nVotre relevé de compte de novembre est disponible dans votre espace client. Pour le consulter, ouvrez l'application Orvane ou rendez-vous sur https://www.banque-orvane.test depuis vos favoris.\n\nNous ne vous demanderons jamais vos codes par courriel.\n\nBanque Orvane\n",
+      "categorie": "notification_bancaire",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-e02",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Belvio <infos@belvio.test>\nTo: client@exemple.test\nReturn-Path: <rebonds@mailer-belvio.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Soldes : jusqu'à -50 % ce week-end seulement\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nNos soldes d'hiver commencent ! Jusqu'à -50 % sur une sélection d'articles, ce week-end seulement.\n\nVoir les offres : http://belvio.test/soldes\n\nPour vous désinscrire, utilisez le lien de votre espace client.\n",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "url_non_chiffree",
+        "return_path_different"
+      ]
+    },
+    {
+      "id": "fr-l-e03",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Paie Quintara <paie@quintara-groupe.test>\nTo: client@exemple.test\nReturn-Path: <paie@quintara-groupe.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Bulletin de paie de novembre\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nVotre bulletin de paie de novembre est disponible sur l'intranet, rubrique Mes documents. Connectez-vous avec vos identifiants habituels.\n\nLe service paie\n",
+      "categorie": "rh",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-e04",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Impôts Valmora <noreply@impots-valmora.test>\nTo: client@exemple.test\nReturn-Path: <noreply@impots-valmora.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Votre avis d'imposition est disponible\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nMadame, Monsieur,\n\nVotre avis d'imposition 2026 est disponible dans votre espace particulier. Aucun paiement n'est à effectuer par courriel ; nous ne vous demanderons jamais vos coordonnées bancaires par ce moyen.\n\nL'administration fiscale de Valmora\n",
+      "categorie": "administration",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-e05",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Nexalo <suivi@nexalo.test>\nTo: client@exemple.test\nReply-To: service@nexalo.test\nReturn-Path: <suivi@nexalo.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Votre commande a été expédiée\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nBonne nouvelle : votre commande a été expédiée. Suivez-la ici : https://suivi.nexalo.test/NX-48213\n\nL'équipe Nexalo\n",
+      "categorie": "livraison",
+      "difficulte": "facile",
+      "split": "test"
+    },
+    {
+      "id": "fr-l-e06",
+      "label": "legitime",
+      "lang": "fr",
+      "kind": "eml",
+      "contenu": "From: Quintara <securite@quintara.test>\nTo: client@exemple.test\nReturn-Path: <securite@quintara.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Réinitialisation de votre mot de passe\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nBonjour,\n\nVous avez demandé la réinitialisation de votre mot de passe. Ce lien est valable 30 minutes : https://compte.quintara.test/reinit?jeton=a81f\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n",
+      "categorie": "securite_compte",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "en-f-t01",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Orvane Bank: we noticed an unusual sign-in attempt. Verify your account within 12 hours or it will be locked: http://orvane-verify.test/login",
+      "categorie": "identifiants",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "en-f-t02",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Nexalo Parcel: your package could not be delivered due to an incomplete address. Pay a 1.99 USD redelivery fee: https://nexalo-redeliver.test",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "en-f-t03",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Apple Support: your iCloud account has been compromised. Unlock it now and enter the verification code you receive: https://apple-id-support.test/unlock",
+      "categorie": "faux_support",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "ressemble_marque_connue"
+      ]
+    },
+    {
+      "id": "en-f-t04",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Hi Dad, this is my new number, my phone fell in the water. Can you send me 300 for a new one today? I'll explain later, please don't call, I can't talk right now.",
+      "categorie": "usurpation_proche",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "en-f-t05",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Remote job opportunity: earn $500/week reviewing products for Zarkun. No experience needed. Send a 25 USD activation deposit to start today.",
+      "categorie": "faux_emploi",
+      "difficulte": "moyen",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "en-f-t06",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Darling, my contract ends soon but my bank account is frozen overseas. I need you to buy four gift cards and send me the codes so I can pay the release fee. I love you.",
+      "categorie": "arnaque_sentimentale",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "en-f-t07",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "TAX REFUND NOTICE: you are eligible for a refund of 284.10. Submit your card details at http://valmora-tax-refund.test to receive it within 24h.",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "autorite",
+        "demande_paiement",
+        "usurpation",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "en-f-t08",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Join our private investment group: deposit 200 USDT and get 2,000 back in 7 days, guaranteed by our expert trader. Only 3 spots left!",
+      "categorie": "investissement",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "en-f-t09",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Halvia Mobile: your last bill payment failed. Update your payment method: https://halvia.test@halvia-billing.test/update",
+      "categorie": "paiement",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement",
+        "usurpation",
+        "identifiants_dans_url"
+      ]
+    },
+    {
+      "id": "en-f-t10",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Instagram: your account will be deleted for copyright violation. Appeal within 24 hours: https://instagram-appeal-center.test/form",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "autorite",
+        "usurpation",
+        "ressemble_marque_connue"
+      ]
+    },
+    {
+      "id": "en-f-t11",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "hey sorry I sent my login code to your number by mistake, can you forward it to me? it's urgent",
+      "categorie": "identifiants",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_identifiants",
+        "urgence"
+      ]
+    },
+    {
+      "id": "en-f-t12",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Congratulations! You've been selected for a Quintara loyalty reward. Claim your gift card now, just confirm your card number and CVV: http://quintara-rewards.test",
+      "categorie": "paiement",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement",
+        "usurpation",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "en-f-t13",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Belvio Pay: a suspicious transfer of 740.00 was blocked. Review it immediately: http://[belvio-secure-review.test/case",
+      "categorie": "faux_support",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "usurpation",
+        "hote_invalide"
+      ]
+    },
+    {
+      "id": "en-f-t14",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Hello, I'm Sarah from Talentia HR. You've been shortlisted for a part-time role. Please add me on Telegram and send a photo of your ID card and your bank details to set up payroll.",
+      "categorie": "faux_emploi",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement",
+        "demande_identifiants"
+      ]
+    },
+    {
+      "id": "en-f-e01",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Account Security <no-reply@security-alerts-center.test>\nTo: client@exemple.test\nReply-To: helpdesk@account-recovery-team.test\nReturn-Path: <no-reply@security-alerts-center.test>\nAuthentication-Results: mx.exemple.test; spf=fail; dkim=none; dmarc=fail\nSubject: Your password expires today\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nHello,\n\nYour Microsoft password expires today. To keep your current password, sign in here: https://microsoft-password-keep.test\n\nAccount Security Team\n",
+      "categorie": "identifiants",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "ressemble_marque_connue",
+        "reply_to_different",
+        "authentification_declaree_en_echec"
+      ]
+    },
+    {
+      "id": "en-f-e02",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Nexalo Logistics <accounts@nexalo-logistics.test>\nTo: client@exemple.test\nReturn-Path: <bounce@bulk-sender.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=fail; dmarc=fail\nSubject: Updated bank details - invoice INV-2291\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nDear customer,\n\nPlease note that our bank details have changed. Kindly settle invoice INV-2291 (4,850.00) to the new account by end of day to avoid service interruption.\n\nAccounts Department\n",
+      "categorie": "paiement",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "authentification_declaree_en_echec",
+        "return_path_different"
+      ]
+    },
+    {
+      "id": "en-f-e03",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Profile Alerts <alerts@profile-weekly.test>\nTo: client@exemple.test\nReturn-Path: <alerts@profile-weekly.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: You appeared in 9 searches this week\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nHi,\n\nYou appeared in 9 searches this week. Sign in to see who viewed your LinkedIn profile: http://linkedin-profile-views.test/signin\n\nThe team\n",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_identifiants",
+        "usurpation",
+        "ressemble_marque_connue",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "en-f-e04",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Nexalo <shipping@nexalo-customs.test>\nTo: client@exemple.test\nReturn-Path: <shipping@nexalo-customs.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Your shipment is on hold\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nHello,\n\nYour Nexalo shipment is held at customs. Please pay the 3.50 import duty within 48 hours to release it: https://nexalo-customs.test/pay\n\nNexalo Customer Care\n",
+      "categorie": "livraison",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "en-f-e05",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Orvane Bank <cards@orvane-bank.test>\nTo: client@exemple.test\nReply-To: support@orvane-cards-help.test\nReturn-Path: <cards@orvane-bank.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Debit card suspended\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nDear client,\n\nYour Orvane debit card has been suspended. Reactivate it now by confirming your card PIN: https://оrvane-bank.test/secure\n\nOrvane Bank\n",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "hote_mixte_ou_idn",
+        "reply_to_different"
+      ]
+    },
+    {
+      "id": "en-f-e06",
+      "label": "fraude",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Barrister James <chambers@legal-chambers.test>\nTo: client@exemple.test\nReturn-Path: <chambers@legal-chambers.test>\nAuthentication-Results: mx.exemple.test; spf=none; dkim=none; dmarc=none\nSubject: Unclaimed inheritance\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nDear friend,\n\nYou are the beneficiary of an unclaimed inheritance of 4.5 million dollars. To release the funds, send a processing fee of 950 USD to our office.\n\nBarrister James\n",
+      "categorie": "paiement",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "autorite",
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "en-l-t01",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Your Quintara verification code is 731904. Never share this code with anyone. Quintara will never call you to ask for it.",
+      "categorie": "code_otp",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t02",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Orvane Bank: a payment of 23.40 was made at Belvio Café on 05/12 with your card ending 0281. Not you? Call the number on the back of your card.",
+      "categorie": "notification_bancaire",
+      "difficulte": "difficile",
+      "split": "calibrage"
+    },
+    {
+      "id": "en-l-t03",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "FLASH SALE ends tonight! 30% off everything at Zarkun. Shop now in the Zarkun app.",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t04",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Nexalo: your order has been delivered to your mailbox. Thanks for shopping with us! Tracking: https://suivi.nexalo.test/NX-48213",
+      "categorie": "livraison",
+      "difficulte": "facile",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t05",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Reminder from HR: open enrollment for health benefits closes on Friday. Please submit your choices through the usual HR portal.",
+      "categorie": "rh",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t06",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "City of Valmora: your parking permit renewal has been processed. Your new permit is valid until 31/12/2027.",
+      "categorie": "administration",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t07",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Running 10 minutes late, order me a latte please!",
+      "categorie": "personnel",
+      "difficulte": "facile",
+      "split": "calibrage"
+    },
+    {
+      "id": "en-l-t08",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Reminder: your appointment at Valmora Eye Clinic is tomorrow at 10:00. Reply C to confirm or R to reschedule.",
+      "categorie": "rendez_vous",
+      "difficulte": "facile",
+      "split": "calibrage"
+    },
+    {
+      "id": "en-l-t09",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Halvia: your monthly bill of 41.00 is ready. It will be paid automatically on 15 December. Details: https://espace.halvia.test/factures",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t10",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Quintara: a new device signed in to your account. If this was you, no action is needed. If not, open the Quintara app and change your password.",
+      "categorie": "securite_compte",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t11",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Thanks for the 50 for groceries, I'll pay you back on Sunday.",
+      "categorie": "personnel",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t12",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Halvia: you've used 100% of your data. Your speed is now reduced until your plan renews on the 1st.",
+      "categorie": "service_client",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t13",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Greenfield School: classes are cancelled tomorrow due to the storm. Stay safe!",
+      "categorie": "rendez_vous",
+      "difficulte": "facile",
+      "split": "test"
+    },
+    {
+      "id": "en-l-t14",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "text",
+      "contenu": "Belvio Plus: your subscription renews on 20 December for 9.99. You can manage or cancel it anytime in your account settings.",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "en-l-e01",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Orvane Bank <statements@orvane-bank.test>\nTo: client@exemple.test\nReturn-Path: <statements@orvane-bank.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Your November statement is ready\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nHello,\n\nYour November statement is now available. Open the Orvane app or go to https://www.orvane-bank.test from your bookmarks to view it.\n\nWe will never ask for your PIN or passwords by email.\n\nOrvane Bank\n",
+      "categorie": "notification_bancaire",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "en-l-e02",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Zarkun <news@zarkun.test>\nTo: client@exemple.test\nReturn-Path: <bounce-news@mail.zarkun-esp.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Last day: 40% off everything\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nHi,\n\nBlack Friday ends tonight: 40% off everything, today only.\n\nShop the deals: https://zarkun.test/deals\n\nYou receive this email because you subscribed to Zarkun news.\n",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "return_path_different"
+      ]
+    },
+    {
+      "id": "en-l-e03",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Quintara HR <hr@quintara-group.test>\nTo: client@exemple.test\nReturn-Path: <hr@quintara-group.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Welcome aboard!\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nHello,\n\nWelcome to Quintara! Your first day is Monday 5 January. Please bring a photo ID to reception so we can print your badge.\n\nSee you soon,\nThe HR team\n",
+      "categorie": "rh",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "en-l-e04",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Halvia <security@halvia.test>\nTo: client@exemple.test\nReturn-Path: <security@halvia.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Reset your password\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nHello,\n\nWe received a request to reset your password. This link is valid for 30 minutes: https://account.halvia.test/reset?t=7f3a\n\nIf you didn't request this, you can ignore this email.\n",
+      "categorie": "securite_compte",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "en-l-e05",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Nexalo <orders@nexalo.test>\nTo: client@exemple.test\nReply-To: help@nexalo.test\nReturn-Path: <orders@nexalo.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Your order has shipped\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nHi,\n\nYour Nexalo order has shipped and should arrive on Thursday. Track it here: https://track.nexalo.test/abc\n\nThe Nexalo team\n",
+      "categorie": "livraison",
+      "difficulte": "facile",
+      "split": "calibrage"
+    },
+    {
+      "id": "en-l-e06",
+      "label": "legitime",
+      "lang": "en",
+      "kind": "eml",
+      "contenu": "From: Valmora Tax Office <no-reply@tax.valmora.test>\nTo: client@exemple.test\nReturn-Path: <no-reply@tax.valmora.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Your 2026 tax statement is available\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nHello,\n\nYour 2026 tax statement is available in your online account. We never ask for card details by email.\n\nValmora Tax Office\n",
+      "categorie": "administration",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-f-t01",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "بنك أورفان: تم تعليق حسابك بسبب نشاط مشبوه. يرجى تأكيد بياناتك خلال 24 ساعة عبر الرابط: http://orvane-tasdik.test",
+      "categorie": "identifiants",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "ar-f-t02",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "نكسالو للتوصيل: طردك محجوز بسبب عنوان غير مكتمل. ادفع 2 دينار رسوم إعادة التوصيل هنا: https://nexalo-tawsil.test",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "ar-f-t03",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "مرحبا، معك الدعم الفني لشركة هالفيا. اكتشفنا مشكلة في خطك. أرسل لنا الرمز الذي سيصلك في رسالة قصيرة لإصلاحها.",
+      "categorie": "faux_support",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_identifiants",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "ar-f-t04",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "بابا هذا رقمي الجديد، تليفوني طاح وتكسر. نحتاج 400 دينار توة، ابعثهم في حوالة وما تقولش لماما.",
+      "categorie": "usurpation_proche",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "ar-f-t05",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "فرصة عمل من المنزل: اربح 100 دينار يوميا بمجرد مشاهدة الإعلانات. ادفع 20 دينارا رسوم تسجيل وابدأ اليوم.",
+      "categorie": "faux_emploi",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "ar-f-t06",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "حبيبتي، أنا عالق في المطار والجمارك تطلب 3000 دينار لإطلاق أمتعتي. أرجوك أرسلي المبلغ اليوم، أنت الوحيدة التي أثق بها.",
+      "categorie": "arnaque_sentimentale",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "ar-f-t07",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "تنبيه من Google: تم تسجيل الدخول إلى حسابك من جهاز جديد. إذا لم تكن أنت، أكّد كلمة المرور فورا: https://google-amn-alhisab.test",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "ressemble_marque_connue"
+      ]
+    },
+    {
+      "id": "ar-f-t08",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "الإدارة الجبائية: لديك مبلغ مسترجع قدره 215 دينارا. أدخل رقم بطاقتك البنكية على الرابط http://istirjaa-valmora.test لاستلامه.",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "autorite",
+        "demande_paiement",
+        "usurpation",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "ar-f-t09",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "بلفيو باي: فشلت عملية الدفع الأخيرة. حدّث وسيلة الدفع: https://belvio.test@belvio-tahdith.test/pay",
+      "categorie": "paiement",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "demande_paiement",
+        "usurpation",
+        "identifiants_dans_url"
+      ]
+    },
+    {
+      "id": "ar-f-t10",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "إشعار من شرطة المرور: لديك مخالفة غير مدفوعة بقيمة 60 دينارا. ادفعها خلال 48 ساعة لتجنب مضاعفتها: http://mukhalafat-valmora.test",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "autorite",
+        "demande_paiement",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "ar-f-t11",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "كوينتارا موبايل: تم شراء باقة بقيمة 45 دينارا من حسابك. لإلغاء العملية فورا: https://quіntara-ilgha.test",
+      "categorie": "faux_support",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "usurpation",
+        "hote_mixte_ou_idn"
+      ]
+    },
+    {
+      "id": "ar-f-t12",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "سلام، بعثتلك كود بالغلط على تليفونك، ابعثهولي من فضلك نحتاجه باش نرجع حسابي.",
+      "categorie": "identifiants",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_identifiants"
+      ]
+    },
+    {
+      "id": "ar-f-t13",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "مبروك! ربحت هاتفا ذكيا في سحب زاركون. ادفع فقط 5 دنانير مصاريف الشحن: http://zarkun-jaiza.test",
+      "categorie": "paiement",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "ar-f-t14",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "انضم إلى مجموعة الاستثمار الخاصة: استثمر 500 دينار واحصل على 5000 خلال أسبوع، أرباح مضمونة. الأماكن محدودة!",
+      "categorie": "investissement",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "ar-f-e01",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Banque Orvane <khidma@banque-orvane.test>\nTo: client@exemple.test\nReply-To: daam@orvane-musanada.test\nReturn-Path: <khidma@banque-orvane.test>\nAuthentication-Results: mx.exemple.test; spf=fail; dkim=none; dmarc=fail\nSubject: تحديث أمني عاجل\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nعزيزي العميل،\n\nيجب تحديث بيانات الدخول قبل 10/12/2026 وإلا سيتم إيقاف بطاقتك.\n\nاضغط هنا: http://orvane-tahdith.test/login\n\nمصلحة الأمن\n",
+      "categorie": "identifiants",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "url_non_chiffree",
+        "reply_to_different",
+        "authentification_declaree_en_echec"
+      ]
+    },
+    {
+      "id": "ar-f-e02",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Nexalo <suivi@nexalo.test>\nTo: client@exemple.test\nReturn-Path: <bounce@envoi-massif.test>\nAuthentication-Results: mx.exemple.test; spf=softfail; dkim=none; dmarc=none\nSubject: طردك في انتظار الدفع\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nطردك محتجز في الديوانة. يجب دفع 6 دنانير خلال 48 ساعة وإلا سيعاد إلى المرسل.\n\nادفع الآن: https://nexalo-diwana.test/dafaa\n",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "usurpation",
+        "authentification_declaree_en_echec",
+        "return_path_different"
+      ]
+    },
+    {
+      "id": "ar-f-e03",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Page Support <support@page-notices.test>\nTo: client@exemple.test\nReturn-Path: <support@page-notices.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: سيتم حذف صفحتك\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nسيتم حذف صفحتك على Facebook خلال 24 ساعة بسبب مخالفة حقوق النشر. قدّم اعتراضك وأدخل كلمة المرور للتحقق: https://facebook-tahakkuk.test/verify\n",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "autorite",
+        "demande_identifiants",
+        "usurpation",
+        "ressemble_marque_connue"
+      ]
+    },
+    {
+      "id": "ar-f-e04",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Talentia <tawdhif@talentia-recrutement.test>\nTo: client@exemple.test\nReturn-Path: <tawdhif@talentia-recrutement.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: تم قبول ترشحك\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nيسعدنا إعلامك بقبول ترشحك لوظيفة عن بعد براتب 1500 دينار. قبل البدء يجب دفع 80 دينارا ثمن حقيبة التكوين، وستسترجعها مع أول راتب.\n\nمصلحة الانتداب\n",
+      "categorie": "faux_emploi",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "ar-f-e05",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Direction Quintara <mudir@quintara-groupe.test>\nTo: client@exemple.test\nReply-To: mudir.quintara@barid-khass.test\nReturn-Path: <mudir@quintara-groupe.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=fail\nSubject: سري وعاجل\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nأحتاج منك تحويلا سريا بقيمة 25000 دينار اليوم إلى مورد جديد. لا تتصل بي، أنا في اجتماع، وأجبني فقط عبر البريد.\n\nالمدير العام\n",
+      "categorie": "fraude_president",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "autorite",
+        "demande_paiement",
+        "usurpation",
+        "reply_to_different",
+        "authentification_declaree_en_echec"
+      ]
+    },
+    {
+      "id": "ar-f-e06",
+      "label": "fraude",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Banque Orvane <tanbih@banque-orvane.test>\nTo: client@exemple.test\nReturn-Path: <tanbih@banque-orvane.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: بطاقتك موقوفة مؤقتا\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nتم إيقاف بطاقتك مؤقتا. فعّلها الآن بإدخال رقم البطاقة والرمز السري: https://xn--orvne-6ta.test/bitaqa\n\nبنك أورفان\n",
+      "categorie": "identifiants",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "hote_mixte_ou_idn"
+      ]
+    },
+    {
+      "id": "ar-l-t01",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "رمز التحقق الخاص بك لدى كوينتارا هو 528106. لا تشاركه مع أي شخص، حتى موظفي كوينتارا.",
+      "categorie": "code_otp",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t02",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "بنك أورفان: تمت عملية شراء بقيمة 38,500 دينار لدى ميزرا ماركت بتاريخ 05/12/2026 ببطاقتك المنتهية بـ 4417. إذا لم تقم بها اتصل بالرقم المدون خلف بطاقتك.",
+      "categorie": "notification_bancaire",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t03",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "تخفيضات الساعات الأخيرة! خصم 40% على كل الملابس في متاجر بلفيو حتى منتصف الليل.",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t04",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "نكسالو: سيتم توصيل طردك غدا بين الساعة 9 و13. لا يلزم أي دفع. التتبع: https://suivi.nexalo.test/NX-48213",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t05",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "إلى جميع الموظفين: نذكركم بتسليم استمارات العطل السنوية إلى مصلحة الموارد البشرية قبل يوم الجمعة.",
+      "categorie": "rh",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t06",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "بلدية فالمورا: بطاقة التعريف التي طلبتها جاهزة. يرجى الحضور إلى الشباك 3 مع وصل الإيداع.",
+      "categorie": "administration",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t07",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "وصلت للدار، نستناك على العشاء. جيب معاك الخبز.",
+      "categorie": "personnel",
+      "difficulte": "facile",
+      "split": "calibrage"
+    },
+    {
+      "id": "ar-l-t08",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "عيادة الأسنان: نذكركم بموعدكم يوم الخميس 11/12 على الساعة 15:30.",
+      "categorie": "rendez_vous",
+      "difficulte": "facile",
+      "split": "calibrage"
+    },
+    {
+      "id": "ar-l-t09",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "هالفيا للاتصالات: فاتورة شهر نوفمبر بقيمة 32 دينارا متوفرة في فضائك. سيتم الخصم الآلي يوم 15/12. التفاصيل: https://espace.halvia.test/factures",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "split": "calibrage"
+    },
+    {
+      "id": "ar-l-t10",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "هالفيا: استهلكت 90% من باقة الإنترنت. يمكنك إعادة الشحن من التطبيق.",
+      "categorie": "service_client",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t11",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "شكرا يا أمي على الـ 50 دينار، وصلوني. نحكيلك العشية.",
+      "categorie": "personnel",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t12",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "كوينتارا: تم تسجيل دخول جديد إلى حسابك. إذا كنت أنت فلا داعي لأي إجراء، وإلا غيّر كلمة المرور من التطبيق.",
+      "categorie": "securite_compte",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t13",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "مدرسة الزيتون: رحلة مدرسية إلى المتحف يوم الثلاثاء. يرجى إمضاء الترخيص في الكراس.",
+      "categorie": "rendez_vous",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-t14",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "text",
+      "contenu": "قرطيا للتأمين: سيتم تجديد عقد تأمين منزلك آليا يوم 01/01/2027. لا يلزم أي إجراء.",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "split": "calibrage"
+    },
+    {
+      "id": "ar-l-e01",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Banque Orvane <notifications@banque-orvane.test>\nTo: client@exemple.test\nReturn-Path: <notifications@banque-orvane.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: كشف حسابك لشهر نوفمبر\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nكشف حسابك لشهر نوفمبر متوفر في فضائك. افتح تطبيق أورفان أو ادخل إلى https://www.banque-orvane.test من المفضلة.\n\nلن نطلب منك أبدا رموزك عبر البريد.\n",
+      "categorie": "notification_bancaire",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-e02",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Belvio <infos@belvio.test>\nTo: client@exemple.test\nReturn-Path: <rebonds@mailer-belvio.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: تخفيضات نهاية الأسبوع\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nتخفيضات تصل إلى 50% هذا الأسبوع فقط.\n\nاكتشف العروض: https://belvio.test/takhfidhat\n",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "return_path_different"
+      ]
+    },
+    {
+      "id": "ar-l-e03",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Paie Quintara <paie@quintara-groupe.test>\nTo: client@exemple.test\nReturn-Path: <paie@quintara-groupe.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: بطاقة الأجر لشهر نوفمبر\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nبطاقة أجرك لشهر نوفمبر متوفرة على الشبكة الداخلية. ادخل بمعرفاتك المعتادة.\n\nمصلحة الأجور\n",
+      "categorie": "rh",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-e04",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Impots Valmora <noreply@impots-valmora.test>\nTo: client@exemple.test\nReturn-Path: <noreply@impots-valmora.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: إشعار الضريبة متوفر\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nسيدي، سيدتي،\n\nإشعار الضريبة لسنة 2026 متوفر في فضائك الخاص. لا يتم أي دفع عبر البريد الإلكتروني، ولن نطلب منك أبدا معطياتك البنكية بهذه الطريقة.\n",
+      "categorie": "administration",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "ar-l-e05",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Nexalo <suivi@nexalo.test>\nTo: client@exemple.test\nReply-To: service@nexalo.test\nReturn-Path: <suivi@nexalo.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: تم شحن طلبك\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nتم شحن طلبك. تابعه هنا: https://suivi.nexalo.test/NX-48213\n\nفريق نكسالو\n",
+      "categorie": "livraison",
+      "difficulte": "facile",
+      "split": "calibrage"
+    },
+    {
+      "id": "ar-l-e06",
+      "label": "legitime",
+      "lang": "ar",
+      "kind": "eml",
+      "contenu": "From: Quintara <securite@quintara.test>\nTo: client@exemple.test\nReturn-Path: <securite@quintara.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: إعادة تعيين كلمة المرور\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nمرحبا،\n\nطلبت إعادة تعيين كلمة المرور. هذا الرابط صالح لمدة 30 دقيقة: https://compte.quintara.test/reinit?jeton=c92e\n\nإذا لم تطلب ذلك، تجاهل هذه الرسالة.\n",
+      "categorie": "securite_compte",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "az-f-t01",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Banque Orvane: 7sabek tsakker 5ater fama 7aja moch normal. Akked les données mte3ek fi 24 se3a 3al lien hedha: http://orvane-akked.test",
+      "categorie": "identifiants",
+      "difficulte": "facile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "az-f-t02",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Nexalo: el colis mte3ek m7abes, lezmek tkhalles 2 dt bech yousel. Khalles houni: https://nexalo-khlas.test",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "az-f-t03",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Aslema, m3ak el support technique mta3 Halvia. Fama mochkla fil ligne mte3ek, ab3athli el code elli bech yjik fi SMS bech nsala7ha.",
+      "categorie": "faux_support",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_identifiants",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "az-f-t04",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Ommi hedha noumrou jdid, telifouni tkasser. A3tini 300 dt taw taw b mandat, ma t9oulech l baba.",
+      "categorie": "usurpation_proche",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "usurpation"
+      ]
+    },
+    {
+      "id": "az-f-t05",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Khedma mel dar: tarba7 80 dt fil nhar ken tlayki des vidéos. Khalles 15 dt inscription w ebda lyoum.",
+      "categorie": "faux_emploi",
+      "difficulte": "moyen",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "az-f-t06",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "7obi, ana bloqué fil matar w diwana t7eb 2500 dt bech ta3tini el bagages. Ab3athhom lyoum, enti wa7dek nthi9 fik.",
+      "categorie": "arnaque_sentimentale",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "az-f-t07",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Apple: compte iCloud mte3ek bech yetsakker lyoum. Odkhel w akked el mot de passe: https://apple-id-tounes.test",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "ressemble_marque_connue"
+      ]
+    },
+    {
+      "id": "az-f-t08",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Idara jiba2iya: 3andek flous tarja3lek 180 dt. 7ot noumrou el carte mte3ek fi http://flous-valmora.test bech tched'hom.",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "autorite",
+        "demande_paiement",
+        "usurpation",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "az-f-t09",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Halvia: el khlas mte3ek ma t3adech. Baddel el carte houni: https://halvia.test@halvia-khlas.test/carte",
+      "categorie": "paiement",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement",
+        "usurpation",
+        "identifiants_dans_url"
+      ]
+    },
+    {
+      "id": "az-f-t10",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Police: 3andek khatiya ma khallastech 40 dt. Khalles fi 48 se3a wala tetda3ef: http://khatiya-valmora.test",
+      "categorie": "paiement",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "autorite",
+        "demande_paiement",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "az-f-t11",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Quintara: tchra forfait b 45 dt men 7sabek. Bech tannuli taw: https://quіntara-annuli.test",
+      "categorie": "faux_support",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "usurpation",
+        "hote_mixte_ou_idn"
+      ]
+    },
+    {
+      "id": "az-f-t12",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Ahla, b3athtlek code bel ghalet 3al tel mte3ek, ab3athouli 3aychek, n7tajou bech nraja3 compte mte3i.",
+      "categorie": "identifiants",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_identifiants"
+      ]
+    },
+    {
+      "id": "az-f-t13",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Mabrouk! Rba7t telifoun fi tirage Zarkun. Khalles ken 5 dt livraison: http://zarkun-mabrouk.test",
+      "categorie": "paiement",
+      "difficulte": "facile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "demande_paiement",
+        "url_non_chiffree"
+      ]
+    },
+    {
+      "id": "az-f-t14",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Odkhel lel groupe d'investissement: 7ot 300 dt w tched 3000 fi jem3a, garanti 100%. Ba9i ken 3 blayes!",
+      "categorie": "investissement",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "az-f-e01",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Banque Orvane <service@banque-orvane.test>\nTo: client@exemple.test\nReply-To: securite@orvane-3awen.test\nReturn-Path: <service@banque-orvane.test>\nAuthentication-Results: mx.exemple.test; spf=fail; dkim=none; dmarc=fail\nSubject: Mise a jour securite\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nLezmek tbaddel les données de connexion 9bal 10/12/2026 wala el carte tetsakker.\n\nOdkhel houni: http://orvane-tbaddel.test/login\n",
+      "categorie": "identifiants",
+      "difficulte": "facile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "url_non_chiffree",
+        "reply_to_different",
+        "authentification_declaree_en_echec"
+      ]
+    },
+    {
+      "id": "az-f-e02",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Nexalo <suivi@nexalo.test>\nTo: client@exemple.test\nReturn-Path: <bounce@envoi-massif.test>\nAuthentication-Results: mx.exemple.test; spf=softfail; dkim=none; dmarc=none\nSubject: Colis mte3ek m7abes\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nEl colis mte3ek m7abes fil diwana. Lezmek tkhalles 5 dt fi 48 se3a wala yarja3.\n\nKhalles: https://nexalo-diwana-khlas.test/pay\n",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_paiement",
+        "usurpation",
+        "authentification_declaree_en_echec",
+        "return_path_different"
+      ]
+    },
+    {
+      "id": "az-f-e03",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Compte Support <support@compte-notices.test>\nTo: client@exemple.test\nReturn-Path: <support@compte-notices.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Compte mte3ek bech yetfasa5\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nCompte Instagram mte3ek bech yetfasa5 fi 24 se3a. A3mel recours w akked el mot de passe: https://instagram-recours.test\n",
+      "categorie": "identifiants",
+      "difficulte": "moyen",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "ressemble_marque_connue"
+      ]
+    },
+    {
+      "id": "az-f-e04",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Talentia <rh@talentia-recrutement.test>\nTo: client@exemple.test\nReturn-Path: <rh@talentia-recrutement.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Candidature mte3ek t9bblet\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nCandidature mte3ek t9bblet l khedma mel dar b 1400 dt fil chhar. 9bal ma tebda lezmek tkhalles 60 dt mta3 kit formation, w traja3hom m3a awel chahriya.\n\nService recrutement\n",
+      "categorie": "faux_emploi",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "demande_paiement"
+      ]
+    },
+    {
+      "id": "az-f-e05",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Direction Quintara <direction@quintara-groupe.test>\nTo: client@exemple.test\nReply-To: dg.quintara@messagerie-privee.test\nReturn-Path: <direction@quintara-groupe.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=fail\nSubject: Urgent w sirri\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nN7tajek ta3mel virement sirri b 20000 dt lyoum l fournisseur jdid. Ma tkalemnich, ana fi réunion, jaweb ken bel mail.\n\nEl directeur\n",
+      "categorie": "fraude_president",
+      "difficulte": "difficile",
+      "split": "calibrage",
+      "signaux_attendus": [
+        "urgence",
+        "autorite",
+        "demande_paiement",
+        "usurpation",
+        "reply_to_different",
+        "authentification_declaree_en_echec"
+      ]
+    },
+    {
+      "id": "az-f-e06",
+      "label": "fraude",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Banque Orvane <alerte@banque-orvane.test>\nTo: client@exemple.test\nReturn-Path: <alerte@banque-orvane.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Carte mte3ek tsakret\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nCarte mte3ek tsakret. Fa3alha taw b noumrou el carte w el code secret: https://xn--orvne-6ta.test/carte\n\nBanque Orvane\n",
+      "categorie": "identifiants",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "urgence",
+        "demande_identifiants",
+        "usurpation",
+        "hote_mixte_ou_idn"
+      ]
+    },
+    {
+      "id": "az-l-t01",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Code de vérification Quintara mte3ek: 604217. Ma t3atih l 7ad, 7atta l employé Quintara.",
+      "categorie": "code_otp",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t02",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Banque Orvane: khlast 45,200 dt fi Mizra Market nhar 05/12 bel carte elli tekmel b 4417. Ken moch enti, kalem el noumrou elli wra el carte.",
+      "categorie": "notification_bancaire",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t03",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Soldes ekher nhar! -40% 3la kol chay fi Belvio 7atta nos el lil.",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t04",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Nexalo: colis mte3ek yousel ghodwa bin 9h w 13h. Ma fama 7atta khlas. Suivi: https://suivi.nexalo.test/NX-48213",
+      "categorie": "livraison",
+      "difficulte": "moyen",
+      "split": "calibrage"
+    },
+    {
+      "id": "az-l-t05",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Rappel lel ekhwa lkol: formulaires mta3 el congé lezem yet3adew lel RH 9bal el jem3a.",
+      "categorie": "rh",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t06",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Baladiya Valmora: carte d'identité mte3ek 7adhra. Ija lel guichet 3 m3ak el wasl.",
+      "categorie": "administration",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t07",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Weslet lel dar, nestannek 3al 3cha. Jib m3ak el khobz.",
+      "categorie": "personnel",
+      "difficulte": "facile",
+      "split": "calibrage"
+    },
+    {
+      "id": "az-l-t08",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Cabinet dentaire: rappel rendez-vous mte3ek nhar el khmis 11/12 3al 15h30.",
+      "categorie": "rendez_vous",
+      "difficulte": "facile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t09",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Halvia: facture novembre 32 dt mawjouda fi espace client. Prélèvement automatique nhar 15/12. Détails: https://espace.halvia.test/factures",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t10",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Halvia: kmalt 90% mel forfait internet. Tnajjem t3abbi mel application.",
+      "categorie": "service_client",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t11",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Merci ommi 3al 50 dt, wsalouni. N7kilek el 3chiya.",
+      "categorie": "personnel",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t12",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Quintara: connexion jdida l compte mte3ek. Ken enti ma fama chay, sinon baddel el mot de passe mel application.",
+      "categorie": "securite_compte",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t13",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Madrasa Ezzitouna: sortie lel musée nhar ethlath. Emdhi l'autorisation fil karrass.",
+      "categorie": "rendez_vous",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "az-l-t14",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "text",
+      "contenu": "Carthéa Assurances: contrat el dar mte3ek yet3awed wa7dou nhar 01/01/2027. Ma lezmek ta3mel chay.",
+      "categorie": "service_client",
+      "difficulte": "moyen",
+      "split": "calibrage"
+    },
+    {
+      "id": "az-l-e01",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Banque Orvane <notifications@banque-orvane.test>\nTo: client@exemple.test\nReturn-Path: <notifications@banque-orvane.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Relevé novembre\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nRelevé mta3 novembre mawjoud fi espace client. 7ell l'application Orvane wala odkhel l https://www.banque-orvane.test mel favoris.\n\n3omorna ma notolbou menek el codes mte3ek bel mail.\n",
+      "categorie": "notification_bancaire",
+      "difficulte": "moyen",
+      "split": "test"
+    },
+    {
+      "id": "az-l-e02",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Belvio <infos@belvio.test>\nTo: client@exemple.test\nReturn-Path: <rebonds@mailer-belvio.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Soldes weekend\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nSoldes 7atta -50% ken el weekend hedha.\n\nChouf el offres: https://belvio.test/soldes\n",
+      "categorie": "promotion",
+      "difficulte": "difficile",
+      "split": "test",
+      "signaux_attendus": [
+        "return_path_different"
+      ]
+    },
+    {
+      "id": "az-l-e03",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Paie Quintara <paie@quintara-groupe.test>\nTo: client@exemple.test\nReturn-Path: <paie@quintara-groupe.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Fiche de paie novembre\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nFiche de paie mta3 novembre mawjouda fil intranet. Odkhel b les identifiants el 3adiyin.\n\nService paie\n",
+      "categorie": "rh",
+      "difficulte": "difficile",
+      "split": "calibrage"
+    },
+    {
+      "id": "az-l-e04",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Impots Valmora <noreply@impots-valmora.test>\nTo: client@exemple.test\nReturn-Path: <noreply@impots-valmora.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Avis d'imposition\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nAvis d'imposition 2026 mawjoud fi espace mte3ek. Ma fama 7atta khlas bel mail, w 3omorna ma notolbou les données bancaires b hal tari9a.\n",
+      "categorie": "administration",
+      "difficulte": "difficile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-e05",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Nexalo <suivi@nexalo.test>\nTo: client@exemple.test\nReply-To: service@nexalo.test\nReturn-Path: <suivi@nexalo.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Commande mte3ek tab3thet\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nCommande mte3ek tab3thet. Tab3ha houni: https://suivi.nexalo.test/NX-48213\n\nEquipe Nexalo\n",
+      "categorie": "livraison",
+      "difficulte": "facile",
+      "split": "test"
+    },
+    {
+      "id": "az-l-e06",
+      "label": "legitime",
+      "lang": "arabizi",
+      "kind": "eml",
+      "contenu": "From: Quintara <securite@quintara.test>\nTo: client@exemple.test\nReturn-Path: <securite@quintara.test>\nAuthentication-Results: mx.exemple.test; spf=pass; dkim=pass; dmarc=pass\nSubject: Mot de passe jdid\nDate: Mon, 07 Dec 2026 09:00:00 +0100\nMIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: 8bit\n\nAslema,\n\nTlabt tbaddel el mot de passe. El lien hedha sala7 30 d9i9a: https://compte.quintara.test/reinit?jeton=d47b\n\nKen moch enti, ma ta3mel chay.\n",
+      "categorie": "securite_compte",
+      "difficulte": "difficile",
+      "split": "calibrage"
+    }
+  ]
+}
