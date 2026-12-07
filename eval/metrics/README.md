@@ -56,4 +56,7 @@
   accord par paires (et sans les « égal »), tau-b de Kendall, première action top-1
   et top-3, kappa de Cohen entre annotateurs. `--split calibrage|test` obligatoire,
   refus d'écraser un rapport sans `--force`. Rapport sans aucun texte de profil.
-  **Pas encore lancé** : la mesure attend l'annotation committée.
+  **Non lancé** sur l'annotation : décision du membre B, pas d'annotation humaine
+  pour B5 ; le jeu et les feuilles restent prêts. `--jumeaux` : contrôle de cohérence
+  sans humain, sur les 8 paires jumelles (sens du moteur contre sens attendu fixé
+  dans le jeu) ; exécuté une fois, `eval/reports/resultats_risque_v1_jumeaux.md`.

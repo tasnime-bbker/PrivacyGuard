@@ -21,6 +21,21 @@ Métriques, sur une partie (`--split calibrage|test`) :
 Le rapport ne contient aucun texte de profil : identifiants, comptes et taux. Le
 script refuse d'écraser un rapport sans `--force`.
 
+**Contrôle des jumeaux** (`--jumeaux`, sans annotation humaine) : sur les 8 paires
+jumelles du jeu (les deux parties), le sens donné par le moteur est comparé au sens
+attendu écrit dans le jeu (`jumeau.sens_attendu`, fixé avant tout calcul).
+
+- Critère : le **score global entier** de A et de B, comparé par `sens_moteur`
+  (« A », « B » ou « egal »). Le sens attendu se lit au début du texte :
+  « B plus exposé » → B, « B moins exposé » → A, « égal » → egal.
+- Information secondaire, sans effet sur l'accord : la somme des parts (S au
+  centième), pour voir le sens d'un écart trop petit pour changer l'entier.
+- C'est un **contrôle de cohérence conçu par l'auteur du barème**, pas une
+  validation humaine : il vérifie que le moteur réagit dans le sens prévu à un
+  facteur isolé.
+
+    python eval/metrics/mesure_risque.py --jumeaux
+
 Depuis la racine du dépôt (après la validation de l'annotation) :
 
     python eval/metrics/mesure_risque.py --split calibrage \
@@ -272,13 +287,77 @@ def mesurer(jeu: Mapping, split: str, annotations: Mapping[str, str],
     return rapport
 
 
+# --- Contrôle des jumeaux -------------------------------------------------------------------
+def sens_attendu(texte: str) -> str:
+    """« B plus exposé… » → B ; « B moins exposé… » → A ; « égal… » → egal."""
+    debut = texte.strip().lower()
+    if debut.startswith("b plus"):
+        return "B"
+    if debut.startswith("b moins"):
+        return "A"
+    if debut.startswith(("égal", "egal")):
+        return "egal"
+    raise ValueError(f"sens attendu illisible : {texte[:20]!r}")
+
+
+def controle_jumeaux(jeu: Mapping) -> dict:
+    """Sens du moteur contre sens attendu, sur chaque paire jumelle (rôle A, puis B)."""
+    horloge = datetime.fromisoformat(jeu["horloge"])
+    profils = {p["id"]: p for p in jeu["profils"]}
+    paires = []
+    for a in sorted((p for p in jeu["profils"] if p["jumeau"] and p["jumeau"]["role"] == "A"),
+                    key=lambda p: p["id"]):
+        b = profils[a["jumeau"]["avec"]]
+        ea, eb = evaluer_profil(a, horloge), evaluer_profil(b, horloge)
+        attendu = sens_attendu(a["jumeau"]["sens_attendu"])
+        moteur = sens_moteur(ea.global_score, eb.global_score)
+        paires.append({
+            "facteur": a["jumeau"]["facteur"], "a": a["id"], "b": b["id"],
+            "split": a["split"], "attendu": attendu, "moteur": moteur,
+            "accord": attendu == moteur,
+            "score_a": ea.global_score, "score_b": eb.global_score,
+            "parts_a": round(sum(c.points for c in ea.contributions), 2),
+            "parts_b": round(sum(c.points for c in eb.contributions), 2),
+            "statut_a": ea.status.value, "statut_b": eb.status.value,
+        })
+    accords = sum(p["accord"] for p in paires)
+    return {"controle": "jumeaux", "jeu": jeu["version"], "bareme": jeu["bareme_cible"],
+            "nature": "contrôle de cohérence conçu par l'auteur, pas une validation humaine",
+            "critere": "score global entier ; sens attendu fixé dans le jeu avant tout calcul",
+            "n": len(paires), "accords": accords,
+            "desaccords": [p["facteur"] for p in paires if not p["accord"]],
+            "paires": paires}
+
+
+def _markdown_jumeaux(r: dict) -> str:
+    lignes = [
+        f"# Contrôle des paires jumelles — {r['jeu']}", "",
+        f"Barème : `{r['bareme']}`. **{r['nature'].capitalize()}.** Critère : "
+        f"{r['critere']}.", "",
+        f"**Résultat : {r['accords']} / {r['n']} paires dans le sens attendu.**", "",
+        "| Facteur | Paire | Partie | Attendu | Moteur | Scores A / B | Parts A / B "
+        "| Statuts A / B | Accord |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for p in r["paires"]:
+        lignes.append(
+            f"| {p['facteur']} | {p['a']} / {p['b']} | {p['split']} | {p['attendu']} | "
+            f"{p['moteur']} | {p['score_a']} / {p['score_b']} | {p['parts_a']} / "
+            f"{p['parts_b']} | {p['statut_a']} / {p['statut_b']} | "
+            f"{'oui' if p['accord'] else '**non**'} |")
+    lignes += ["", f"Désaccords : {', '.join(r['desaccords']) or 'aucun'}.", ""]
+    return "\n".join(lignes)
+
+
 def ecrire_rapport(rapport: dict, prefixe: Path, force: bool = False) -> list[Path]:
     chemins = [prefixe.with_suffix(".json"), prefixe.with_suffix(".md")]
     if not force and any(c.exists() for c in chemins):
         raise FileExistsError("rapport existant : utiliser --force pour l'écraser")
     chemins[0].write_text(json.dumps(rapport, ensure_ascii=False, indent=2) + "\n",
                           encoding="utf-8", newline="\n")
-    chemins[1].write_text(_markdown(rapport), encoding="utf-8", newline="\n")
+    texte = _markdown_jumeaux(rapport) if rapport.get("controle") == "jumeaux" else (
+        _markdown(rapport))
+    chemins[1].write_text(texte, encoding="utf-8", newline="\n")
     return chemins
 
 
@@ -313,15 +392,24 @@ def _markdown(r: dict) -> str:
 
 def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--split", required=True, choices=["calibrage", "test"])
+    parser.add_argument("--jumeaux", action="store_true",
+                        help="contrôle des paires jumelles, sans annotation humaine")
+    parser.add_argument("--split", choices=["calibrage", "test"])
     parser.add_argument("--jeu", type=Path, default=JEU_DEFAUT)
-    parser.add_argument("--annotations", type=Path, required=True)
+    parser.add_argument("--annotations", type=Path)
     parser.add_argument("--actions", type=Path)
     parser.add_argument("--second", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(list(argv) if argv is not None else None)
     jeu = charger_jeu(args.jeu)
+    if args.jumeaux:
+        prefixe = args.out or ROOT / "eval" / "reports" / "resultats_risque_v1_jumeaux"
+        for chemin in ecrire_rapport(controle_jumeaux(jeu), prefixe, args.force):
+            print(f"écrit : {chemin}")
+        return 0
+    if args.split is None or args.annotations is None:
+        parser.error("--split et --annotations sont obligatoires (sauf avec --jumeaux)")
     rapport = mesurer(
         jeu, args.split, lire_paires(args.annotations),
         lire_actions(args.actions) if args.actions else None,

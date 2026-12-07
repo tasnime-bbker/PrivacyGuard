@@ -191,3 +191,57 @@ def test_report_has_no_profile_text_and_is_not_overwritten(mr, mini: dict,
     with pytest.raises(FileExistsError):
         mr.ecrire_rapport(r, prefixe)
     mr.ecrire_rapport(r, prefixe, force=True)
+
+
+# --- Contrôle des jumeaux (mini-jeu) -----------------------------------------------------------
+def _jumeaux_mini(mr) -> dict:
+    def pair(pid_a: str, pid_b: str, facteur: str, sens: str, ancien_b: bool, fiche_b: bool):
+        ta = _trouvaille(pid_a, 1, "contact", "search_api", types=("email",))
+        tb = _trouvaille(pid_b, 1, "contact", "search_api", types=("email",))
+        if ancien_b:
+            tb["publiee_le"] = "2019-01-01T00:00:00+00:00"
+        a, b = _profil(mr, pid_a, [ta]), _profil(mr, pid_b, [tb], fiche=fiche_b)
+        a["jumeau"] = {"avec": pid_b, "role": "A", "facteur": facteur, "sens_attendu": sens}
+        b["jumeau"] = {"avec": pid_a, "role": "B", "facteur": facteur, "sens_attendu": sens}
+        return [a, b]
+
+    profils = (pair("j1", "j2", "fraicheur", "B moins exposé : plus ancienne", True, True)
+               + pair("j3", "j4", "fiche_persona", "égal dans la réalité", False, False))
+    return {"version": "mini-jumeaux", "bareme_cible": "exposition-v1",
+            "horloge": "2026-12-07T12:00:00+00:00", "profils": profils, "paires": []}
+
+
+def test_expected_direction_is_read_from_the_text(mr) -> None:
+    assert mr.sens_attendu("B plus exposé : une fuite en plus") == "B"
+    assert mr.sens_attendu("B moins exposé : plus ancienne") == "A"
+    assert mr.sens_attendu("Égal dans la réalité") == "egal"
+    with pytest.raises(ValueError):
+        mr.sens_attendu("peut-être")
+
+
+def test_twin_control_on_mini_set(mr) -> None:
+    r = mr.controle_jumeaux(_jumeaux_mini(mr))
+    assert (r["n"], r["accords"], r["desaccords"]) == (2, 1, ["fiche_persona"])
+    fraicheur, fiche = r["paires"]
+    assert (fraicheur["attendu"], fraicheur["moteur"]) == ("A", "A")
+    assert fraicheur["score_a"] > fraicheur["score_b"]
+    # Sans fiche, le moteur ne voit plus l'email : score plus bas, statut partiel.
+    assert (fiche["attendu"], fiche["moteur"], fiche["statut_b"]) == ("egal", "A", "partiel")
+    assert "pas une validation humaine" in r["nature"]
+
+
+def test_twin_control_command_writes_report_without_profile_text(mr, tmp_path: Path) -> None:
+    jeu = tmp_path / "jeu.json"
+    jeu.write_text(json.dumps(_jumeaux_mini(mr)), encoding="utf-8")
+    prefixe = tmp_path / "jumeaux"
+    assert mr.main(["--jumeaux", "--jeu", str(jeu), "--out", str(prefixe)]) == 0
+    md = prefixe.with_suffix(".md").read_text(encoding="utf-8")
+    assert "1 / 2" in md and "fiche_persona" in md
+    assert "exemple.test" not in md and "plus ancienne" not in md
+    with pytest.raises(FileExistsError):
+        mr.main(["--jumeaux", "--jeu", str(jeu), "--out", str(prefixe)])
+
+
+def test_measure_command_still_requires_split_and_annotations(mr) -> None:
+    with pytest.raises(SystemExit):
+        mr.main(["--split", "test"])
