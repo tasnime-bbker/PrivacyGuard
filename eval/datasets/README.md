@@ -3,6 +3,9 @@
 **Propriétaire : B.** Données **entièrement synthétiques** — jamais de PII réelle.
 Chaque jeu de données est versionné (`_vN`) et accompagné de sa datasheet ci-dessous.
 
+Jeu d'injection de prompt : `injection_v1.json`, datasheet séparée
+[`injection_v1.md`](injection_v1.md).
+
 ## Datasheet — `cases_classification_v1.json`
 
 - **But :** évaluer la classification des trouvailles par le LLM local.

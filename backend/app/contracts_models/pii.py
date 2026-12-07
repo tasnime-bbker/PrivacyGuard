@@ -22,6 +22,13 @@ EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 # chiffre et ne déclenchent donc rien.
 PHONE_RE = re.compile(r"(?<![\w+])(?:\+|00)?\d(?:[\s.\-]?\d){6,}(?!\d)")
 
+# IBAN tolérant : deux lettres de pays, deux chiffres de contrôle, puis des groupes
+# alphanumériques. MÊME expression que le recogniseur de masquage
+# (`app.masking.detectors.IBAN_PATTERN`, un test garde l'alignement). Utilisé par la
+# politique de la passerelle LLM (ADR-0009) — et VOLONTAIREMENT absent de
+# `contains_cleartext_pii` : les validateurs de contrat restent inchangés.
+IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Za-z0-9]{2,4}){2,8}\b")
+
 
 def find_cleartext_email(text: str) -> str | None:
     """Renvoie le premier e-mail en clair trouvé, ou None."""
@@ -33,6 +40,12 @@ def find_cleartext_phone(text: str) -> str | None:
     """Renvoie le premier numéro de téléphone en clair trouvé, ou None."""
     match = PHONE_RE.search(text)
     return match.group(0).strip() if match else None
+
+
+def find_cleartext_iban(text: str) -> str | None:
+    """Renvoie le premier IBAN en clair trouvé, ou None (hors garde de contrat)."""
+    match = IBAN_RE.search(text)
+    return match.group(0) if match else None
 
 
 def contains_cleartext_pii(text: str) -> str | None:

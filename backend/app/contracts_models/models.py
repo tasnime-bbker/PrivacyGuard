@@ -193,6 +193,16 @@ class Finding(BaseModel):
         return value
 
 
+# FORMAT RÉEL DES JETONS — fixé par `app.masking.masking._token_for` :
+#   <USER_{TYPE}>      premier identifiant de l'utilisateur   (ex. <USER_EMAIL>)
+#   <USER_{TYPE}_{n}>  identifiants suivants, n ≥ 2           (ex. <USER_EMAIL_2>)
+#   <OTHER_{TYPE}_{n}> tiers, n ≥ 1                           (ex. <OTHER_PERSON_1>)
+# avec TYPE ∈ PERSON, EMAIL, PHONE, HANDLE, IBAN, ADDRESS. La politique de la
+# passerelle LLM (ADR-0009) refuse tout jeton hors de ce format.
+# L'exemple « [EMAIL_1] » de la docstring ci-dessous est PÉRIMÉ. La docstring est
+# exportée dans contracts/jsonschema/masked_document.v1.json (champ description) :
+# la corriger modifie un contrat à trois propriétaires — changement proposé à A et
+# C, non appliqué ici.
 class MaskedDocument(BaseModel):
     """Document masqué prêt à être envoyé au modèle.
 

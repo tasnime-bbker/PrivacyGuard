@@ -1,6 +1,6 @@
 # ADR-0004 — Interface de la passerelle LLM et écart au squelette
 
-- **Statut :** Proposé
+- **Statut :** Proposé — la défense contre l'injection est désormais décidée en [ADR-0009](0009-politique-de-la-passerelle-llm.md) (voir la note du 2026-12-07 en fin de document)
 - **Date :** 2026-12-04 (révisé le 2026-12-05 : ajout du paramètre `reprise`)
 - **Décideurs :** membre B, à valider par A (chemin sensible, deux approbations)
 - **Membre porteur :** B
@@ -65,3 +65,24 @@ Ce traitement relèvera du chantier **B2** : **délimiteurs** encadrant le conte
 ## Suivi
 
 La passerelle sera reconfrontée aux chiffres de performance d'ADR-0002 lors des mesures de la semaine 13 (chantier B8). Si B2 déplace la frontière entre « valider » et « se défendre », cet ADR sera mis à jour.
+
+## Note du 2026-12-07 — la défense d'injection relève désormais de B0 (ADR-0009)
+
+La « limite assumée et datée » ci-dessus est levée. La défense contre l'injection
+de prompt a été traitée dans la passerelle même (chantier **B0**), et non
+seulement dans B2, par une politique de forme appliquée à chaque appel :
+- jetons et PII de forme fixe contrôlés en entrée ;
+- structure des délimiteurs vérifiée ;
+- URL et PII refusées en sortie ;
+- longueurs bornées ;
+- aucun outil transmis.
+
+B2 garde sa part : la consigne système, et le gabarit qui délimite la donnée et la
+neutralise avant insertion.
+
+L'interface décrite ici reste valable. Les nouveaux paramètres de
+`interroger_modele` et `interroger_modele_valide` (`destination`, `utilisateur`,
+`consentement`, `limites`, `sur_consommation`) sont **additifs**, et leurs
+défauts conservent le comportement d'origine pour tout appel conforme.
+Décision, limites connues et résultats mesurés :
+[ADR-0009](0009-politique-de-la-passerelle-llm.md).
