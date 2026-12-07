@@ -45,7 +45,7 @@ def test_phishing_message(masqueur, faux_modele, fabrique_sortie, phishing_fr) -
         S.demande_identifiants, S.usurpation, S.urgence, S.url_non_chiffree]
     assert verdict.linguistic_status == "ok"
     assert verdict.technical_status == "ok"
-    assert verdict.bareme_version == "v1"
+    assert verdict.bareme_version == "v2"  # barème du produit par défaut
     assert verdict.model is not None
     assert R.ne_pas_cliquer in verdict.recommendations
     assert R.changer_mot_de_passe in verdict.already_clicked
@@ -84,7 +84,7 @@ def test_user_identifiers_are_masked_and_correlated(
     prompt = faux_modele.appels[0]["prompt"]
     assert "Lina Testeur" not in prompt and "<USER_PERSON>" in prompt
     assert [(m.finding_id, m.identifier_type) for m in verdict.exposure] == [("f-1", "PHONE")]
-    assert verdict.score == 0  # l'exposition n'apporte aucun point (barème v1)
+    assert verdict.score == 0  # l'exposition n'apporte aucun point (tous barèmes)
 
 
 def test_masking_failure_never_calls_model(faux_modele, phishing_fr) -> None:
@@ -179,6 +179,34 @@ def test_v2_template_and_bareme_score_new_signals(masqueur, fabrique_modele, leg
     assert verdict.bareme_version == "v2"
     assert [s.name for s in verdict.signals] == [S.demande_paiement, S.promesse_irrealiste]
     assert verdict.score == 55 and verdict.level is Severity.high
+
+
+def test_engine_defaults_are_v2_template_and_bareme(masqueur, faux_modele, legitime_fr) -> None:
+    # « Le produit doit être ce qu'on mesure » : gabarit v2 + barème v2 par défaut.
+    from app.fraud import CONFIG_V2, SortieLinguistiqueV2
+
+    verdict = _analyser(MessageSuspect(legitime_fr), masqueur, faux_modele)
+    appel = faux_modele.appels[0]
+    assert appel["schema"] is SortieLinguistiqueV2
+    assert appel["systeme"] == CONFIG_V2.systeme
+    assert appel["delai_s"] == 27.0
+    assert verdict.bareme_version == "v2"
+
+
+@pytest.mark.parametrize("version", ["v1", "v1.1"])
+def test_v1_template_and_older_baremes_stay_available(
+    masqueur, fabrique_modele, fabrique_sortie, phishing_fr, version
+) -> None:
+    from app.fraud import BAREMES, CONFIG_V1, SortieLinguistique
+
+    modele = fabrique_modele(sortie=fabrique_sortie(SortieLinguistique, demande_paiement=True,
+                                                    urgence=True))
+    verdict = _analyser(MessageSuspect(phishing_fr), masqueur, modele,
+                        gabarit=CONFIG_V1, bareme=BAREMES[version])
+    assert modele.appels[0]["schema"] is SortieLinguistique
+    assert modele.appels[0]["systeme"] == CONFIG_V1.systeme
+    assert verdict.bareme_version == version
+    assert verdict.score == {"v1": 25 + 15, "v1.1": 35 + 15}[version]
 
 
 def test_unsupported_kind_rejected() -> None:

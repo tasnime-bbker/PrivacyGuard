@@ -49,8 +49,9 @@ if str(ROOT / "backend") not in sys.path:
 
 from app.contracts_models import FraudSignalName  # noqa: E402
 from app.fraud import (  # noqa: E402
-    BAREME_FRAUDE_V1,
+    BAREME_DEFAUT,
     BAREMES,
+    CONFIG_DEFAUT,
     CONFIGS,
     BaremeFraude,
     ConfigLinguistique,
@@ -67,6 +68,8 @@ from app.llm_gateway import (  # noqa: E402
 )
 
 DATASET = ROOT / "eval" / "datasets" / "fraude_v1.json"
+# Rapports antérieurs au champ `delai_modele_s` : mesurés avec l'ancien délai du moteur.
+DELAI_HISTORIQUE_S = 20.0
 OUT_DEFAUT = ROOT / "eval" / "reports" / "resultats_fraude_v1"
 SPLITS = ("calibrage", "test")
 BUDGET_MS = 30_000  # NFR-06
@@ -158,7 +161,7 @@ def charger(chemin: Path = DATASET) -> tuple[dict, bytes]:
 
 # --- Mesure ------------------------------------------------------------------------
 def mesurer(cas_liste: list[dict], *, analyser: Callable = analyser_message,
-            options: dict | None = None, bareme: BaremeFraude = BAREME_FRAUDE_V1) -> list[dict]:
+            options: dict | None = None, bareme: BaremeFraude = BAREME_DEFAUT) -> list[dict]:
     """Une ligne de MÉTADONNÉES par cas ; aucun texte n'en sort."""
     options = options or {}
     lignes = []
@@ -280,7 +283,7 @@ def rapport_md(meta: dict, r: dict) -> str:
         + (" (arbre modifié)" if meta["commit"]["arbre_modifie"] else ""),
         f"- **Modèle** : {meta['modele']} — **gabarit** {meta.get('gabarit', 'v1')} — "
         f"**barème** {meta['bareme']} — délai du modèle "
-        f"{meta.get('delai_modele_s', DELAI_LINGUISTIQUE_S):g} s "
+        f"{meta.get('delai_modele_s', DELAI_HISTORIQUE_S):g} s "
         f"(fraude si score ≥ {meta['seuil_fraude']})",
         f"- **Jeu** : `fraude_v1.json` (sha256 `{meta['jeu_sha256'][:12]}…`), "
         f"{g['n']} cas" + (f", essai limité à {meta['limite']}" if meta["limite"] else ""),
@@ -332,8 +335,8 @@ def main(argv: list[str] | None = None, *, options_analyse: dict | None = None,
     parser.add_argument("--modele", default=MODELE_DEFAUT)
     parser.add_argument("--jeu", type=Path, default=DATASET)
     parser.add_argument("--force", action="store_true", help="autorise l'écrasement d'un rapport")
-    parser.add_argument("--bareme", choices=sorted(BAREMES), default=BAREME_FRAUDE_V1.version)
-    parser.add_argument("--gabarit", choices=sorted(CONFIGS), default="v1",
+    parser.add_argument("--bareme", choices=sorted(BAREMES), default=BAREME_DEFAUT.version)
+    parser.add_argument("--gabarit", choices=sorted(CONFIGS), default=CONFIG_DEFAUT.version,
                         help="gabarit de l'analyse linguistique (fraude_vN.txt)")
     parser.add_argument("--delai-modele", type=float, default=DELAI_LINGUISTIQUE_S,
                         help="délai de l'appel au modèle en secondes (défaut : celui du moteur)")
@@ -368,7 +371,7 @@ def main(argv: list[str] | None = None, *, options_analyse: dict | None = None,
         lignes = rescorer(source["cas"], bareme)
         meta.update(modele=source["meta"]["modele"], limite=source["meta"]["limite"],
                     gabarit=source["meta"].get("gabarit", "v1"),
-                    delai_modele_s=source["meta"].get("delai_modele_s", DELAI_LINGUISTIQUE_S),
+                    delai_modele_s=source["meta"].get("delai_modele_s", DELAI_HISTORIQUE_S),
                     source={"rapport": args.rescorer.name,
                             "sha256": hashlib.sha256(brut_source).hexdigest(),
                             "bareme": source["meta"]["bareme"],

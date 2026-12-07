@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.fraud import InspecteurFixe, SignauxTechniques
+from app.fraud import BAREME_FRAUDE_V1, InspecteurFixe, SignauxTechniques
 
 RACINE = Path(__file__).resolve().parents[4]
 
@@ -92,7 +92,8 @@ def test_main_writes_reports_without_text(
     assert len(modele.appels) == 6
     rapport = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
     assert rapport["meta"]["split"] == "calibrage"
-    assert rapport["meta"]["bareme"] == "v1"
+    assert (rapport["meta"]["bareme"], rapport["meta"]["gabarit"]) == ("v2", "v2")
+    assert rapport["meta"]["delai_modele_s"] == 27.0
     assert rapport["resultats"]["global"]["n"] == 6
     # Toujours 55 points (identifiants + paiement) → tout prédit fraude, rappel = 1.
     assert rapport["resultats"]["global"]["rappel"] in (1.0, None)
@@ -146,7 +147,7 @@ def test_report_names_keep_version_dots(mf) -> None:
 def test_rescore_with_same_bareme_is_identity(mf) -> None:
     source = [_ligne("fraude", "fraude", score=55, niveau="high",
                      signaux=["demande_identifiants", "demande_paiement"])]
-    assert mf.rescorer(source, mf.BAREME_FRAUDE_V1) == source
+    assert mf.rescorer(source, BAREME_FRAUDE_V1) == source
 
 
 def test_rescore_with_other_bareme_changes_decision(mf) -> None:
@@ -154,9 +155,9 @@ def test_rescore_with_other_bareme_changes_decision(mf) -> None:
 
     from app.contracts_models import FraudSignalName
 
-    points = dict(mf.BAREME_FRAUDE_V1.points)
+    points = dict(BAREME_FRAUDE_V1.points)
     points[FraudSignalName.demande_paiement] = 50
-    autre = replace(mf.BAREME_FRAUDE_V1, version="essai", points=points)
+    autre = replace(BAREME_FRAUDE_V1, version="essai", points=points)
     source = [_ligne("fraude", "legitime", score=25, signaux=["demande_paiement"])]
     (ligne,) = mf.rescorer(source, autre)
     assert (ligne["score"], ligne["niveau"], ligne["predit"]) == (50, "high", "fraude")
@@ -233,4 +234,38 @@ def test_model_delay_option_is_passed_and_recorded(
 def test_default_model_delay_is_the_engine_one(mf) -> None:
     from app.fraud.linguistique import DELAI_LINGUISTIQUE_S
 
-    assert DELAI_LINGUISTIQUE_S == 20.0  # inchangé : paramètre produit (NFR-06)
+    assert DELAI_LINGUISTIQUE_S == 27.0  # paramètre produit, fixé par le budget NFR-06
+
+
+def test_default_report_name_is_the_preregistered_one(
+    mf, tmp_path, masqueur, fabrique_modele, fabrique_sortie, monkeypatch
+) -> None:
+    # Sans --gabarit ni --bareme : nom attendu par le pré-enregistrement du test.
+    monkeypatch.setattr(mf, "OUT_DEFAUT", tmp_path / "resultats_fraude_v1")
+    options, _ = _options(masqueur, fabrique_modele, fabrique_sortie)
+    mf.main(["--split", "calibrage", "--limite", "1"], options_analyse=options)
+    attendu = tmp_path / "resultats_fraude_v1_calibrage_bareme_v2_gabarit_v2.json"
+    meta = json.loads(attendu.read_text(encoding="utf-8"))["meta"]
+    assert (meta["gabarit"], meta["bareme"], meta["delai_modele_s"]) == ("v2", "v2", 27.0)
+
+
+def test_v1_measurement_stays_available(
+    mf, tmp_path, masqueur, fabrique_modele, fabrique_sortie
+) -> None:
+    from app.fraud import SortieLinguistique
+
+    modele = fabrique_modele(sortie=fabrique_sortie(SortieLinguistique,
+                                                    demande_identifiants=True,
+                                                    demande_paiement=True))
+    options = {"masqueur": masqueur, "interroger": modele,
+               "inspecteur": InspecteurFixe(SignauxTechniques(statut="ok"))}
+    out = tmp_path / "v1"
+    mf.main(["--split", "calibrage", "--limite", "2", "--gabarit", "v1", "--bareme", "v1",
+             "--out", str(out)], options_analyse=options)
+    rapport = json.loads(mf._fichier(out, ".json").read_text(encoding="utf-8"))
+    assert (rapport["meta"]["gabarit"], rapport["meta"]["bareme"]) == ("v1", "v1")
+    assert all(c["score"] == 55 and c["linguistique"] == "ok" for c in rapport["cas"])
+
+
+def test_legacy_report_without_delay_shows_old_delay(mf) -> None:
+    assert mf.DELAI_HISTORIQUE_S == 20.0

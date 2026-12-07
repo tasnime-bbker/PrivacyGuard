@@ -38,9 +38,11 @@ _MARQUEUR_TEXTE = "{{texte}}"
 _MARQUEUR_SYSTEME = "@@SYSTEME@@"
 _MARQUEUR_UTILISATEUR = "@@UTILISATEUR@@"
 
-# Délai de l'appel, SANS reprise : médiane mesurée ≈ 9 s, p95 ≈ 10 s (intégration
-# v2). 20 s + 5 s de safe_inspect EN PARALLÈLE + masquage restent sous 30 s (NFR-06).
-DELAI_LINGUISTIQUE_S = 20.0
+# Délai de l'appel, SANS reprise, fixé par le BUDGET NFR-06 (< 30 s de bout en bout) :
+# 30 s − 27 s laissent 3 s au masquage, à l'extraction et au barème ; safe_inspect
+# (5 s au plus) tourne EN PARALLÈLE de l'appel et ne s'ajoute pas. Le gabarit v2 sur CPU
+# a un p95 mesuré ≈ 24,7 s sur le calibrage (délai 60 s) : 20 s coupait trop d'appels.
+DELAI_LINGUISTIQUE_S = 27.0
 
 # Marqueur des liens : minuscules et crochets, il n'a PAS la forme d'un jeton
 # (`<MAJ_...>`) et passe donc la politique d'entrée de la passerelle.
@@ -132,6 +134,8 @@ CONFIG_V1 = ConfigLinguistique.charger("v1", GABARIT, SortieLinguistique)
 CONFIG_V2 = ConfigLinguistique.charger(
     "v2", Path(__file__).parent / "gabarits" / "fraude_v2.txt", SortieLinguistiqueV2)
 CONFIGS = {CONFIG_V1.version: CONFIG_V1, CONFIG_V2.version: CONFIG_V2}
+# Gabarit du produit : celui qui est mesuré (ADR-0010). v1 reste disponible et testé.
+CONFIG_DEFAUT = CONFIG_V2
 
 # Noms historiques (gabarit v1), conservés pour les appelants existants.
 SYSTEME = CONFIG_V1.systeme
@@ -146,7 +150,7 @@ def analyser_texte(
     modele: str = MODELE_DEFAUT,
     delai_s: float = DELAI_LINGUISTIQUE_S,
     interroger: Interrogateur = interroger_modele_valide,
-    config: ConfigLinguistique = CONFIG_V1,
+    config: ConfigLinguistique = CONFIG_DEFAUT,
 ) -> ResultatLinguistique:
     """Un seul appel au modèle ; toute erreur donne un statut, jamais un signal inventé."""
     prompt, tronque = config.construire_prompt(texte_masque)

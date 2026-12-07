@@ -38,7 +38,7 @@ from app.llm_gateway import MODELE_DEFAUT, interroger_modele_valide
 from . import bareme as _bareme
 from .exposition import AUCUNE_EXPOSITION, SourceExposition, correler
 from .linguistique import (
-    CONFIG_V1,
+    CONFIG_DEFAUT,
     DELAI_LINGUISTIQUE_S,
     ConfigLinguistique,
     Interrogateur,
@@ -126,8 +126,8 @@ def analyser_message(
     exposition: SourceExposition = AUCUNE_EXPOSITION,
     modele: str = MODELE_DEFAUT,
     delai_modele_s: float = DELAI_LINGUISTIQUE_S,
-    bareme: _bareme.BaremeFraude = _bareme.BAREME_FRAUDE_V1,
-    gabarit: ConfigLinguistique = CONFIG_V1,
+    bareme: _bareme.BaremeFraude = _bareme.BAREME_DEFAUT,
+    gabarit: ConfigLinguistique = CONFIG_DEFAUT,
     horloge: Callable[[], float] = time.monotonic,
     maintenant: Callable[[], datetime] = lambda: datetime.now(UTC),
     analysis_id: str | None = None,

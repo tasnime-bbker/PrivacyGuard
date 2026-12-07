@@ -24,7 +24,7 @@ from app.contracts_models import (
     Severity,
     sha256_hex,
 )
-from app.fraud.linguistique import SortieLinguistique
+from app.fraud.linguistique import CONFIG_DEFAUT, SortieLinguistique
 
 _EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 _TEL = re.compile(r"\+?\d(?:[\s.\-]?\d){6,}")
@@ -57,10 +57,12 @@ class FauxModele:
         return self.sortie
 
 
-def sortie(**vrais: bool) -> SortieLinguistique:
-    valeurs = dict.fromkeys(SortieLinguistique.model_fields, False)
+def sortie(schema: type[SortieLinguistique] = CONFIG_DEFAUT.schema,
+           **vrais: bool) -> SortieLinguistique:
+    """Sortie simulée du schéma du gabarit par défaut (v2), ou du schéma demandé."""
+    valeurs = dict.fromkeys(schema.model_fields, False)
     valeurs.update(vrais)
-    return SortieLinguistique(**valeurs)
+    return schema(**valeurs)
 
 
 def trouvaille(

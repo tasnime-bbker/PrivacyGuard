@@ -19,9 +19,12 @@
   `--split calibrage|test` obligatoire (le test se mesure une seule fois), `--limite N`
   pour un essai, refus d'écraser sans `--force`. Rapport sans aucun texte de cas.
   Contient aussi `decoupage_stratifie`, qui a produit le champ `split` du jeu.
-  `--bareme v1|v1.1` choisit le barème. `--rescorer <rapport.json>` rejoue un barème
+  `--bareme v1|v1.1|v2` choisit le barème. `--rescorer <rapport.json>` rejoue un barème
   sur les signaux déjà relevés par un rapport de la même partie, sans appel au
   modèle. Un appel de préchauffage précède toute mesure réelle.
-  `--gabarit v1|v2` choisit le gabarit de l'analyse linguistique. `--delai-modele S`
+  `--gabarit v1|v2` choisit le gabarit de l'analyse linguistique. Par défaut, le script
+  mesure la configuration du produit : gabarit v2, barème v2. `--delai-modele S`
   fixe le délai de l'appel au modèle pour la mesure ; par défaut, c'est le délai du
-  moteur (20 s). Le rapport enregistre le gabarit, le barème et le délai utilisés.
+  moteur (27 s). Le rapport enregistre le gabarit, le barème et le délai utilisés.
+  La mesure unique de la partie `test` suit le pré-enregistrement
+  [`../reports/preenregistrement_fraude_v1_test.md`](../reports/preenregistrement_fraude_v1_test.md).

@@ -95,6 +95,8 @@ BAREMES: Mapping[str, BaremeFraude] = MappingProxyType({
     BAREME_FRAUDE_V1_1.version: BAREME_FRAUDE_V1_1,
     BAREME_FRAUDE_V2.version: BAREME_FRAUDE_V2,
 })
+# Barème du produit : celui qui est mesuré (ADR-0010). v1 et v1.1 restent disponibles.
+BAREME_DEFAUT = BAREME_FRAUDE_V2
 
 # Phrases d'explication FIGÉES, une par signal, sans aucune donnée du message.
 EXPLICATIONS: Mapping[FraudSignalName, str] = MappingProxyType({
@@ -124,7 +126,7 @@ def famille(signal: FraudSignalName) -> str:
 
 
 def signaux_notes(
-    releves: Iterable[FraudSignalName], bareme: BaremeFraude = BAREME_FRAUDE_V1
+    releves: Iterable[FraudSignalName], bareme: BaremeFraude = BAREME_DEFAUT
 ) -> list[FraudSignal]:
     """Signaux du contrat, chacun avec ses points, dans l'ordre du barème."""
     presents = set(releves)
@@ -139,7 +141,7 @@ def score(signaux: Iterable[FraudSignal]) -> int:
     return min(100, sum(signal.points for signal in signaux))
 
 
-def niveau(valeur: int, bareme: BaremeFraude = BAREME_FRAUDE_V1) -> Severity:
+def niveau(valeur: int, bareme: BaremeFraude = BAREME_DEFAUT) -> Severity:
     if valeur >= bareme.seuil_critical:
         return Severity.critical
     if valeur >= bareme.seuil_high:
@@ -149,6 +151,6 @@ def niveau(valeur: int, bareme: BaremeFraude = BAREME_FRAUDE_V1) -> Severity:
     return Severity.low
 
 
-def est_fraude(valeur: int, bareme: BaremeFraude = BAREME_FRAUDE_V1) -> bool:
+def est_fraude(valeur: int, bareme: BaremeFraude = BAREME_DEFAUT) -> bool:
     """Décision binaire de l'évaluation (FR-D13)."""
     return valeur >= bareme.seuil_fraude

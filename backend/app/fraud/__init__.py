@@ -6,6 +6,7 @@ et ADR-0010. Propriétaire : B.
 """
 
 from .bareme import (
+    BAREME_DEFAUT,
     BAREME_FRAUDE_V1,
     BAREME_FRAUDE_V1_1,
     BAREME_FRAUDE_V2,
@@ -16,6 +17,7 @@ from .bareme import (
 )
 from .exposition import AUCUNE_EXPOSITION, ExpositionFixe, SourceExposition, correler
 from .linguistique import (
+    CONFIG_DEFAUT,
     CONFIG_V1,
     CONFIG_V2,
     CONFIGS,
@@ -37,11 +39,13 @@ from .technique import (
 
 __all__ = [
     "AUCUNE_EXPOSITION",
+    "BAREME_DEFAUT",
     "BAREME_FRAUDE_V1",
     "BAREME_FRAUDE_V1_1",
     "BAREME_FRAUDE_V2",
     "BAREMES",
     "CONFIGS",
+    "CONFIG_DEFAUT",
     "CONFIG_V1",
     "CONFIG_V2",
     "EXPLICATIONS",

@@ -93,9 +93,9 @@ def test_single_call_with_strict_options(faux_modele, fabrique_sortie) -> None:
                               modele="m-test", delai_s=7.0)
     assert len(faux_modele.appels) == 1
     appel = faux_modele.appels[0]
-    assert appel["schema"] is SortieLinguistique
+    assert appel["schema"] is SortieLinguistiqueV2  # gabarit du produit : v2
     assert appel["reprise"] is False
-    assert appel["systeme"] == SYSTEME
+    assert appel["systeme"] == CONFIG_V2.systeme
     assert appel["modele"] == "m-test"
     assert appel["delai_s"] == 7.0
     assert resultat.statut == "ok"
@@ -193,9 +193,29 @@ def test_v2_call_uses_v2_schema_and_maps_new_signals(fabrique_modele) -> None:
 
 
 def test_output_of_wrong_version_is_rejected(fabrique_modele, fabrique_sortie) -> None:
-    modele = fabrique_modele(sortie=fabrique_sortie(urgence=True))  # sortie v1
+    modele = fabrique_modele(sortie=fabrique_sortie(SortieLinguistique, urgence=True))
     resultat = analyser_texte("texte", interroger=modele, config=CONFIG_V2)
     assert resultat.statut == "unavailable" and resultat.signaux == frozenset()
+    modele = fabrique_modele(sortie=fabrique_sortie(urgence=True))  # sortie v2
+    resultat = analyser_texte("texte", interroger=modele, config=CONFIG_V1)
+    assert resultat.statut == "unavailable" and resultat.signaux == frozenset()
+
+
+def test_v1_config_still_usable(fabrique_modele, fabrique_sortie) -> None:
+    modele = fabrique_modele(sortie=fabrique_sortie(SortieLinguistique, usurpation=True))
+    resultat = analyser_texte("texte", interroger=modele, config=CONFIG_V1)
+    assert modele.appels[0]["schema"] is SortieLinguistique
+    assert modele.appels[0]["systeme"] == SYSTEME  # noms historiques = gabarit v1
+    assert resultat.statut == "ok" and resultat.signaux == {S.usurpation}
+
+
+def test_default_delay_fits_nfr06_budget() -> None:
+    # 27 s d'appel + 3 s de marge (masquage, extraction, barème) ; safe_inspect en parallèle.
+    from app.fraud.linguistique import DELAI_LINGUISTIQUE_S
+    from app.fraud.technique import DELAI_INSPECTION_S
+
+    assert DELAI_LINGUISTIQUE_S == 27.0
+    assert DELAI_INSPECTION_S < DELAI_LINGUISTIQUE_S < 30.0
 
 
 def test_long_text_is_truncated_within_gateway_limit() -> None:
