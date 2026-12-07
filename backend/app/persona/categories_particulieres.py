@@ -23,6 +23,8 @@ ni le contenu ni même la catégorie.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import unicodedata
 from collections.abc import Mapping
@@ -35,6 +37,11 @@ from app.contracts_models import Finding
 
 if TYPE_CHECKING:
     from .domaines import ClassementDomaines
+
+
+# Version GELÉE du lexique, des exceptions et des domaines bloqués (B4 Phase 2). Toute
+# modification crée une nouvelle version : un test garde l'empreinte de lexique-v1.
+LEXIQUE_VERSION = "lexique-v1"
 
 
 class CategorieParticuliere(StrEnum):
@@ -287,3 +294,20 @@ def detecter_trouvaille(
         return detection
     categorie = detecter_texte(finding.masked_excerpt)
     return Detection(categorie, Couche.terme) if categorie else None
+
+
+def empreinte_lexique() -> str:
+    """SHA-256 du lexique, des exceptions et des domaines bloqués (forme JSON canonique)."""
+    from .domaines import CLASSEMENT_DEFAUT  # import tardif : domaines importe ce module
+
+    bloques = {domaine: classe.categorie.value
+               for domaine, classe in CLASSEMENT_DEFAUT.table.items()
+               if classe.categorie is not None}
+    contenu = {
+        "lexique": {c.value: {langue: list(termes) for langue, termes in langues.items()}
+                    for c, langues in LEXIQUE.items()},
+        "exceptions": list(EXCEPTIONS),
+        "domaines_bloques": bloques,
+    }
+    canonique = json.dumps(contenu, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonique.encode("utf-8")).hexdigest()
