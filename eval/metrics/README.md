@@ -47,3 +47,13 @@
   Mesure v2 : `python eval/metrics/mesure_persona.py --regles v2 --redteam eval/datasets/persona_redteam_v2.json`,
   selon [`../reports/preenregistrement_persona_v2.md`](../reports/preenregistrement_persona_v2.md).
   Rapports écrits en fins de ligne LF.
+- **`preparer_risque_v1.py`** — score d'exposition (B5) : génère `risque_profils_v1.json`
+  (`jeu`) et écrit hors du dépôt les feuilles d'annotation (`feuilles`, dans `%TEMP%`
+  par défaut) : 120 paires « qui est le plus exposé ? », la première action de chaque
+  profil, et 30 paires pour un second annotateur. Graine fixe ; n'appelle **jamais**
+  le moteur ; descriptions sans facteur du barème ni score.
+- **`mesure_risque.py`** — mesure du score d'exposition contre l'annotation humaine :
+  accord par paires (et sans les « égal »), tau-b de Kendall, première action top-1
+  et top-3, kappa de Cohen entre annotateurs. `--split calibrage|test` obligatoire,
+  refus d'écraser un rapport sans `--force`. Rapport sans aucun texte de profil.
+  **Pas encore lancé** : la mesure attend l'annotation committée.

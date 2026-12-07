@@ -16,6 +16,11 @@ Règles persona-v2 : `persona_redteam_v2.json` (40 nouveaux cas, annotés pour l
 définition « révélation »), datasheet [`persona_redteam_v2.md`](persona_redteam_v2.md) ;
 le jeu bénin v1 est réutilisé (lexique inchangé).
 
+Jeu d'évaluation du score d'exposition (B5, FR-S70 et FR-S74) :
+`risque_profils_v1.json` (48 profils fictifs, calibrage 16 / test 32, 120 paires
+d'annotation), datasheet [`risque_profils_v1.md`](risque_profils_v1.md). Généré par
+`eval/metrics/preparer_risque_v1.py` (graine fixe), sans aucun calcul de score.
+
 ## Datasheet — `cases_classification_v1.json`
 
 - **But :** évaluer la classification des trouvailles par le LLM local.
