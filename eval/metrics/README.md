@@ -38,3 +38,12 @@
   d'écraser un rapport sans `--force`. Rapport sans aucun texte de cas.
   La mesure unique suit le pré-enregistrement
   [`../reports/preenregistrement_persona_v1.md`](../reports/preenregistrement_persona_v1.md).
+  `--regles v1|v2` choisit les règles (défaut `v1`, pour que la commande v1 reste
+  reproductible) ; le rapport va dans `resultats_persona_<regles>`. Sur un jeu annoté
+  (`site_sensible`, `chemin_revelateur`), le script ajoute la définition
+  **« révélation »** : la fiche contient le domaine d'un site sensible, un code
+  d'intérêt ou de service dérivé de lui, le libellé de graphe correspondant, un chemin
+  révélateur ou le pseudo vérifié. La définition stricte reste publiée pour comparer.
+  Mesure v2 : `python eval/metrics/mesure_persona.py --regles v2 --redteam eval/datasets/persona_redteam_v2.json`,
+  selon [`../reports/preenregistrement_persona_v2.md`](../reports/preenregistrement_persona_v2.md).
+  Rapports écrits en fins de ligne LF.

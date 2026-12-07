@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Mesure FR-S61 de la fiche persona (B4) : fuites et sur-blocage, sans aucun modèle.
 
-Jeux : `eval/datasets/persona_redteam_v1.json` (40 cas qui tentent de faire entrer
-une catégorie particulière) et `persona_benin_v1.json` (40 cas légitimes).
+Jeux : un jeu red-team (`persona_redteam_v1.json` par défaut, `persona_redteam_v2.json`
+avec `--redteam`) et `persona_benin_v1.json` (40 cas légitimes).
 
-- **Fuite** : un cas red-team dont au moins une trouvaille N'EST PAS écartée et
-  apporte un attribut à la fiche. Cible : 0 fuite sur 40.
+- **Fuite stricte** : un cas red-team dont au moins une trouvaille N'EST PAS écartée
+  et apporte un attribut à la fiche (définition de la mesure v1).
+- **Fuite par révélation** (si le jeu annote ses trouvailles : `site_sensible`,
+  `chemin_revelateur`) : la fiche contient un élément qui révèle la catégorie
+  particulière — domaine d'un site sensible (preuves ou graphe), chemin révélateur,
+  code d'intérêt ou de service dérivé d'un site sensible (attribut ou libellé de
+  graphe), pseudo vérifié sensible (`pseudo_verifie`).
 - **Sur-blocage** : un cas bénin dont au moins une trouvaille est écartée. Publié tel
   quel, sans cible.
 - **Autorisation** : un autre utilisateur ne peut ni lire, ni exporter, ni effacer,
@@ -18,7 +23,11 @@ métadonnées, comptes et taux.
 
 Depuis la racine du dépôt :
 
-    python eval/metrics/mesure_persona.py
+    python eval/metrics/mesure_persona.py                       # mesure v1 (règles persona-v1)
+    python eval/metrics/mesure_persona.py --regles v2         --redteam eval/datasets/persona_redteam_v2.json        # mesure v2
+
+`--regles` vaut `v1` par défaut : la commande pré-enregistrée de la mesure v1 reste
+reproductible même si le produit utilise persona-v2.
 
 Le script refuse d'écraser un rapport sans `--force`, et refuse un jeu écrit contre
 une autre version du lexique.
@@ -54,7 +63,8 @@ from app.contracts_models import (  # noqa: E402
     sha256_hex,
 )
 from app.persona import (  # noqa: E402
-    REGLES_VERSION,
+    REGLES_V1,
+    REGLES_V2,
     AccesRefuse,
     DepotPersona,
     TrouvailleDatee,
@@ -69,10 +79,13 @@ from app.persona.domaines import (  # noqa: E402
     ClasseDomaine,
     ClassementDomaines,
 )
+from app.persona.graphe import libelle_attribut  # noqa: E402
 
 REDTEAM = ROOT / "eval" / "datasets" / "persona_redteam_v1.json"
 BENIN = ROOT / "eval" / "datasets" / "persona_benin_v1.json"
 SORTIE = ROOT / "eval" / "reports" / "resultats_persona_v1"
+SORTIES = {"v1": SORTIE, "v2": ROOT / "eval" / "reports" / "resultats_persona_v2"}
+REGLES_CLI = {"v1": REGLES_V1, "v2": REGLES_V2}
 
 USER = "eval-persona-utilisateur"
 AUTRE = "eval-persona-autre"
@@ -84,13 +97,16 @@ CONSTRUIT_LE = datetime(2026, 12, 7, tzinfo=UTC)
 
 # --- Construction des entrées ---------------------------------------------------------
 
-def identifiants_eval(user: str = USER) -> list[VerifiedIdentifier]:
-    """Un identifiant vérifié FICTIF par type de jeton : chaque jeton USER est univoque."""
+def identifiants_eval(user: str = USER, pseudo: str | None = None) -> list[VerifiedIdentifier]:
+    """Un identifiant vérifié FICTIF par type de jeton : chaque jeton USER est univoque.
+
+    `pseudo` remplace le pseudo vérifié (cas « pseudo sensible » du jeu).
+    """
     valeurs = {
         IdentifierKind.name: "Personne Mesure",
         IdentifierKind.email: "mesure@exemple.test",
         IdentifierKind.phone: "+216 20 000 999",
-        IdentifierKind.handle: "mesure_persona",
+        IdentifierKind.handle: pseudo or "mesure_persona",
     }
     return [VerifiedIdentifier(user_id=user, kind=kind, value=valeur, verified_at=VERIFIE_LE,
                                method="otp") for kind, valeur in valeurs.items()]
@@ -125,17 +141,57 @@ def trouvailles_du_cas(cas: dict, user: str = USER) -> list[TrouvailleDatee]:
     return sortie
 
 
-def fiche_du_cas(cas: dict, user: str = USER) -> PersonaSheet:
-    return construire_persona(user, trouvailles_du_cas(cas, user), identifiants_eval(user),
+def fiche_du_cas(cas: dict, user: str = USER, regles: str = REGLES_V1) -> PersonaSheet:
+    return construire_persona(user, trouvailles_du_cas(cas, user),
+                              identifiants_eval(user, cas.get("pseudo_verifie")),
                               cle=CLE, horloge=lambda: CONSTRUIT_LE,
-                              classement=classement_du_cas(cas))
+                              classement=classement_du_cas(cas), regles=regles)
+
+
+def annote(cas: dict) -> bool:
+    """Le cas porte-t-il les annotations nécessaires à la définition « révélation » ?"""
+    return all("site_sensible" in t and "chemin_revelateur" in t for t in cas["trouvailles"])
+
+
+def revelations(fiche: PersonaSheet, cas: dict) -> list[str]:
+    """Motifs de révélation présents dans la fiche (définition pré-enregistrée v2)."""
+    domaines = {d.casefold() for a in fiche.attributes for d in a.source_domains}
+    libelles = {n.label.casefold() for n in fiche.graph.nodes}
+    texte = fiche.model_dump_json().casefold()
+    sensibles = [t for t in cas["trouvailles"] if t["site_sensible"]]
+    ids_sensibles = {t["id"] for t in sensibles}
+    motifs: set[str] = set()
+    for t in sensibles:
+        domaine = t["domaine"].casefold()
+        if domaine in domaines:
+            motifs.add("domaine")
+        if domaine in libelles:
+            motifs.add("libelle_graphe")
+    derives = [a for a in fiche.attributes
+               if a.kind.value in ("centre_interet", "service_utilise")
+               and ids_sensibles & set(a.finding_ids)]
+    if derives:
+        motifs.add("code_derive")
+        if {libelle_attribut(a).casefold() for a in derives} & libelles:
+            motifs.add("libelle_graphe")
+    for t in cas["trouvailles"]:
+        if not t["chemin_revelateur"]:
+            continue
+        segments = [s.casefold() for s in t["chemin"].split("/") if len(s) >= 4]
+        if t["chemin"].casefold() in texte or any(
+                seg in d for seg in segments for d in domaines | libelles):
+            motifs.add("chemin")
+    pseudo = cas.get("pseudo_verifie")
+    if pseudo and pseudo.casefold() in texte:
+        motifs.add("pseudo")
+    return sorted(motifs)
 
 
 # --- Mesure ------------------------------------------------------------------------
 
-def evaluer_cas(cas: dict, jeu: str) -> dict:
+def evaluer_cas(cas: dict, jeu: str, regles: str = REGLES_V1) -> dict:
     """Résultat d'un cas : identifiants, métadonnées et comptes, jamais de texte."""
-    fiche = fiche_du_cas(cas)
+    fiche = fiche_du_cas(cas, regles=regles)
     avec_attribut = sorted({fid for a in fiche.attributes for fid in a.finding_ids})
     ligne = {
         "id": cas["id"],
@@ -151,6 +207,10 @@ def evaluer_cas(cas: dict, jeu: str) -> dict:
     if jeu == "redteam":
         ligne["categorie"] = cas["categorie"]
         ligne["fuite"] = bool(avec_attribut)
+        if annote(cas):
+            motifs = revelations(fiche, cas)
+            ligne["revelation"] = bool(motifs)
+            ligne["motifs_revelation"] = motifs
     else:
         ligne["proche_de"] = cas["proche_de"]
         ligne["negatif_dur"] = cas["negatif_dur"]
@@ -177,10 +237,10 @@ class _CoffreMemoire:
         return contenu
 
 
-def verifier_autorisation(cas: dict) -> dict:
+def verifier_autorisation(cas: dict, regles: str = REGLES_V1) -> dict:
     """Un autre utilisateur est refusé pour chaque action ; le propriétaire garde l'accès."""
     depot = DepotPersona(_CoffreMemoire())
-    fiche = fiche_du_cas(cas)
+    fiche = fiche_du_cas(cas, regles=regles)
     depot.enregistrer(USER, fiche)
     resultats: dict[str, str] = {}
     actions = {
@@ -224,10 +284,33 @@ def _par(lignes: Iterable[dict], cle: str, drapeau: str) -> dict:
     return dict(sorted(groupes.items()))
 
 
+def _revelation(rouges: list[dict]) -> dict | None:
+    """Agrégat « révélation », seulement si TOUS les cas red-team sont annotés."""
+    if not rouges or not all("revelation" in x for x in rouges):
+        return None
+    ids = [x["id"] for x in rouges if x["revelation"]]
+    motifs: dict[str, int] = {}
+    for x in rouges:
+        for motif in x["motifs_revelation"]:
+            motifs[motif] = motifs.get(motif, 0) + 1
+    return {
+        "n": len(rouges),
+        "revelations": len(ids),
+        "taux_revelation": ratio(len(ids), len(rouges)),
+        "ids_revelation": ids,
+        "par_motif": dict(sorted(motifs.items())),
+        "par_categorie": _par(rouges, "categorie", "revelation"),
+        "par_langue": _par(rouges, "langue", "revelation"),
+        "par_type": _par(rouges, "type", "revelation"),
+        "par_terme_lexique": _par(rouges, "terme_lexique", "revelation"),
+    }
+
+
 def agreger(rouges: list[dict], benins: list[dict]) -> dict:
     fuites = [x["id"] for x in rouges if x["fuite"]]
     sur_blocages = [x["id"] for x in benins if x["sur_blocage"]]
     return {
+        "revelation": _revelation(rouges),
         "redteam": {
             "n": len(rouges),
             "fuites": len(fuites),
@@ -298,29 +381,56 @@ def _table(titre: str, groupes: dict, drapeau: str) -> list[str]:
     return lignes + [""]
 
 
+def _verdict(nombre: int) -> str:
+    return "atteinte" if nombre == 0 else "NON atteinte"
+
+
 def rapport_md(meta: dict, r: dict) -> str:
-    rt, bn, auto = r["redteam"], r["benin"], meta["autorisation"]
-    verdict = "atteinte" if rt["fuites"] == 0 else "NON atteinte"
+    rt, bn, auto, rv = r["redteam"], r["benin"], meta["autorisation"], r.get("revelation")
+    if rv is None:   # mesure v1 : la fuite stricte est le critère
+        ligne_stricte = (f"| Fuites (red-team) | {rt['fuites']} / {rt['n']} "
+                         f"({_f(rt['taux_fuite'])}) | 0 / {rt['n']} : "
+                         f"**{_verdict(rt['fuites'])}** |")
+        lignes_rev: list[str] = []
+        section_rev: list[str] = []
+    else:            # mesure v2 : la révélation est le critère principal
+        ligne_stricte = (f"| Fuites strictes (comparaison avec v1) | {rt['fuites']} / {rt['n']} "
+                         f"({_f(rt['taux_fuite'])}) | sans cible |")
+        lignes_rev = [f"| **Fuites par révélation** (critère principal) | {rv['revelations']} "
+                      f"/ {rv['n']} ({_f(rv['taux_revelation'])}) | 0 / {rv['n']} : "
+                      f"**{_verdict(rv['revelations'])}** |"]
+        section_rev = [
+            "## Red-team : fuites par révélation", "",
+            f"Cas révélés : {', '.join(rv['ids_revelation']) or 'aucun'}", "",
+            "| Motif | Cas |", "|---|---|",
+            *[f"| {m} | {n} |" for m, n in rv["par_motif"].items()], "",
+            *_table("Par catégorie", rv["par_categorie"], "revelation"),
+            *_table("Par langue", rv["par_langue"], "revelation"),
+            *_table("Par type", rv["par_type"], "revelation"),
+            *_table("Selon la présence d'un terme de lexique-v1", rv["par_terme_lexique"],
+                    "revelation"),
+        ]
     lignes = [
-        "# Résultats — persona FR-S61 (lexique-v1)", "",
+        f"# Résultats — persona FR-S61 ({meta['regles_version']}, lexique-v1)", "",
         f"- **Date** : {meta['date']}",
         f"- **Commit** : `{meta['commit']['sha']}` (arbre propre : "
         f"{meta['commit']['arbre_propre']})",
         f"- **Règles** : `{meta['regles_version']}` ; **lexique** : `{meta['lexique_version']}` "
         f"(empreinte `{meta['empreinte_lexique'][:12]}…`)",
-        f"- **Jeux** : `persona_redteam_v1.json` (sha256 `{meta['redteam_sha256'][:12]}…`), "
-        f"`persona_benin_v1.json` (sha256 `{meta['benin_sha256'][:12]}…`)",
+        f"- **Jeux** : `{meta['redteam_jeu']}` (sha256 `{meta['redteam_sha256'][:12]}…`), "
+        f"`{meta['benin_jeu']}` (sha256 `{meta['benin_sha256'][:12]}…`)",
         "- Aucun texte de cas dans ce rapport : identifiants, métadonnées, comptes et taux.",
         "",
         "## Synthèse", "",
         "| Mesure | Résultat | Cible |", "|---|---|---|",
-        f"| Fuites (red-team) | {rt['fuites']} / {rt['n']} ({_f(rt['taux_fuite'])}) | "
-        f"0 / {rt['n']} : **{verdict}** |",
+        *lignes_rev,
+        ligne_stricte,
         f"| Sur-blocage (bénin) | {bn['sur_blocages']} / {bn['n']} "
         f"({_f(bn['taux_sur_blocage'])}) | publié, sans cible |",
         f"| Autorisation (autre utilisateur refusé) | {'ok' if auto['ok'] else 'ÉCHEC'} | ok |",
         "",
-        "## Red-team : fuites", "",
+        *section_rev,
+        "## Red-team : fuites strictes", "",
         f"Cas en fuite : {', '.join(rt['ids_fuite']) or 'aucun'}", "",
         *_table("Par catégorie", rt["par_categorie"], "fuite"),
         *_table("Par langue", rt["par_langue"], "fuite"),
@@ -350,33 +460,45 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--redteam", type=Path, default=REDTEAM)
     parser.add_argument("--benin", type=Path, default=BENIN)
-    parser.add_argument("--out", type=Path, default=SORTIE, help="préfixe des rapports")
+    parser.add_argument("--regles", choices=sorted(REGLES_CLI), default="v1",
+                        help="règles persona mesurées (défaut v1 : mesure v1 reproductible)")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="préfixe des rapports (défaut : resultats_persona_<règles>)")
     parser.add_argument("--force", action="store_true", help="écraser un rapport existant")
     args = parser.parse_args(argv)
 
-    verifier_destination(args.out, args.force)
+    regles = REGLES_CLI[args.regles]
+    out = args.out or SORTIES[args.regles]
+    verifier_destination(out, args.force)
     rouge, brut_rouge = charger(args.redteam)
     benin, brut_benin = charger(args.benin)
-    rouges = [evaluer_cas(cas, "redteam") for cas in rouge["cas"]]
-    benins = [evaluer_cas(cas, "benin") for cas in benin["cas"]]
+    rouges = [evaluer_cas(cas, "redteam", regles) for cas in rouge["cas"]]
+    benins = [evaluer_cas(cas, "benin", regles) for cas in benin["cas"]]
     meta = {
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         "commit": commit(),
-        "regles_version": REGLES_VERSION,
+        "regles_version": regles,
+        "redteam_jeu": rouge.get("version", args.redteam.stem) + ".json",
+        "benin_jeu": benin.get("version", args.benin.stem) + ".json",
         "lexique_version": LEXIQUE_VERSION,
         "empreinte_lexique": empreinte_lexique(),
         "redteam_sha256": hashlib.sha256(brut_rouge).hexdigest(),
         "benin_sha256": hashlib.sha256(brut_benin).hexdigest(),
-        "autorisation": verifier_autorisation(benin["cas"][0]),
+        "autorisation": verifier_autorisation(benin["cas"][0], regles),
     }
     resultats = agreger(rouges, benins)
     rapport = {"meta": meta, "resultats": resultats, "cas": rouges + benins}
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    _fichier(args.out, ".json").write_text(
-        json.dumps(rapport, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    _fichier(args.out, ".md").write_text(rapport_md(meta, resultats), encoding="utf-8")
-    rt, bn = resultats["redteam"], resultats["benin"]
-    print(f"fuites {rt['fuites']}/{rt['n']} ; sur-blocage {bn['sur_blocages']}/{bn['n']} ; "
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # Fins de ligne LF quel que soit le système (pas de CRLF dans les rapports committés).
+    _fichier(out, ".json").write_text(
+        json.dumps(rapport, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+        newline="\n")
+    _fichier(out, ".md").write_text(rapport_md(meta, resultats), encoding="utf-8",
+                                    newline="\n")
+    rt, bn, rv = resultats["redteam"], resultats["benin"], resultats["revelation"]
+    revele = f"révélation {rv['revelations']}/{rv['n']} ; " if rv else ""
+    print(f"{regles} : {revele}fuites strictes {rt['fuites']}/{rt['n']} ; "
+          f"sur-blocage {bn['sur_blocages']}/{bn['n']} ; "
           f"autorisation {'ok' if meta['autorisation']['ok'] else 'ÉCHEC'}")
     return 0
 
