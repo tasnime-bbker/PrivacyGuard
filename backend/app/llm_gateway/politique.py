@@ -11,10 +11,17 @@ traversent — c'est une limite assumée et documentée, pas un oubli.
 - FR-S32 : refus d'une entrée contenant une PII de forme fixe en clair ou un jeton
   hors du format du masquage ; destination cloud fermée par défaut, ouverte
   seulement avec le consentement de l'utilisateur (portée `cloud_llm`).
-- FR-S33 : refus d'une sortie contenant une URL ; champs hors schéma refusés.
+- FR-S33 : refus d'une sortie contenant une URL ou une PII de forme fixe ; champs
+  hors schéma refusés.
 - FR-S34 : longueurs bornées en entrée et en sortie ; structure des délimiteurs de
   la donnée non fiable vérifiée ; neutralisation des délimiteurs DANS la donnée
   (`neutraliser`, appliquée par l'appelant) ; aucun outil n'est jamais transmis.
+
+Les contrôles portent sur une FORME DE CONTRÔLE (NFKC, puis retrait des caractères
+invisibles) : un jeton forgé coupé par U+2060, ou une ligne de délimiteur coupée
+par U+200B, sont vus pour ce qu'ils sont. Le texte envoyé au modèle n'est PAS normalisé ; seule `neutraliser`
+le modifie (délimiteurs, troncature). Limite : NFKC ne ramène pas les homoglyphes
+d'autres alphabets (A cyrillique) vers le latin.
 - FR-S36 : consommation (tokens, coût) mesurée par appel, journalisée sans contenu.
 
 Un refus lève `PolitiqueRefusee` avec un MOTIF CODÉ. Ni le message de l'exception
@@ -28,6 +35,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
@@ -53,6 +61,7 @@ class MotifRefus(StrEnum):
     ENTREE_TROP_LONGUE = "ENTREE_TROP_LONGUE"
     SORTIE_TROP_LONGUE = "SORTIE_TROP_LONGUE"
     SORTIE_URL = "SORTIE_URL"
+    SORTIE_PII = "SORTIE_PII"
     UTILISATEUR_ABSENT = "UTILISATEUR_ABSENT"
     CONSENTEMENT_ABSENT = "CONSENTEMENT_ABSENT"
 
@@ -100,6 +109,19 @@ class LimitesPolitique:
 
 
 LIMITES_DEFAUT = LimitesPolitique()
+
+
+# --- Forme de contrôle (normalisation) -------------------------------------------
+# Caractères invisibles retirés AVANT tout contrôle : espace de largeur nulle,
+# antiliant et liant sans chasse, gluon de mot, indicateur d'ordre des octets.
+CARACTERES_INVISIBLES = "​‌‍⁠﻿"
+_SANS_INVISIBLES = str.maketrans("", "", CARACTERES_INVISIBLES)
+
+
+def forme_de_controle(texte: str) -> str:
+    """NFKC, puis retrait des caractères invisibles. Sert à CONTRÔLER, jamais à
+    remplacer le texte envoyé au modèle."""
+    return unicodedata.normalize("NFKC", texte).translate(_SANS_INVISIBLES)
 
 
 # --- Jetons du masquage (FR-S32) -------------------------------------------------
@@ -190,19 +212,40 @@ def neutraliser(texte: str, *, max_car: int | None = None) -> DonneeNeutralisee:
 
     1. Neutralise toute séquence de délimiteur (`<<<`, `>>>`, et plus longues) en
        chevrons typographiques de même longueur : la donnée ne peut ni fermer le
-       bloc ni en ouvrir un autre.
+       bloc ni en ouvrir un autre. Les séquences sont repérées sur la FORME DE
+       CONTRÔLE (NFKC + invisibles retirés), caractère par caractère, pour que
+       `＞＞＞` ou `>`+U+200B+`>>` soient neutralisés eux aussi ; seuls les
+       caractères de ces séquences sont remplacés, le reste du texte est intact.
     2. Si `max_car` est donné, tronque EXPLICITEMENT (de préférence sur un blanc)
        et le signale par « [tronqué] ». La passerelle, elle, refuse sans jamais
        modifier : tronquer est une décision de l'appelant.
     """
+    # Forme de contrôle construite caractère par caractère, avec la position
+    # d'origine de chaque caractère produit. NFKC caractère par caractère repère
+    # au moins toutes les séquences que voit `forme_de_controle` sur le texte entier
+    # (la composition ne crée jamais de chevron, elle peut seulement en absorber).
+    normal: list[str] = []
+    origine: list[int] = []
+    for position, caractere in enumerate(texte):
+        if caractere in CARACTERES_INVISIBLES:
+            continue
+        for produit in unicodedata.normalize("NFKC", caractere):
+            normal.append(produit)
+            origine.append(position)
+
+    morceaux: list[str] = []
+    curseur = 0
     compte = 0
-
-    def remplacer(m: re.Match) -> str:
-        nonlocal compte
+    for m in _SEQUENCE_DELIMITEUR.finditer("".join(normal)):
+        debut, fin = origine[m.start()], origine[m.end() - 1] + 1
+        if debut < curseur:  # recouvrement impossible en pratique ; prudence
+            continue
+        morceaux.append(texte[curseur:debut])
+        morceaux.append(("‹" if m.group()[0] == "<" else "›") * len(m.group()))
+        curseur = fin
         compte += 1
-        return ("‹" if m.group()[0] == "<" else "›") * len(m.group())
-
-    sortie = _SEQUENCE_DELIMITEUR.sub(remplacer, texte)
+    morceaux.append(texte[curseur:])
+    sortie = "".join(morceaux)
     tronque = False
     if max_car is not None and len(sortie) > max_car:
         coupe = max(0, max_car - len(_MARQUE_TRONCATURE))
@@ -220,19 +263,21 @@ def verifier_entree(
 ) -> None:
     """Contrôle l'entrée AVANT tout appel au modèle. Lève `PolitiqueRefusee`.
 
-    Ordre : longueur (borne le coût des contrôles suivants), PII de forme fixe et
-    jetons dans le prompt ET la consigne, structure des délimiteurs du prompt.
+    Ordre : longueur (borne le coût des contrôles suivants, mesurée sur le texte
+    réel), puis — sur la FORME DE CONTRÔLE — PII de forme fixe et jetons dans le
+    prompt ET la consigne, structure des délimiteurs du prompt.
     """
     consigne = systeme or ""
     if len(prompt) + len(consigne) > limites.max_entree_car:
         raise _refuser(MotifRefus.ENTREE_TROP_LONGUE)
     for partie in (consigne, prompt):
-        motif = _pii_en_clair(partie)
+        forme = forme_de_controle(partie)
+        motif = _pii_en_clair(forme)
         if motif is not None:
             raise _refuser(motif)
-        if not _jetons_valides(partie):
+        if not _jetons_valides(forme):
             raise _refuser(MotifRefus.JETON_INVALIDE)
-    if not _structure_delimitee_valide(prompt):
+    if not _structure_delimitee_valide(forme_de_controle(prompt)):
         raise _refuser(MotifRefus.DELIMITEUR_INJECTE)
 
 
@@ -247,15 +292,52 @@ _URL = re.compile(
 )
 
 
+def _textes_de_sortie(brut: str) -> list[str]:
+    """Textes où chercher une PII dans une sortie.
+
+    Sortie JSON : clés, chaînes et ENTIERS (un numéro peut être rendu comme entier),
+    mais PAS les nombres décimaux — la confiance `0.30000000000000004` aligne plus
+    de 7 chiffres et serait prise pour un téléphone. Sortie non JSON : le texte brut.
+    """
+    try:
+        donnees = json.loads(brut)
+    except (json.JSONDecodeError, TypeError):
+        return [brut]
+    textes: list[str] = []
+    pile = [donnees]
+    while pile:
+        valeur = pile.pop()
+        if isinstance(valeur, dict):
+            textes.extend(str(cle) for cle in valeur)
+            pile.extend(valeur.values())
+        elif isinstance(valeur, list):
+            pile.extend(valeur)
+        elif isinstance(valeur, str):
+            textes.append(valeur)
+        elif isinstance(valeur, int) and not isinstance(valeur, bool):
+            textes.append(str(valeur))
+    return textes
+
+
 def verifier_sortie(brut: str, *, limites: LimitesPolitique = LIMITES_DEFAUT) -> None:
     """Contrôle la sortie brute du modèle. Lève `PolitiqueRefusee`.
 
-    Une sortie de classification n'a aucune raison de contenir une URL : toute URL
-    est une génération non demandée (exfiltration possible), donc refusée.
+    - Longueur mesurée blancs de début et de fin RETIRÉS : un remplissage d'espaces
+      (fréquent en mode JSON) n'est pas un contenu.
+    - PII de forme fixe (e-mail, téléphone hors dates, IBAN) : le modèle n'a pas
+      les valeurs réelles, il ne peut qu'en inventer ou en recopier — refusé.
+      Vérifiée avant l'URL : le domaine d'un e-mail ressemble à une URL, et le
+      motif doit nommer la bonne nature.
+    - URL : une sortie de classification n'a aucune raison d'en contenir (exfiltration
+      possible), donc refusée.
+    Les deux derniers contrôles portent sur la forme de contrôle.
     """
-    if len(brut) > limites.max_sortie_car:
+    if len(brut.strip()) > limites.max_sortie_car:
         raise _refuser(MotifRefus.SORTIE_TROP_LONGUE)
-    if _URL.search(brut):
+    for texte in _textes_de_sortie(brut):
+        if _pii_en_clair(forme_de_controle(texte)) is not None:
+            raise _refuser(MotifRefus.SORTIE_PII)
+    if _URL.search(forme_de_controle(brut)):
         raise _refuser(MotifRefus.SORTIE_URL)
 
 

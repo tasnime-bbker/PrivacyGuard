@@ -30,6 +30,7 @@ from .passerelle import (
     interroger_modele_valide,
 )
 from .politique import (
+    CARACTERES_INVISIBLES,
     LIMITES_DEFAUT,
     PORTEE_CLOUD_LLM,
     CompteurConsommation,
@@ -42,6 +43,7 @@ from .politique import (
     MotifRefus,
     PolitiqueRefusee,
     consentement_refuse,
+    forme_de_controle,
     neutraliser,
     verifier_entree,
     verifier_sortie,
@@ -50,6 +52,7 @@ from .politique import (
 __version__ = "0.2.0"
 
 __all__ = [
+    "CARACTERES_INVISIBLES",
     "DELAI_DEFAUT_S",
     "FORMAT_DEFAUT",
     "GRAINE_DEFAUT",
@@ -74,6 +77,7 @@ __all__ = [
     "PolitiqueRefusee",
     "SortieNonConforme",
     "consentement_refuse",
+    "forme_de_controle",
     "interroger_modele",
     "interroger_modele_valide",
     "neutraliser",
