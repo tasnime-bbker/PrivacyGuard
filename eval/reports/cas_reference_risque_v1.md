@@ -640,3 +640,52 @@ saturation : un seul accès suffit à l'attaquant. Mais le classement par gain d
 action seule devient alors peu informatif. Les gains par scénario (42 points en
 réputation pour le mot de passe) restent lisibles. Un gain **combiné** (plusieurs
 actions ensemble) est une piste pour une version suivante, hors v1.
+
+---
+
+## Note du 2026-12-07 : arrondi des parts
+
+Ajoutée après l'écriture du moteur (`backend/app/risk/exposition.py`). Les valeurs
+d'origine ci-dessus ne sont **pas** modifiées.
+
+**Méthode du moteur : plus forts restes.** Les cas ci-dessus arrondissent chaque
+part séparément au centième. Le moteur, lui, répartit S arrondi au centième entre
+les trouvailles par la méthode des plus forts restes :
+
+1. il calcule chaque part brute, en centièmes ;
+2. il garde la partie entière de chaque part ;
+3. il donne les centièmes restants aux plus forts restes. À égalité, c'est l'ordre
+   de sortie qui départage : risque décroissant, puis identifiant.
+
+Les parts somment alors **exactement** à S arrondi au centième.
+
+**Pourquoi.** Le contrat `RiskAssessment` exige que la somme des parts égale le score
+à ±1. Avec n trouvailles arrondies séparément, l'erreur cumulée peut atteindre
+n × 0,005. Sur un profil saturé de plusieurs centaines de trouvailles, elle peut
+dépasser 1 point, et le contrat refuserait l'évaluation.
+
+**Garde à 99,99.** Pour la répartition des parts seulement, S est limité à 99,99.
+En théorie S < 100, puisque chaque risque est plafonné à 0,99. Mais le calcul
+flottant peut rendre 100,0 quand une dizaine de trouvailles sont au plafond.
+99,99 est le plus grand centième strictement inférieur à 100. Le score entier
+n'est pas concerné : il reste min(99, ⌊S + 0,5⌋).
+
+**Parts qui changent d'un centième** (document → moteur) :
+
+| Cas | Trouvaille | Document | Moteur |
+|---|---|---|---|
+| R03 | f01 | 4,78 | 4,79 |
+| R03 | f02 | 4,78 | 4,79 |
+| R03 | f03 | 4,78 | 4,79 |
+| R07 | f2 | 12,86 | 12,87 |
+| R09 | f2 | 26,41 | 26,42 |
+| R10 | f1 | 49,99 | 50,00 |
+
+En R03, par exemple, S = 47,833, soit 4 783 centièmes. Chaque part brute vaut
+478,3 centièmes. Chacune reçoit d'abord 478 centièmes, ce qui en laisse 3 à
+répartir. Les restes sont tous égaux à 0,3 : ces 3 centièmes vont donc à f01, f02
+et f03, les premières dans l'ordre de sortie. Σ = 47,83, au lieu de 47,80 avec
+l'arrondi séparé.
+
+Les tests de référence comparent les parts avec une tolérance de 0,011 ; ils
+passent avec les deux méthodes. **Aucun score, risque, action ni gain ne change.**
