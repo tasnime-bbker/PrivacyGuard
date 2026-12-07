@@ -1,8 +1,7 @@
 # app.simulation_engine — Moteur de simulation d'hameçonnage
 
 **Propriétaire : B.** Chantier B6, module 2. Exigences : FR-P04, FR-P05, FR-P06,
-FR-P07, FR-P09 ; FR-P10 en fin de chantier. Contrat : I-12
-([notes](../../../docs/contrats/notes-changement-I-12.md)).
+FR-P07, FR-P09 ; FR-P10 en fin de chantier. Contrat : I-12.
 
 Le moteur produit des messages d'entraînement à partir de la persona **masquée** :
 il ne voit jamais une valeur réelle. La livraison, le consentement, les événements
