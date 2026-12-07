@@ -7,9 +7,9 @@ le jeu exerce FR-D05, FR-D07, FR-D08 et FR-D09.
 ## Objectif
 
 Mesurer la décision « fraude / légitime » du moteur `app.fraud.analyser_message`
-(masquage, signaux techniques de `safe_inspect`, un appel au modèle, barème v1). La
-décision binaire est figée **avant** toute mesure : fraude si score ≥ 50. Classe
-positive : `fraude`.
+(masquage, signaux techniques de `safe_inspect`, un appel au modèle, barème
+versionné : v1 à l'origine, v2 pour la mesure du test). La décision binaire est figée
+**avant** toute mesure : fraude si score ≥ 50. Classe positive : `fraude`.
 
 Le jeu ne mesure pas la qualité du masquage, ni la corrélation avec l'exposition
 (aucun cas ne porte d'identifiant d'utilisateur), ni le texte des recommandations.
@@ -68,7 +68,7 @@ d'imposition, messages de RH, argent entre proches.
 | `hote_mixte_ou_idn` | 7 | 0 |
 | `identifiants_dans_url` | 4 | 0 |
 | `hote_invalide` | 1 | 0 |
-| `return_path_different` (information, 0 point en v1) | 4 | 4 |
+| `return_path_different` (information, 0 point dans tous les barèmes) | 4 | 4 |
 
 ## Schéma d'un cas
 
@@ -168,6 +168,21 @@ légitime, et le plafond indicatif du barème v1 est inchangé.
   intervalle de confiance large, à lire avec prudence par langue.
 - Les `.eml` n'ont qu'une partie `text/plain`, sans HTML ni pièce jointe.
 
+## Statut de la partie `test` : vue (2026-12-07)
+
+La partie `test` a été mesurée **une seule fois**, selon le pré-enregistrement
+`eval/reports/preenregistrement_fraude_v1_test.md` (commit `c346b78`) : gabarit v2,
+barème v2, délai 27 s. Résultat : précision 1,000, rappel 0,610, **F1 0,758**
+(rapport `eval/reports/resultats_fraude_v1_test_bareme_v2_gabarit_v2.md`).
+
+Ses erreurs ont ensuite été analysées (identifiants et signaux). La partie `test` est
+donc désormais **vue** :
+- elle ne peut plus servir de mesure indépendante d'une version future du moteur ;
+- une v3 se mesure sur une nouvelle partie de test, issue d'un nouveau jeu
+  (`fraude_v2`) ;
+- `fraude_v1` reste utilisable en entier comme jeu de développement et de
+  non-régression, à condition de ne plus publier de chiffre de test à partir de lui.
+
 ## Usage interdit
 
 - **Pas d'entraînement ni d'ajustement fin** d'un modèle sur ce jeu, et pas
@@ -180,5 +195,7 @@ légitime, et le plafond indicatif du barème v1 est inchangé.
 ```
 python eval/metrics/mesure_fraude.py --split calibrage --limite 4 --out <préfixe d'essai>
 python eval/metrics/mesure_fraude.py --split calibrage
-python eval/metrics/mesure_fraude.py --split test        # une seule fois
 ```
+
+La partie `test` a déjà été mesurée (voir « Statut de la partie `test` ») : elle ne
+se remesure pas pour publier un chiffre.
