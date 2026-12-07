@@ -20,6 +20,7 @@ from app.contracts_models import (
     VerifiedIdentifier,
 )
 from app.persona import (
+    REGLES_V1,
     REGLES_VERSION,
     MotifRefus,
     PersonaRefusee,
@@ -147,7 +148,7 @@ def test_each_attribute_has_source_date_and_confidence(identifiants) -> None:
     fiche = _construire([
         trouvaille("f1", proba=0.7, capture=CAPTURE_1, mode=CaptureMode.search_api),
         trouvaille("f2", domaine="autre.example", proba=0.95, capture=CAPTURE_2),
-    ], identifiants)
+    ], identifiants, regles=REGLES_V1)   # v1 : domaines bruts (v2 : test_persona_regles_v2)
     email = _par_type(fiche)[K.email][0]
     assert email.finding_ids == ["f1", "f2"]
     assert email.source_domains == ["annuaire.example", "autre.example"]
@@ -219,7 +220,7 @@ def test_special_category_finding_is_excluded_entirely(identifiants) -> None:
         trouvaille("f1"),
         trouvaille("f2", domaine="forum-sante.example", extrait="Compte <USER_PHONE>."),
         trouvaille("f3", extrait="<USER_HANDLE> au syndicat"),
-    ], identifiants)
+    ], identifiants, regles=REGLES_V1)
     types = _par_type(fiche)
     assert K.telephone not in types and K.pseudo not in types
     assert fiche.excluded_findings == 2

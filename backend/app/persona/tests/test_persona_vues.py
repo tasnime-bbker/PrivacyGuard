@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.contracts_models import (
+    UNCLASSIFIED_SOURCE,
     AttackerScenarioCode,
     GraphEdgeKind,
     GraphNodeKind,
@@ -81,7 +82,8 @@ def test_graph_links_user_attributes_sources_and_relations(identifiants) -> None
         par_type.setdefault(noeud.kind, []).append(noeud)
     assert len(par_type[GraphNodeKind.utilisateur]) == 1
     assert len(par_type[GraphNodeKind.attribut]) == len(fiche.attributes)
-    assert {n.label for n in par_type[GraphNodeKind.source]} == {"annuaire.example",
+    # Règles par défaut (persona-v2) : domaine hors liste d'autorisation -> générique.
+    assert {n.label for n in par_type[GraphNodeKind.source]} == {UNCLASSIFIED_SOURCE,
                                                                  "code.example"}
     assert [n.label for n in par_type[GraphNodeKind.relation]] == ["PERSON"]
     aretes = {(noeuds[a.source].kind, noeuds[a.target].kind, a.kind) for a in fiche.graph.edges}

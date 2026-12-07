@@ -8,6 +8,9 @@ Propriétaire : Membre B.
 """
 
 from .construction import (
+    REGLES,
+    REGLES_V1,
+    REGLES_V2,
     REGLES_VERSION,
     MotifRefus,
     PersonaRefusee,
@@ -20,11 +23,14 @@ from .stockage import BUT_PERSONA, AccesRefuse, Chiffreur, DepotPersona
 from .vue_attaquant import PHRASES_SCENARIOS, scenarios_attaquant
 from .vue_masquee import PersonaMasquee, vue_masquee
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 
 __all__ = [
     "BUT_PERSONA",
     "PHRASES_SCENARIOS",
+    "REGLES",
+    "REGLES_V1",
+    "REGLES_V2",
     "REGLES_VERSION",
     "AccesRefuse",
     "Chiffreur",

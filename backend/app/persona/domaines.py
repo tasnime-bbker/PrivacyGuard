@@ -45,13 +45,19 @@ class ClassementDomaines:
         self.table: dict[str, ClasseDomaine] = {
             domaine.strip().strip(".").casefold(): classe for domaine, classe in table.items()}
 
-    def classer(self, domaine: str) -> ClasseDomaine | None:
+    def entree(self, domaine: str) -> tuple[str, ClasseDomaine] | None:
+        """(entrée de la table, classe) qui couvre le domaine, la plus précise d'abord."""
         parties = domaine.strip().strip(".").casefold().split(".")
         for debut in range(len(parties) - 1):
-            classe = self.table.get(".".join(parties[debut:]))
+            cle = ".".join(parties[debut:])
+            classe = self.table.get(cle)
             if classe is not None:
-                return classe
+                return cle, classe
         return None
+
+    def classer(self, domaine: str) -> ClasseDomaine | None:
+        trouve = self.entree(domaine)
+        return trouve[1] if trouve else None
 
 
 CLASSEMENT_DEFAUT = ClassementDomaines({

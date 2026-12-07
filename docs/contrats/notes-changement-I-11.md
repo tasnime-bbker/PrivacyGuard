@@ -40,6 +40,47 @@
 4. Afficher `excluded_findings` comme « N trouvailles non prises en compte (données
    sensibles) », sans plus de détail.
 
+## 2026-12-07 — règles persona-v2 : minimisation des sources (non encore fusionné)
+
+**Pourquoi.** La mesure v1 (`eval/reports/resultats_persona_v1.md`) montre qu'un
+filtre par mots laisse passer 28 cas sur 40. En v1, une trouvaille retenue apporte
+son **domaine** dans la fiche : le nom d'un site sensible (forum de patients,
+application de rencontre…) suffit à révéler la catégorie (FR-S61). persona-v2
+applique la minimisation (RGPD art. 5.1.c) : la fiche ne nomme que les sources
+qu'elle a le droit de nommer.
+
+**Changements du contrat** (`backend/app/contracts_models/persona.py`, schéma
+`persona.v1.json` régénéré, même nom de fichier) :
+
+| Élément | Changement |
+|---|---|
+| `UNCLASSIFIED_SOURCE = "site_non_classe"` | nouvelle constante exportée : libellé générique d'une source hors liste d'autorisation |
+| `attributes[].source_domains[]` | chaque élément : longueur ≥ 1, motif `^[^/\s]+$` (jamais un chemin ni un texte avec espace) |
+| `rules_version` | `persona-v2` par défaut ; `persona-v1` reste possible |
+
+Le changement est **compatible** pour un consommateur : les champs et leurs types ne
+changent pas. Le motif refuse seulement des valeurs que v1 ne produisait déjà pas.
+
+**Règles v2** (`app.persona.construction`, `REGLES_VERSION = "persona-v2"`) :
+- un domaine n'apparaît (preuves, nœuds `source` du graphe) que s'il figure dans la
+  liste d'autorisation (`ClassementDomaines`, catégorie non bloquée), sous la forme
+  **de son entrée** (`fr.linkedin.com` -> `linkedin.com`) ; sinon `site_non_classe` ;
+- jamais de chemin d'URL (inchangé) ;
+- centres d'intérêt et services : seulement d'un domaine autorisé, et seulement si
+  le filtre n'écarte pas la trouvaille (inchangé) ;
+- `finding_ids` conservés : identifiants opaques, nécessaires comme preuve (FR-S60).
+
+**Demande à C.**
+1. Afficher `site_non_classe` comme « site non classé » (AR, EN à traduire), sans
+   chercher à retrouver le domaine.
+2. Dans le graphe, plusieurs attributs peuvent pointer vers **un seul** nœud source
+   `site_non_classe` : ne pas en déduire que les trouvailles viennent du même site.
+3. Pour montrer à l'utilisateur la page d'origine d'une preuve, passer par
+   `finding_ids` et les trouvailles de son propre scan, jamais par la fiche.
+
+**Vérification.** `test_persona_sheet.py` (libellé générique accepté, chemin refusé),
+`app/persona/tests/test_persona_regles_v2.py`, `test_export_schemas.py`.
+
 ## Routes, chiffrement et accès : hors du périmètre de B
 
 Ces points ne changent pas le contrat. Ils touchent du code de A ou C : B ne le

@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.contracts_models import (
+    UNCLASSIFIED_SOURCE,
     AttackerScenario,
     AttackerScenarioCode,
     CaptureMode,
@@ -204,3 +205,14 @@ def test_special_categories_are_absent_from_every_vocabulary() -> None:
     for enum in vocabulaires:
         for code in enum:
             assert not any(mot in code.value for mot in interdits), code
+
+
+def test_unclassified_source_label_is_accepted() -> None:
+    assert UNCLASSIFIED_SOURCE == "site_non_classe"
+    assert _attr(source_domains=[UNCLASSIFIED_SOURCE]).source_domains == [UNCLASSIFIED_SOURCE]
+
+
+@pytest.mark.parametrize("domain", ["annuaire.example/fiche/12", "/chemin", "a b.example", ""])
+def test_source_is_never_a_path_or_free_text(domain: str) -> None:
+    with pytest.raises(ValidationError):
+        _attr(source_domains=[domain])

@@ -206,6 +206,8 @@
         },
         "source_domains": {
           "items": {
+            "minLength": 1,
+            "pattern": "^[^/\\s]+$",
             "type": "string"
           },
           "minItems": 1,

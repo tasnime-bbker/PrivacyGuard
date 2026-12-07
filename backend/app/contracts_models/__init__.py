@@ -24,6 +24,7 @@ from .models import (
     sha256_hex,
 )
 from .persona import (
+    UNCLASSIFIED_SOURCE,
     AttackerScenario,
     AttackerScenarioCode,
     GraphEdge,
@@ -42,6 +43,7 @@ from .persona import (
 from .pii import contains_cleartext_pii, find_cleartext_email, find_cleartext_phone
 
 __all__ = [
+    "UNCLASSIFIED_SOURCE",
     "AttackerScenario",
     "AttackerScenarioCode",
     "GraphEdge",

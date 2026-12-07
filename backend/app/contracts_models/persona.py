@@ -11,7 +11,8 @@ La fiche ne porte AUCUNE valeur en clair :
 - centres d'intérêt et services ne sont que des codes d'un vocabulaire FERMÉ, sans
   aucune catégorie particulière (FR-S61) ;
 - les relations ne sont que des comptes par type de jeton de tiers ;
-- aucune URL : la source n'est donnée que par son domaine.
+- aucune URL : la source n'est donnée que par son domaine (persona-v1), ou par son
+  entrée de la liste d'autorisation, sinon le libellé `site_non_classe` (persona-v2).
 Aucun champ de texte libre, à part des domaines et des libellés de graphe contrôlés
 (validateur anti-PII en clair, comme `Finding`).
 
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -29,6 +31,11 @@ from .models import _STRICT, CaptureMode, _require_utc
 from .pii import contains_cleartext_pii
 
 HEX64 = r"^[0-9a-f]{64}$"
+# Libellé générique d'une source hors liste d'autorisation (règles persona-v2) : le
+# domaine réel n'apparaît pas dans la fiche (minimisation, RGPD art. 5).
+UNCLASSIFIED_SOURCE = "site_non_classe"
+# Une source est un domaine ou le libellé générique : jamais de chemin, ni d'espace.
+SourceDomain = Annotated[str, Field(min_length=1, pattern=r"^[^/\s]+$")]
 
 
 def _no_cleartext(value: str, champ: str) -> str:
@@ -146,7 +153,9 @@ class PersonaAttribute(BaseModel):
     interest: InterestCategory | None = None
     service: ServiceCategory | None = None
     finding_ids: list[str] = Field(min_length=1)
-    source_domains: list[str] = Field(min_length=1)
+    # persona-v1 : domaine de la trouvaille ; persona-v2 : entrée de la liste
+    # d'autorisation, ou UNCLASSIFIED_SOURCE.
+    source_domains: list[SourceDomain] = Field(min_length=1)
     source_modes: list[CaptureMode] = Field(min_length=1)
     observed_at: datetime   # capture la plus récente qui expose l'attribut
     confidence: float = Field(ge=0.0, le=1.0)

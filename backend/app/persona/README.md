@@ -58,6 +58,13 @@ source d'exposition attendue par `app.fraud.analyser_message(exposition=...)`.
 - **Relations** : comptes de jetons `<OTHER_T_n>` par type, jamais de donnée de tiers.
 - **Centres d'intérêt et services** : uniquement par la table des domaines. Domaine
   inconnu : rien.
+- **Sources affichées** (`regles=`, défaut `REGLES_VERSION = "persona-v2"`) :
+  - `persona-v2` (minimisation, RGPD art. 5) : un domaine n'apparaît que s'il est
+    dans la liste d'autorisation (table des domaines, catégorie non bloquée), sous
+    la forme de son entrée ; sinon `site_non_classe` (`UNCLASSIFIED_SOURCE`). Les
+    `finding_ids` restent (preuve opaque, FR-S60) ;
+  - `persona-v1` : le domaine de la trouvaille tel quel. Conservé pour reproduire
+    la mesure v1.
 
 ## Catégories particulières (FR-S61)
 
@@ -90,8 +97,12 @@ faux (coffre en mémoire) : le vrai est celui de A, branché derrière le protoc
 ## Limites connues (v1)
 
 - Le lexique bloque par mots : un texte sensible sans mot du lexique passe ; un
-  texte bénin qui contient un mot du lexique est écarté (sur-blocage). Les deux sont
-  à mesurer (jeu rouge et jeu bénin, B4 Phase 3).
+  texte bénin qui contient un mot du lexique est écarté (sur-blocage). Mesure v1 :
+  [`resultats_persona_v1.md`](../../../eval/reports/resultats_persona_v1.md).
+- persona-v2 cache le nom des sites non autorisés, pas le fait qu'une trouvaille
+  sensible non détectée entre dans la fiche (ses identifiants y restent). Elle fait
+  confiance à la liste d'autorisation : un site sensible inscrit par erreur reste
+  visible.
 - La table des domaines est courte : la plupart des sources ne donnent ni service ni
   centre d'intérêt.
 - Les dates de capture ne viennent pas du contrat `Finding` : l'appelant les fournit.

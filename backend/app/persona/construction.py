@@ -1,4 +1,4 @@
-"""FR-S60, FR-S61, FR-S64 — construction DÉTERMINISTE de la fiche persona (v1, sans modèle).
+"""FR-S60, FR-S61, FR-S64 — construction DÉTERMINISTE de la fiche persona (sans modèle).
 
 Entrées : les trouvailles CONFIRMÉES de l'utilisateur, chacune avec sa date de
 capture (structure interne `TrouvailleDatee` : le contrat `Finding` n'a pas de date
@@ -13,6 +13,15 @@ Sorties : une `PersonaSheet` (I-11) sans aucune valeur en clair.
 - Centres d'intérêt et services : uniquement par le classement du domaine.
 - Relations : comptes de jetons `<OTHER_T_n>` par type.
 - Toute trouvaille qui relève d'une catégorie particulière est écartée en entier.
+
+Règles versionnées (`regles=`) :
+- `persona-v1` : la source d'un attribut est le domaine de la trouvaille ;
+- `persona-v2` (défaut) : MINIMISATION (RGPD art. 5). Un domaine n'apparaît que s'il
+  est dans la liste d'autorisation (classement, catégorie non bloquée), sous la forme
+  de son entrée ; sinon il devient `site_non_classe`. Un site sensible absent de la
+  table ne se lit donc plus dans la fiche, même si le lexique ne l'a pas arrêté.
+Dans les deux cas : jamais de chemin d'URL ; centres d'intérêt et services seulement
+par le classement d'une trouvaille non écartée.
 
 Refus (`PersonaRefusee`, motif codé) : aucun identifiant vérifié, identifiant ou
 trouvaille d'un autre utilisateur, trouvaille non confirmée, identifiant retrouvé non
@@ -29,6 +38,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 
 from app.contracts_models import (
+    UNCLASSIFIED_SOURCE,
     CaptureMode,
     Finding,
     FindingStatus,
@@ -50,7 +60,11 @@ from .graphe import construire_graphe
 from .references import reference_identifiant, verifier_cle
 from .vue_attaquant import scenarios_attaquant
 
-REGLES_VERSION = "persona-v1"
+REGLES_V1 = "persona-v1"
+REGLES_V2 = "persona-v2"
+REGLES = (REGLES_V1, REGLES_V2)
+# Règles du produit : persona-v2. v1 reste disponible et testée (mesure v1).
+REGLES_VERSION = REGLES_V2
 _journal = logging.getLogger("app.persona")
 
 K = PersonaAttributeKind
@@ -111,14 +125,24 @@ class _Cumul:
     observe: datetime | None = None
     confiance: float = 0.0
 
-    def ajouter(self, trouvaille: TrouvailleDatee) -> None:
+    def ajouter(self, trouvaille: TrouvailleDatee, domaine_affiche: str) -> None:
         finding = trouvaille.finding
         self.finding_ids.add(finding.id)
-        self.domaines.add(finding.source.domain.strip().casefold())
+        self.domaines.add(domaine_affiche)
         self.modes.add(finding.source.mode)
         date = trouvaille.fetched_at.astimezone(UTC)
         self.observe = date if self.observe is None else max(self.observe, date)
         self.confiance = max(self.confiance, finding.er.probability)
+
+
+def domaine_affiche(domaine: str, classement: ClassementDomaines, regles: str) -> str:
+    """Ce que la fiche montre de la source : domaine (v1), entrée autorisée ou générique (v2)."""
+    if regles == REGLES_V1:
+        return domaine.strip().casefold()
+    entree = classement.entree(domaine)
+    if entree is None or entree[1].categorie is not None:
+        return UNCLASSIFIED_SOURCE
+    return entree[0]
 
 
 def _refuser(motif: MotifRefus) -> PersonaRefusee:
@@ -174,8 +198,11 @@ def construire_persona(
     cle: bytes,
     horloge: Callable[[], datetime] = _maintenant,
     classement: ClassementDomaines = CLASSEMENT_DEFAUT,
+    regles: str = REGLES_VERSION,
 ) -> PersonaSheet:
     """Construit la fiche d'un utilisateur vérifié à partir de ses trouvailles confirmées."""
+    if regles not in REGLES:
+        raise ValueError(f"règles inconnues ; attendues : {', '.join(REGLES)}")
     verifier_cle(cle)
     _controler(user_id, trouvailles, identifiants)
     construit_le = horloge()
@@ -203,15 +230,16 @@ def construire_persona(
             ecartees += 1
             _journal.info("persona: trouvaille écartée (domaine_non_affichable)")
             continue
+        affiche = domaine_affiche(finding.source.domain, classement, regles)
         for kind, ref in _references_par_type(trouvaille, verifies, uniques, cle, user_id):
-            cumuls.setdefault((TYPE_ATTRIBUT[kind], ref), _Cumul()).ajouter(trouvaille)
+            cumuls.setdefault((TYPE_ATTRIBUT[kind], ref), _Cumul()).ajouter(trouvaille, affiche)
         classe = classement.classer(finding.source.domain)
         if classe is not None and classe.service is not None:
             cumuls.setdefault((K.service_utilise, classe.service.value), _Cumul()).ajouter(
-                trouvaille)
+                trouvaille, affiche)
         if classe is not None and classe.interet is not None:
             cumuls.setdefault((K.centre_interet, classe.interet.value), _Cumul()).ajouter(
-                trouvaille)
+                trouvaille, affiche)
         tiers: dict[str, set[str]] = {}
         for match in _JETON_OTHER.finditer(finding.masked_excerpt):
             tiers.setdefault(match.group(1), set()).add(match.group(2))
@@ -229,7 +257,7 @@ def construire_persona(
     fiche = PersonaSheet(
         user_id=user_id,
         built_at=construit_le,
-        rules_version=REGLES_VERSION,
+        rules_version=regles,
         attributes=attributs,
         relations=relations,
         scenarios=scenarios_attaquant(a.kind for a in attributs),
@@ -237,7 +265,7 @@ def construire_persona(
         excluded_findings=ecartees,
     )
     _journal.info("persona: fiche construite (%d attributs, %d trouvailles écartées, %s)",
-                  len(attributs), ecartees, REGLES_VERSION)
+                  len(attributs), ecartees, regles)
     return fiche
 
 
