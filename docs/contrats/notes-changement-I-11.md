@@ -163,6 +163,26 @@ suivante :
 **Vérification.** `backend/app/contracts_models/tests/test_risk_assessment.py`,
 `test_export_schemas.py` (schéma à jour), `backend/app/risk/tests/test_bareme_exposition.py`.
 
+**Mise à jour (B5, phases 2 à 4).** Le contrat n'a **pas changé** depuis sa création :
+même `risk.v1.json`, même barème (empreinte `891fb14e…`).
+- **Moteur** : `app.risk.evaluer_risque` produit le `RiskAssessment`, et
+  `app.risk.simuler_action` l'évaluation après une action.
+- **Branchement de la fiche persona** : `types_depuis_persona(fiche)`.
+- **Historique (FR-S73)** : `DepotRisque`, sur le modèle de `DepotPersona`, avec le
+  même protocole `Chiffreur` et la finalité `risk-assessment-v1`. Il est réservé au
+  propriétaire, et son effacement est total.
+- **`RapportMensuel.en_dict()`** : codes et chiffres pour A (déclenchement A4) et C
+  (rendu).
+- **Parts** : arrondies par la méthode des plus forts restes. Elles somment
+  exactement à S arrondi au centième, donc toujours au score à ±1.
+- **Décision** : [ADR-0012](../adr/0012-score-exposition.md).
+
+Pour A, en plus des propositions ci-dessus :
+1. **Route `GET /risk`** : la dernière évaluation, réservée au propriétaire.
+2. **Route `GET /risk/history`** : l'historique ou son export.
+3. **Route `DELETE /risk`** : effacement total, comme pour `/persona`.
+4. **Branchement** du chiffreur réel et d'une table chiffrée.
+
 ## Routes, chiffrement et accès : hors du périmètre de B
 
 Ces points ne changent pas le contrat. Ils touchent du code de A ou C : B ne le

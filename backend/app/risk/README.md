@@ -90,7 +90,8 @@ resultat = scorer_risque(
 
 # 2. Score d'exposition (`evaluer_risque`, barème `exposition-v1`)
 
-Cas calculés à la main : [`eval/reports/cas_reference_risque_v1.md`](../../../eval/reports/cas_reference_risque_v1.md).
+Décision : [ADR-0012](../../../docs/adr/0012-score-exposition.md). Cas calculés à la
+main : [`eval/reports/cas_reference_risque_v1.md`](../../../eval/reports/cas_reference_risque_v1.md).
 Contrat : `RiskAssessment` (`contracts/jsonschema/risk.v1.json`, note
 `docs/contrats/notes-changement-I-11.md`).
 
@@ -117,6 +118,24 @@ Contrat : `RiskAssessment` (`contracts/jsonschema/risk.v1.json`, note
 
 Le barème est gelé par empreinte (`test_bareme_exposition.py`) : toute modification
 crée une nouvelle version, jamais une retouche.
+
+## Ce qui a été vérifié, et ce qui ne l'a pas été
+
+- **Vérifié** :
+  - 10 cas calculés à la main ;
+  - les propriétés : borné, monotone, saturation concave, ordre indifférent, parts =
+    score, gain = écart recalculé, FR-S61 sans effet, retrait sans hausse ;
+  - le contrôle des 8 paires jumelles : **7 / 8 dans le sens attendu**, le seul
+    désaccord « fiche persona » étant attendu
+    (`eval/reports/resultats_risque_v1_jumeaux.md`). C'est un contrôle conçu par
+    l'auteur, pas une validation humaine.
+- **Non vérifié** :
+  - **aucune validation humaine** du classement ni de la première action.
+    `eval/datasets/risque_profils_v1.json` et `eval/metrics/mesure_risque.py` sont
+    prêts pour la faire ;
+  - poids d'exploitabilité et α non étalonnés ;
+  - date de publication non fournie par A : en production, la fraîcheur vaut 1,0
+    (pire cas).
 
 ## Historique (FR-S73)
 
