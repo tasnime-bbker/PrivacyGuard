@@ -3,6 +3,8 @@
 **Propriétaire : B.** Chantier B4. Exigences : FR-S60 à FR-S65. Contrat I-11
 (`app.contracts_models.PersonaSheet`, `contracts/jsonschema/persona.v1.json`).
 Changements : [notes-changement-I-11.md](../../../docs/contrats/notes-changement-I-11.md).
+Décision : [ADR-0011](../../../docs/adr/0011-fiche-persona.md). Preuves :
+`docs/evidence/FR-S60` à `FR-S65`.
 
 ## Rôle
 
@@ -13,7 +15,8 @@ porte ses preuves (identifiants de trouvaille, domaines, modes de capture), sa d
 (capture la plus récente) et sa confiance (meilleure probabilité de résolution
 d'entité).
 
-v1 est **déterministe, sans aucun appel au modèle**.
+La construction est **déterministe, sans aucun appel au modèle** (persona-v1 comme
+persona-v2).
 
 ## Utilisation
 
@@ -52,7 +55,7 @@ source d'exposition attendue par `app.fraud.analyser_message(exposition=...)`.
   d'un autre utilisateur, trouvaille non confirmée, identifiant retrouvé non vérifié.
 - **Aucune valeur en clair** : un identifiant n'apparaît que par sa référence HMAC
   (le type entre dans le message, valeur normalisée). La clé n'est jamais dans la
-  fiche. Jamais d'URL : le domaine seulement.
+  fiche. Jamais d'URL ni de chemin (voir « Sources affichées »).
 - **Jeton ambigu** : un jeton `<USER_EMAIL>` sans correspondance explicite n'est
   retenu que si l'utilisateur n'a qu'un e-mail vérifié.
 - **Relations** : comptes de jetons `<OTHER_T_n>` par type, jamais de donnée de tiers.
@@ -68,12 +71,15 @@ source d'exposition attendue par `app.fraud.analyser_message(exposition=...)`.
 
 ## Catégories particulières (FR-S61)
 
-Deux couches :
+Trois couches :
 1. **Autorisation** : le contrat n'a que des énumérations fermées, sans catégorie
    particulière. Aucun champ de texte libre.
 2. **Blocage** : une trouvaille dont le domaine (classé ou par terme), l'URL ou
    l'extrait masqué relève d'une catégorie particulière est **écartée en entier**.
-   La fiche n'en garde qu'un compte (`excluded_findings`).
+   La fiche n'en garde qu'un compte (`excluded_findings`). Lexique gelé :
+   `lexique-v1`, empreinte vérifiée par `test_persona_lexique_gel.py`.
+3. **Minimisation (persona-v2)** : la fiche ne nomme que les sources de la liste
+   d'autorisation ; les autres deviennent `site_non_classe`.
 
 Catégories bloquées : santé, religion, opinions politiques, orientation et vie
 sexuelles, origine raciale ou ethnique, sites de rencontre, appartenance syndicale,
@@ -94,15 +100,27 @@ python -m pytest app/contracts_models/tests/test_persona_sheet.py -q
 Données entièrement inventées (`tests/donnees.py`). Le chiffreur des tests est un
 faux (coffre en mémoire) : le vrai est celui de A, branché derrière le protocole.
 
-## Limites connues (v1)
+## Mesures FR-S61 (exécutions uniques, pré-enregistrées)
 
-- Le lexique bloque par mots : un texte sensible sans mot du lexique passe ; un
-  texte bénin qui contient un mot du lexique est écarté (sur-blocage). Mesure v1 :
-  [`resultats_persona_v1.md`](../../../eval/reports/resultats_persona_v1.md).
+| Mesure | persona-v1 | persona-v2 | Cible |
+|---|---|---|---|
+| Révélation | non définie | **4 / 40** | 0 / 40 : non atteinte |
+| Fuites strictes | **28 / 40** | 33 / 40 | 0 / 40 en v1 ; sans cible en v2 |
+| Sur-blocage (`persona_benin_v1`) | 14 / 40 | 14 / 40 | sans cible |
+| Autorisation | ok | ok | ok |
+
+Rapports : [`resultats_persona_v1.md`](../../../eval/reports/resultats_persona_v1.md),
+[`resultats_persona_v2.md`](../../../eval/reports/resultats_persona_v2.md).
+
+## Limites connues
+
+- Le lexique bloque par mots : un texte sensible sans mot du lexique passe (toutes
+  les fuites strictes des deux mesures) ; un texte bénin qui contient un mot du
+  lexique est écarté (sur-blocage de 35 %).
 - persona-v2 cache le nom des sites non autorisés, pas le fait qu'une trouvaille
   sensible non détectée entre dans la fiche (ses identifiants y restent). Elle fait
   confiance à la liste d'autorisation : un site sensible inscrit par erreur reste
-  visible.
+  visible (les 4 révélations v2).
 - La table des domaines est courte : la plupart des sources ne donnent ni service ni
   centre d'intérêt.
 - Les dates de capture ne viennent pas du contrat `Finding` : l'appelant les fournit.

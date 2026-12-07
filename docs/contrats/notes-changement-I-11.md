@@ -42,6 +42,11 @@
 
 ## 2026-12-07 — règles persona-v2 : minimisation des sources (non encore fusionné)
 
+**Résultat mesuré** (`eval/reports/resultats_persona_v2.md`) : 4 cas sur 40 révèlent
+encore une catégorie particulière, tous dus à un site sensible inscrit par erreur
+dans la liste d'autorisation ; aucun par un site hors liste, un chemin ou un pseudo.
+Détail : [ADR-0011](../adr/0011-fiche-persona.md).
+
 **Pourquoi.** La mesure v1 (`eval/reports/resultats_persona_v1.md`) montre qu'un
 filtre par mots laisse passer 28 cas sur 40. En v1, une trouvaille retenue apporte
 son **domaine** dans la fiche : le nom d'un site sensible (forum de patients,
