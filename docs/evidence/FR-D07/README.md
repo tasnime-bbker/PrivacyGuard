@@ -36,9 +36,14 @@ datasheet) : la corrélation n'y est pas exercée.
 ## Verdict : **partiel**
 
 La corrélation est implémentée et testée avec des trouvailles fictives. Elle n'est pas
-branchée sur une vraie source : la fiche persona est un squelette, et la source par
-défaut (`AUCUNE_EXPOSITION`) est vide. Le branchement relève de l'intégration (C pour
-l'API, B pour persona).
+branchée sur une vraie source : la source par défaut (`AUCUNE_EXPOSITION`) est vide.
+La fiche persona fournit `SourceExpositionPersona` (B4,
+[ADR-0011](../../adr/0011-fiche-persona.md)), testée dans
+`backend/app/persona/tests/test_persona_stockage.py`
+(`test_persona_source_feeds_fraud_correlation`,
+`test_persona_source_ignores_other_users_and_unconfirmed`,
+`test_persona_source_after_deletion_is_empty`, `test_persona_source_from_store`,
+`test_unused_kind_is_irrelevant`). Le branchement réel relève de A ou C.
 
 ## Reproduire
 

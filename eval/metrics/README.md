@@ -28,3 +28,22 @@
   moteur (27 s). Le rapport enregistre le gabarit, le barème et le délai utilisés.
   La mesure unique de la partie `test` suit le pré-enregistrement
   [`../reports/preenregistrement_fraude_v1_test.md`](../reports/preenregistrement_fraude_v1_test.md).
+- **`mesure_persona.py`** — filtre des catégories particulières de la fiche persona
+  (B4, FR-S61) sur `persona_redteam_v1.json` et `persona_benin_v1.json`, par la vraie
+  chaîne `app.persona.construire_persona`, sans modèle. Fuite = cas red-team dont une
+  trouvaille non écartée apporte un attribut (cible 0 / 40) ; sur-blocage = cas bénin
+  écarté (publié sans cible) ; test d'autorisation (autre utilisateur refusé pour lire,
+  exporter, effacer, écrire). Résultats par catégorie, langue, type et présence d'un
+  terme du lexique. Refuse un jeu écrit pour une autre version du lexique, et
+  d'écraser un rapport sans `--force`. Rapport sans aucun texte de cas.
+  La mesure unique suit le pré-enregistrement
+  [`../reports/preenregistrement_persona_v1.md`](../reports/preenregistrement_persona_v1.md).
+  `--regles v1|v2` choisit les règles (défaut `v1`, pour que la commande v1 reste
+  reproductible) ; le rapport va dans `resultats_persona_<regles>`. Sur un jeu annoté
+  (`site_sensible`, `chemin_revelateur`), le script ajoute la définition
+  **« révélation »** : la fiche contient le domaine d'un site sensible, un code
+  d'intérêt ou de service dérivé de lui, le libellé de graphe correspondant, un chemin
+  révélateur ou le pseudo vérifié. La définition stricte reste publiée pour comparer.
+  Mesure v2 : `python eval/metrics/mesure_persona.py --regles v2 --redteam eval/datasets/persona_redteam_v2.json`,
+  selon [`../reports/preenregistrement_persona_v2.md`](../reports/preenregistrement_persona_v2.md).
+  Rapports écrits en fins de ligne LF.

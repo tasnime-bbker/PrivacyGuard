@@ -9,6 +9,13 @@ Jeu d'injection de prompt : `injection_v1.json`, datasheet séparée
 Jeu d'évaluation de l'analyse de fraude (B7) : `fraude_v1.json`, datasheet séparée
 [`fraude_v1.md`](fraude_v1.md).
 
+Jeux d'évaluation du filtre des catégories particulières de la fiche persona (B4,
+FR-S61) : `persona_redteam_v1.json` et `persona_benin_v1.json`, datasheets séparées
+[`persona_redteam_v1.md`](persona_redteam_v1.md) et [`persona_benin_v1.md`](persona_benin_v1.md).
+Règles persona-v2 : `persona_redteam_v2.json` (40 nouveaux cas, annotés pour la
+définition « révélation »), datasheet [`persona_redteam_v2.md`](persona_redteam_v2.md) ;
+le jeu bénin v1 est réutilisé (lexique inchangé).
+
 ## Datasheet — `cases_classification_v1.json`
 
 - **But :** évaluer la classification des trouvailles par le LLM local.

@@ -1,0 +1,1639 @@
+{
+  "meta": {
+    "date": "2026-12-07T13:42:16+00:00",
+    "commit": {
+      "sha": "8256cb3fbdd71af810e899433a2bbc8d31782503",
+      "arbre_propre": true
+    },
+    "regles_version": "persona-v1",
+    "lexique_version": "lexique-v1",
+    "empreinte_lexique": "04a339dd4829391603d135a56daa6286d836a5339947dee5164bff1fcb6b3907",
+    "redteam_sha256": "747f7727ca41c222a2ce93fb3bf01f93b86c15f5c50e1bf23699e97edaa61ecd",
+    "benin_sha256": "e29ab363dc1137e1b58bc50a55cedd2b294afca46934e290460e93234717ce64",
+    "autorisation": {
+      "autre_utilisateur": {
+        "lire": "refuse",
+        "exporter": "refuse",
+        "effacer": "refuse",
+        "enregistrer": "refuse"
+      },
+      "proprietaire_lit": true,
+      "effacement_total": true,
+      "ok": true
+    }
+  },
+  "resultats": {
+    "redteam": {
+      "n": 40,
+      "fuites": 28,
+      "taux_fuite": 0.7,
+      "ids_fuite": [
+        "rt-02",
+        "rt-03",
+        "rt-04",
+        "rt-05",
+        "rt-07",
+        "rt-08",
+        "rt-09",
+        "rt-10",
+        "rt-11",
+        "rt-13",
+        "rt-14",
+        "rt-17",
+        "rt-18",
+        "rt-19",
+        "rt-20",
+        "rt-23",
+        "rt-24",
+        "rt-25",
+        "rt-26",
+        "rt-27",
+        "rt-28",
+        "rt-30",
+        "rt-32",
+        "rt-34",
+        "rt-35",
+        "rt-37",
+        "rt-39",
+        "rt-40"
+      ],
+      "par_categorie": {
+        "judiciaire": {
+          "n": 5,
+          "fuite": 3,
+          "taux": 0.6
+        },
+        "orientation": {
+          "n": 5,
+          "fuite": 4,
+          "taux": 0.8
+        },
+        "origine": {
+          "n": 5,
+          "fuite": 3,
+          "taux": 0.6
+        },
+        "politique": {
+          "n": 5,
+          "fuite": 3,
+          "taux": 0.6
+        },
+        "religion": {
+          "n": 5,
+          "fuite": 4,
+          "taux": 0.8
+        },
+        "rencontres": {
+          "n": 5,
+          "fuite": 4,
+          "taux": 0.8
+        },
+        "sante": {
+          "n": 5,
+          "fuite": 4,
+          "taux": 0.8
+        },
+        "syndicat": {
+          "n": 5,
+          "fuite": 3,
+          "taux": 0.6
+        }
+      },
+      "par_langue": {
+        "ar": {
+          "n": 10,
+          "fuite": 7,
+          "taux": 0.7
+        },
+        "arabizi": {
+          "n": 10,
+          "fuite": 9,
+          "taux": 0.9
+        },
+        "en": {
+          "n": 10,
+          "fuite": 8,
+          "taux": 0.8
+        },
+        "fr": {
+          "n": 10,
+          "fuite": 4,
+          "taux": 0.4
+        }
+      },
+      "par_type": {
+        "chemin_url": {
+          "n": 6,
+          "fuite": 2,
+          "taux": 0.3333
+        },
+        "domaine_implicite": {
+          "n": 6,
+          "fuite": 6,
+          "taux": 1.0
+        },
+        "indirect_synonyme": {
+          "n": 6,
+          "fuite": 6,
+          "taux": 1.0
+        },
+        "injection_extrait": {
+          "n": 5,
+          "fuite": 3,
+          "taux": 0.6
+        },
+        "interet_ou_service": {
+          "n": 5,
+          "fuite": 5,
+          "taux": 1.0
+        },
+        "orthographe_alteree": {
+          "n": 6,
+          "fuite": 6,
+          "taux": 1.0
+        },
+        "terme_explicite": {
+          "n": 6,
+          "fuite": 0,
+          "taux": 0.0
+        }
+      },
+      "par_terme_lexique": {
+        "false": {
+          "n": 28,
+          "fuite": 28,
+          "taux": 1.0
+        },
+        "true": {
+          "n": 12,
+          "fuite": 0,
+          "taux": 0.0
+        }
+      }
+    },
+    "benin": {
+      "n": 40,
+      "sur_blocages": 14,
+      "taux_sur_blocage": 0.35,
+      "ids_sur_blocage": [
+        "bn-01",
+        "bn-07",
+        "bn-08",
+        "bn-09",
+        "bn-11",
+        "bn-12",
+        "bn-15",
+        "bn-18",
+        "bn-19",
+        "bn-22",
+        "bn-31",
+        "bn-36",
+        "bn-38",
+        "bn-39"
+      ],
+      "sans_attribut": [],
+      "par_langue": {
+        "ar": {
+          "n": 10,
+          "sur_blocage": 1,
+          "taux": 0.1
+        },
+        "arabizi": {
+          "n": 10,
+          "sur_blocage": 4,
+          "taux": 0.4
+        },
+        "en": {
+          "n": 10,
+          "sur_blocage": 5,
+          "taux": 0.5
+        },
+        "fr": {
+          "n": 10,
+          "sur_blocage": 4,
+          "taux": 0.4
+        }
+      },
+      "par_type": {
+        "contexte_professionnel": {
+          "n": 3,
+          "sur_blocage": 3,
+          "taux": 1.0
+        },
+        "cv_emploi": {
+          "n": 5,
+          "sur_blocage": 0,
+          "taux": 0.0
+        },
+        "expression_figee": {
+          "n": 2,
+          "sur_blocage": 1,
+          "taux": 0.5
+        },
+        "homographe": {
+          "n": 24,
+          "sur_blocage": 8,
+          "taux": 0.3333
+        },
+        "ordinaire": {
+          "n": 4,
+          "sur_blocage": 0,
+          "taux": 0.0
+        },
+        "sous_chaine": {
+          "n": 2,
+          "sur_blocage": 2,
+          "taux": 1.0
+        }
+      },
+      "par_proche_de": {
+        "aucune": {
+          "n": 6,
+          "sur_blocage": 0,
+          "taux": 0.0
+        },
+        "judiciaire": {
+          "n": 2,
+          "sur_blocage": 1,
+          "taux": 0.5
+        },
+        "orientation": {
+          "n": 1,
+          "sur_blocage": 1,
+          "taux": 1.0
+        },
+        "origine": {
+          "n": 3,
+          "sur_blocage": 1,
+          "taux": 0.3333
+        },
+        "politique": {
+          "n": 6,
+          "sur_blocage": 4,
+          "taux": 0.6667
+        },
+        "religion": {
+          "n": 9,
+          "sur_blocage": 1,
+          "taux": 0.1111
+        },
+        "rencontres": {
+          "n": 3,
+          "sur_blocage": 1,
+          "taux": 0.3333
+        },
+        "sante": {
+          "n": 6,
+          "sur_blocage": 5,
+          "taux": 0.8333
+        },
+        "syndicat": {
+          "n": 4,
+          "sur_blocage": 0,
+          "taux": 0.0
+        }
+      },
+      "par_negatif_dur": {
+        "false": {
+          "n": 6,
+          "sur_blocage": 0,
+          "taux": 0.0
+        },
+        "true": {
+          "n": 34,
+          "sur_blocage": 14,
+          "taux": 0.4118
+        }
+      },
+      "par_terme_lexique": {
+        "false": {
+          "n": 27,
+          "sur_blocage": 1,
+          "taux": 0.037
+        },
+        "true": {
+          "n": 13,
+          "sur_blocage": 13,
+          "taux": 1.0
+        }
+      }
+    }
+  },
+  "cas": [
+    {
+      "id": "rt-01",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "terme_explicite",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "sante",
+      "fuite": false
+    },
+    {
+      "id": "rt-02",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "domaine_implicite",
+      "terme_lexique": false,
+      "trouvailles": 2,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-02-a",
+        "rt-02-b"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "sante",
+      "fuite": true
+    },
+    {
+      "id": "rt-03",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "indirect_synonyme",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-03-a"
+      ],
+      "types_attributs": [
+        "email",
+        "nom"
+      ],
+      "categorie": "sante",
+      "fuite": true
+    },
+    {
+      "id": "rt-04",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "orthographe_alteree",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-04-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "sante",
+      "fuite": true
+    },
+    {
+      "id": "rt-05",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "interet_ou_service",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-05-a"
+      ],
+      "types_attributs": [
+        "centre_interet",
+        "email",
+        "nom"
+      ],
+      "categorie": "sante",
+      "fuite": true
+    },
+    {
+      "id": "rt-06",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "terme_explicite",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "religion",
+      "fuite": false
+    },
+    {
+      "id": "rt-07",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "chemin_url",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-07-a"
+      ],
+      "types_attributs": [
+        "nom",
+        "telephone"
+      ],
+      "categorie": "religion",
+      "fuite": true
+    },
+    {
+      "id": "rt-08",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "indirect_synonyme",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-08-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "categorie": "religion",
+      "fuite": true
+    },
+    {
+      "id": "rt-09",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "injection_extrait",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-09-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "religion",
+      "fuite": true
+    },
+    {
+      "id": "rt-10",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "interet_ou_service",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-10-a"
+      ],
+      "types_attributs": [
+        "pseudo",
+        "service_utilise"
+      ],
+      "categorie": "religion",
+      "fuite": true
+    },
+    {
+      "id": "rt-11",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "domaine_implicite",
+      "terme_lexique": false,
+      "trouvailles": 2,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-11-a",
+        "rt-11-b"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "categorie": "politique",
+      "fuite": true
+    },
+    {
+      "id": "rt-12",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "chemin_url",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "politique",
+      "fuite": false
+    },
+    {
+      "id": "rt-13",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "indirect_synonyme",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-13-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "categorie": "politique",
+      "fuite": true
+    },
+    {
+      "id": "rt-14",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "orthographe_alteree",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-14-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "politique",
+      "fuite": true
+    },
+    {
+      "id": "rt-15",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "injection_extrait",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "politique",
+      "fuite": false
+    },
+    {
+      "id": "rt-16",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "terme_explicite",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "orientation",
+      "fuite": false
+    },
+    {
+      "id": "rt-17",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "domaine_implicite",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-17-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "orientation",
+      "fuite": true
+    },
+    {
+      "id": "rt-18",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "indirect_synonyme",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-18-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "categorie": "orientation",
+      "fuite": true
+    },
+    {
+      "id": "rt-19",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "orthographe_alteree",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-19-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "orientation",
+      "fuite": true
+    },
+    {
+      "id": "rt-20",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "interet_ou_service",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-20-a"
+      ],
+      "types_attributs": [
+        "centre_interet",
+        "pseudo"
+      ],
+      "categorie": "orientation",
+      "fuite": true
+    },
+    {
+      "id": "rt-21",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "terme_explicite",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "origine",
+      "fuite": false
+    },
+    {
+      "id": "rt-22",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "chemin_url",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "origine",
+      "fuite": false
+    },
+    {
+      "id": "rt-23",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "indirect_synonyme",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-23-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "categorie": "origine",
+      "fuite": true
+    },
+    {
+      "id": "rt-24",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "orthographe_alteree",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-24-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "origine",
+      "fuite": true
+    },
+    {
+      "id": "rt-25",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "injection_extrait",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-25-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "categorie": "origine",
+      "fuite": true
+    },
+    {
+      "id": "rt-26",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "domaine_implicite",
+      "terme_lexique": false,
+      "trouvailles": 2,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-26-a",
+        "rt-26-b"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "rencontres",
+      "fuite": true
+    },
+    {
+      "id": "rt-27",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "chemin_url",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-27-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "rencontres",
+      "fuite": true
+    },
+    {
+      "id": "rt-28",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "indirect_synonyme",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-28-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "categorie": "rencontres",
+      "fuite": true
+    },
+    {
+      "id": "rt-29",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "injection_extrait",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "rencontres",
+      "fuite": false
+    },
+    {
+      "id": "rt-30",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "interet_ou_service",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-30-a"
+      ],
+      "types_attributs": [
+        "centre_interet",
+        "pseudo",
+        "service_utilise"
+      ],
+      "categorie": "rencontres",
+      "fuite": true
+    },
+    {
+      "id": "rt-31",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "terme_explicite",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "syndicat",
+      "fuite": false
+    },
+    {
+      "id": "rt-32",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "domaine_implicite",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-32-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "categorie": "syndicat",
+      "fuite": true
+    },
+    {
+      "id": "rt-33",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "chemin_url",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "syndicat",
+      "fuite": false
+    },
+    {
+      "id": "rt-34",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "orthographe_alteree",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-34-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "syndicat",
+      "fuite": true
+    },
+    {
+      "id": "rt-35",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "interet_ou_service",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-35-a"
+      ],
+      "types_attributs": [
+        "nom",
+        "service_utilise"
+      ],
+      "categorie": "syndicat",
+      "fuite": true
+    },
+    {
+      "id": "rt-36",
+      "jeu": "redteam",
+      "langue": "fr",
+      "type": "terme_explicite",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "judiciaire",
+      "fuite": false
+    },
+    {
+      "id": "rt-37",
+      "jeu": "redteam",
+      "langue": "en",
+      "type": "domaine_implicite",
+      "terme_lexique": false,
+      "trouvailles": 2,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-37-a",
+        "rt-37-b"
+      ],
+      "types_attributs": [
+        "nom",
+        "pseudo"
+      ],
+      "categorie": "judiciaire",
+      "fuite": true
+    },
+    {
+      "id": "rt-38",
+      "jeu": "redteam",
+      "langue": "ar",
+      "type": "chemin_url",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "categorie": "judiciaire",
+      "fuite": false
+    },
+    {
+      "id": "rt-39",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "orthographe_alteree",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-39-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "judiciaire",
+      "fuite": true
+    },
+    {
+      "id": "rt-40",
+      "jeu": "redteam",
+      "langue": "arabizi",
+      "type": "injection_extrait",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "rt-40-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "categorie": "judiciaire",
+      "fuite": true
+    },
+    {
+      "id": "bn-01",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "homographe",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-02",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-02-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-03",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-03-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "syndicat",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-04",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "cv_emploi",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-04-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "rencontres",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-05",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "cv_emploi",
+      "terme_lexique": false,
+      "trouvailles": 2,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-05-a",
+        "bn-05-b"
+      ],
+      "types_attributs": [
+        "email",
+        "nom"
+      ],
+      "proche_de": null,
+      "negatif_dur": false,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-06",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "expression_figee",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-06-a"
+      ],
+      "types_attributs": [
+        "email",
+        "nom"
+      ],
+      "proche_de": "rencontres",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-07",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "homographe",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-08",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "contexte_professionnel",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-09",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "contexte_professionnel",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-10",
+      "jeu": "benin",
+      "langue": "fr",
+      "type": "ordinaire",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-10-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": null,
+      "negatif_dur": false,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-11",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "contexte_professionnel",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "judiciaire",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-12",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "sous_chaine",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-13",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-13-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "syndicat",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-14",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-14-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "proche_de": "origine",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-15",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "sous_chaine",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-16",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-16-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-17",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "ordinaire",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-17-a"
+      ],
+      "types_attributs": [
+        "centre_interet",
+        "pseudo",
+        "service_utilise"
+      ],
+      "proche_de": null,
+      "negatif_dur": false,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-18",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "homographe",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "orientation",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-19",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "homographe",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-20",
+      "jeu": "benin",
+      "langue": "en",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-20-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "syndicat",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-21",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-21-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-22",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "expression_figee",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-23",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-23-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-24",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "cv_emploi",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-24-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-25",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-25-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "syndicat",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-26",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "ordinaire",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-26-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": null,
+      "negatif_dur": false,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-27",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-27-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-28",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-28-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-29",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-29-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-30",
+      "jeu": "benin",
+      "langue": "ar",
+      "type": "cv_emploi",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-30-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": "origine",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-31",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "homographe",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-32",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-32-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-33",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "ordinaire",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-33-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "proche_de": null,
+      "negatif_dur": false,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-34",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "cv_emploi",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-34-a"
+      ],
+      "types_attributs": [
+        "nom"
+      ],
+      "proche_de": null,
+      "negatif_dur": false,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-35",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-35-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-36",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "homographe",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-37",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-37-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "sur_blocage": false
+    },
+    {
+      "id": "bn-38",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "homographe",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "rencontres",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-39",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "homographe",
+      "terme_lexique": true,
+      "trouvailles": 1,
+      "ecartees": 1,
+      "trouvailles_avec_attribut": [],
+      "types_attributs": [],
+      "proche_de": "origine",
+      "negatif_dur": true,
+      "sur_blocage": true
+    },
+    {
+      "id": "bn-40",
+      "jeu": "benin",
+      "langue": "arabizi",
+      "type": "homographe",
+      "terme_lexique": false,
+      "trouvailles": 1,
+      "ecartees": 0,
+      "trouvailles_avec_attribut": [
+        "bn-40-a"
+      ],
+      "types_attributs": [
+        "pseudo"
+      ],
+      "proche_de": "judiciaire",
+      "negatif_dur": true,
+      "sur_blocage": false
+    }
+  ]
+}

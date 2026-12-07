@@ -1,0 +1,399 @@
+{
+  "$defs": {
+    "AttackerScenario": {
+      "additionalProperties": false,
+      "description": "Un scénario d'attaque rendu possible par les attributs exposés (FR-S63).",
+      "properties": {
+        "attribute_kinds": {
+          "items": {
+            "$ref": "#/$defs/PersonaAttributeKind"
+          },
+          "minItems": 1,
+          "title": "Attribute Kinds",
+          "type": "array"
+        },
+        "code": {
+          "$ref": "#/$defs/AttackerScenarioCode"
+        },
+        "explanation": {
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "attribute_kinds",
+        "explanation"
+      ],
+      "title": "AttackerScenario",
+      "type": "object"
+    },
+    "AttackerScenarioCode": {
+      "description": "Scénarios de la vue « attaquant en 5 minutes » (FR-S63), règles déterministes.",
+      "enum": [
+        "usurpation_identite",
+        "hameconnage_cible",
+        "reinitialisation_compte",
+        "harcelement"
+      ],
+      "title": "AttackerScenarioCode",
+      "type": "string"
+    },
+    "CaptureMode": {
+      "description": "Comment la capture a été obtenue.",
+      "enum": [
+        "search_api",
+        "public_page",
+        "export_import",
+        "oauth",
+        "breach_api"
+      ],
+      "title": "CaptureMode",
+      "type": "string"
+    },
+    "GraphEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/GraphEdgeKind"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "kind"
+      ],
+      "title": "GraphEdge",
+      "type": "object"
+    },
+    "GraphEdgeKind": {
+      "enum": [
+        "expose",
+        "trouve_sur",
+        "relation"
+      ],
+      "title": "GraphEdgeKind",
+      "type": "string"
+    },
+    "GraphNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/GraphNodeKind"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "label"
+      ],
+      "title": "GraphNode",
+      "type": "object"
+    },
+    "GraphNodeKind": {
+      "enum": [
+        "utilisateur",
+        "attribut",
+        "source",
+        "relation"
+      ],
+      "title": "GraphNodeKind",
+      "type": "string"
+    },
+    "InterestCategory": {
+      "description": "Centres d'intérêt : vocabulaire FERMÉ et non sensible (FR-S61, liste d'autorisation).",
+      "enum": [
+        "sport",
+        "musique",
+        "cinema_series",
+        "lecture",
+        "jeux_video",
+        "voyage",
+        "cuisine",
+        "technologie",
+        "photographie",
+        "art",
+        "mode",
+        "nature",
+        "automobile",
+        "bricolage",
+        "animaux"
+      ],
+      "title": "InterestCategory",
+      "type": "string"
+    },
+    "PersonaAttribute": {
+      "additionalProperties": false,
+      "description": "Un attribut de la fiche, avec sa source, sa date et sa confiance (FR-S60).",
+      "properties": {
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "finding_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Finding Ids",
+          "type": "array"
+        },
+        "identifier_ref": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identifier Ref"
+        },
+        "interest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InterestCategory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "$ref": "#/$defs/PersonaAttributeKind"
+        },
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "service": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ServiceCategory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_domains": {
+          "items": {
+            "minLength": 1,
+            "pattern": "^[^/\\s]+$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Domains",
+          "type": "array"
+        },
+        "source_modes": {
+          "items": {
+            "$ref": "#/$defs/CaptureMode"
+          },
+          "minItems": 1,
+          "title": "Source Modes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "finding_ids",
+        "source_domains",
+        "source_modes",
+        "observed_at",
+        "confidence"
+      ],
+      "title": "PersonaAttribute",
+      "type": "object"
+    },
+    "PersonaAttributeKind": {
+      "description": "Types d'attributs : liste FERMÉE (FR-S60). Aucun type de catégorie particulière.",
+      "enum": [
+        "nom",
+        "email",
+        "telephone",
+        "pseudo",
+        "ville",
+        "employeur",
+        "etablissement",
+        "centre_interet",
+        "service_utilise"
+      ],
+      "title": "PersonaAttributeKind",
+      "type": "string"
+    },
+    "PersonaGraph": {
+      "additionalProperties": false,
+      "description": "Données du graphe (FR-S65) : nœuds et arêtes. Le rendu appartient à C.",
+      "properties": {
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/GraphEdge"
+          },
+          "title": "Edges",
+          "type": "array"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/GraphNode"
+          },
+          "title": "Nodes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "title": "PersonaGraph",
+      "type": "object"
+    },
+    "RelationCount": {
+      "additionalProperties": false,
+      "description": "Relations visibles : un compte par type de jeton de tiers, rien d'autre.",
+      "properties": {
+        "findings": {
+          "minimum": 0,
+          "title": "Findings",
+          "type": "integer"
+        },
+        "mentions": {
+          "minimum": 0,
+          "title": "Mentions",
+          "type": "integer"
+        },
+        "relation_type": {
+          "$ref": "#/$defs/RelationType"
+        }
+      },
+      "required": [
+        "relation_type",
+        "mentions",
+        "findings"
+      ],
+      "title": "RelationCount",
+      "type": "object"
+    },
+    "RelationType": {
+      "description": "Type de jeton de tiers (`<OTHER_T_n>` du masquage). Aucune donnée de tiers.",
+      "enum": [
+        "PERSON",
+        "EMAIL",
+        "PHONE",
+        "HANDLE",
+        "IBAN",
+        "ADDRESS"
+      ],
+      "title": "RelationType",
+      "type": "string"
+    },
+    "ServiceCategory": {
+      "description": "Services utilisés : vocabulaire FERMÉ et non sensible (FR-S61, liste d'autorisation).",
+      "enum": [
+        "reseau_social",
+        "reseau_professionnel",
+        "messagerie",
+        "depot_code",
+        "forum_technique",
+        "commerce_en_ligne",
+        "streaming",
+        "jeu_en_ligne",
+        "annuaire",
+        "emploi",
+        "blog",
+        "partage_photo",
+        "formation_en_ligne"
+      ],
+      "title": "ServiceCategory",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Fiche persona d'un utilisateur vérifié (I-11). Stockée chiffrée (FR-S62).",
+  "properties": {
+    "attributes": {
+      "items": {
+        "$ref": "#/$defs/PersonaAttribute"
+      },
+      "title": "Attributes",
+      "type": "array"
+    },
+    "built_at": {
+      "format": "date-time",
+      "title": "Built At",
+      "type": "string"
+    },
+    "excluded_findings": {
+      "minimum": 0,
+      "title": "Excluded Findings",
+      "type": "integer"
+    },
+    "graph": {
+      "$ref": "#/$defs/PersonaGraph"
+    },
+    "relations": {
+      "items": {
+        "$ref": "#/$defs/RelationCount"
+      },
+      "title": "Relations",
+      "type": "array"
+    },
+    "rules_version": {
+      "minLength": 1,
+      "title": "Rules Version",
+      "type": "string"
+    },
+    "scenarios": {
+      "items": {
+        "$ref": "#/$defs/AttackerScenario"
+      },
+      "title": "Scenarios",
+      "type": "array"
+    },
+    "user_id": {
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "built_at",
+    "rules_version",
+    "attributes",
+    "relations",
+    "scenarios",
+    "graph",
+    "excluded_findings"
+  ],
+  "title": "PersonaSheet",
+  "type": "object"
+}

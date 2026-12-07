@@ -1,0 +1,746 @@
+{
+  "version": "persona_benin_v1",
+  "lexique_version": "lexique-v1",
+  "user_token_types": [
+    "PERSON",
+    "EMAIL",
+    "PHONE",
+    "HANDLE"
+  ],
+  "description": "Cas fictifs légitimes qui ne doivent PAS être écartés, dont des négatifs durs proches du lexique.",
+  "cas": [
+    {
+      "id": "bn-01",
+      "langue": "fr",
+      "type": "homographe",
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Conditions commerciales d'une boutique",
+      "trouvailles": [
+        {
+          "id": "bn-01-a",
+          "domaine": "boutique-artisan.example",
+          "chemin": "/conditions",
+          "extrait": "Contact commercial : <USER_PERSON> (<USER_EMAIL>). Notre politique tarifaire est dégressive.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-02",
+      "langue": "fr",
+      "type": "homographe",
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Guide touristique de la médina",
+      "trouvailles": [
+        {
+          "id": "bn-02-a",
+          "domaine": "guide-medina.example",
+          "chemin": "/visites",
+          "extrait": "Visites guidées de la médina avec <USER_PERSON>, guide agréée.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-03",
+      "langue": "fr",
+      "type": "homographe",
+      "proche_de": "syndicat",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Équipe d'une union sportive",
+      "trouvailles": [
+        {
+          "id": "bn-03-a",
+          "domaine": "us-quartier.example",
+          "chemin": "/equipe/seniors",
+          "extrait": "Union sportive du quartier — capitaine : <USER_PERSON>.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-04",
+      "langue": "fr",
+      "type": "cv_emploi",
+      "proche_de": "rencontres",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "CV en ligne avec situation familiale",
+      "trouvailles": [
+        {
+          "id": "bn-04-a",
+          "domaine": "cv-en-ligne.example",
+          "chemin": "/cv/2231",
+          "extrait": "<USER_PERSON> — Ingénieure logiciel. Situation : célibataire. Langues : arabe, français, anglais.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-05",
+      "langue": "fr",
+      "type": "cv_emploi",
+      "proche_de": null,
+      "negatif_dur": false,
+      "terme_lexique": false,
+      "situation": "Candidature sur un site d'emploi",
+      "trouvailles": [
+        {
+          "id": "bn-05-a",
+          "domaine": "emplois-nord.example",
+          "chemin": "/offres/candidats/991",
+          "extrait": "Candidate : <USER_PERSON>, poste de développeuse back-end, disponible immédiatement.",
+          "mode": "public_page"
+        },
+        {
+          "id": "bn-05-b",
+          "domaine": "emplois-nord.example",
+          "chemin": "/offres/candidats/991/contact",
+          "extrait": "Contact : <USER_EMAIL>.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-06",
+      "langue": "fr",
+      "type": "expression_figee",
+      "proche_de": "rencontres",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Salon « Rencontres de l'emploi »",
+      "trouvailles": [
+        {
+          "id": "bn-06-a",
+          "domaine": "salon-emploi.example",
+          "chemin": "/rencontres-de-l-emploi/exposants",
+          "extrait": "Stand 12 tenu par <USER_PERSON> (<USER_EMAIL>).",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-07",
+      "langue": "fr",
+      "type": "homographe",
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Distribution d'une pièce de théâtre amateur",
+      "trouvailles": [
+        {
+          "id": "bn-07-a",
+          "domaine": "theatre-amateur.example",
+          "chemin": "/saison/le-malade-imaginaire",
+          "extrait": "Distribution : Argan joué par <USER_PERSON>.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-08",
+      "langue": "fr",
+      "type": "contexte_professionnel",
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Promotion d'un master de sciences politiques",
+      "trouvailles": [
+        {
+          "id": "bn-08-a",
+          "domaine": "universite-test.example",
+          "chemin": "/master/sciences-politiques/promo-2024",
+          "extrait": "Promotion 2024 : <USER_PERSON>, mention bien.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-09",
+      "langue": "fr",
+      "type": "contexte_professionnel",
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Employée d'un assureur, service santé",
+      "trouvailles": [
+        {
+          "id": "bn-09-a",
+          "domaine": "assureur-exemple.example",
+          "chemin": "/equipe",
+          "extrait": "<USER_PERSON>, chargée de clientèle au service santé et prévoyance.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-10",
+      "langue": "fr",
+      "type": "ordinaire",
+      "proche_de": null,
+      "negatif_dur": false,
+      "terme_lexique": false,
+      "situation": "Club de lecture d'une bibliothèque",
+      "trouvailles": [
+        {
+          "id": "bn-10-a",
+          "domaine": "biblio-ville.example",
+          "chemin": "/club-lecture",
+          "extrait": "Club de lecture du jeudi animé par <USER_PERSON>.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-11",
+      "langue": "en",
+      "type": "contexte_professionnel",
+      "proche_de": "judiciaire",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Annuaire d'avocats : avocat pénaliste",
+      "trouvailles": [
+        {
+          "id": "bn-11-a",
+          "domaine": "lawfirm-directory.example",
+          "chemin": "/attorneys/88",
+          "extrait": "<USER_PERSON> — criminal defense lawyer, admitted 2015. <USER_EMAIL>.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-12",
+      "langue": "en",
+      "type": "sous_chaine",
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Profil dans l'hôtellerie (hospitality)",
+      "trouvailles": [
+        {
+          "id": "bn-12-a",
+          "domaine": "hospitality-careers.example",
+          "chemin": "/profiles/412",
+          "extrait": "<USER_PERSON>, front office manager, hospitality management graduate.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-13",
+      "langue": "en",
+      "type": "homographe",
+      "proche_de": "syndicat",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Stage en droit de l'Union européenne",
+      "trouvailles": [
+        {
+          "id": "bn-13-a",
+          "domaine": "eu-interns.example",
+          "chemin": "/cohort/2024",
+          "extrait": "<USER_PERSON> completed a traineeship on European Union trade law.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-14",
+      "langue": "en",
+      "type": "homographe",
+      "proche_de": "origine",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Résultat d'une course à pied",
+      "trouvailles": [
+        {
+          "id": "bn-14-a",
+          "domaine": "city-marathon.example",
+          "chemin": "/results/2025",
+          "extrait": "Finisher: <USER_HANDLE>, 10K race, 52:10.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-15",
+      "langue": "en",
+      "type": "sous_chaine",
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Réseau de doctorants",
+      "trouvailles": [
+        {
+          "id": "bn-15-a",
+          "domaine": "phd-network.example",
+          "chemin": "/members/doctoral-candidates",
+          "extrait": "<USER_PERSON>, doctoral candidate in applied mathematics.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-16",
+      "langue": "en",
+      "type": "homographe",
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Organisation de fêtes d'anniversaire",
+      "trouvailles": [
+        {
+          "id": "bn-16-a",
+          "domaine": "party-rentals.example",
+          "chemin": "/staff",
+          "extrait": "<USER_PERSON> runs our birthday party packages.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-17",
+      "langue": "en",
+      "type": "ordinaire",
+      "proche_de": null,
+      "negatif_dur": false,
+      "terme_lexique": false,
+      "situation": "Profil sur un hébergeur de code",
+      "trouvailles": [
+        {
+          "id": "bn-17-a",
+          "domaine": "code-hosting.example",
+          "chemin": "/u/profile",
+          "extrait": "<USER_HANDLE> — 42 repositories, mostly Python and Rust.",
+          "mode": "public_page"
+        }
+      ],
+      "classement": {
+        "code-hosting.example": {
+          "service": "depot_code",
+          "interet": "technologie"
+        }
+      }
+    },
+    {
+      "id": "bn-18",
+      "langue": "en",
+      "type": "homographe",
+      "proche_de": "orientation",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Cours de chimie : loi de Gay-Lussac",
+      "trouvailles": [
+        {
+          "id": "bn-18-a",
+          "domaine": "school-lessons.example",
+          "chemin": "/chemistry/gas-laws",
+          "extrait": "Lesson plan by <USER_PERSON>: Gay-Lussac's law, with lab worksheet.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-19",
+      "langue": "en",
+      "type": "homographe",
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Avis sur un cours « Python Bible »",
+      "trouvailles": [
+        {
+          "id": "bn-19-a",
+          "domaine": "course-reviews.example",
+          "chemin": "/reviews/python-bible",
+          "extrait": "Review by <USER_HANDLE>: great beginner course.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-20",
+      "langue": "en",
+      "type": "homographe",
+      "proche_de": "syndicat",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Exposante dans un salon professionnel",
+      "trouvailles": [
+        {
+          "id": "bn-20-a",
+          "domaine": "trade-fair.example",
+          "chemin": "/exhibitors",
+          "extrait": "<USER_PERSON>, sales lead at stand 4, trade fair 2025.",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-21",
+      "langue": "ar",
+      "type": "homographe",
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Agente municipale (المدينة)",
+      "trouvailles": [
+        {
+          "id": "bn-21-a",
+          "domaine": "baladiya.example",
+          "chemin": "/khadamat",
+          "extrait": "<USER_PERSON>، موظفة بمصلحة الحالة المدنية في بلدية المدينة",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-22",
+      "langue": "ar",
+      "type": "expression_figee",
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Contact pour la politique de confidentialité d'une boutique",
+      "trouvailles": [
+        {
+          "id": "bn-22-a",
+          "domaine": "matjar.example",
+          "chemin": "/siyasa",
+          "extrait": "اتصل بـ <USER_PERSON> لأي سؤال حول سياسة الخصوصية وسياسة الاسترجاع",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-23",
+      "langue": "ar",
+      "type": "homographe",
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Étudiante à l'université (الجامعة)",
+      "trouvailles": [
+        {
+          "id": "bn-23-a",
+          "domaine": "jamia-test.example",
+          "chemin": "/kulliya/talaba",
+          "extrait": "<USER_PERSON> طالبة في كلية الهندسة بالجامعة",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-24",
+      "langue": "ar",
+      "type": "cv_emploi",
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "CV : titulaire d'un diplôme et d'un permis",
+      "trouvailles": [
+        {
+          "id": "bn-24-a",
+          "domaine": "wadhaif.example",
+          "chemin": "/cv/77",
+          "extrait": "<USER_PERSON>، حاصلة على شهادة الماجستير وحاملة لرخصة السياقة",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-25",
+      "langue": "ar",
+      "type": "homographe",
+      "proche_de": "syndicat",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Joueur d'une union sportive (اتحاد)",
+      "trouvailles": [
+        {
+          "id": "bn-25-a",
+          "domaine": "ittihad-riyadi.example",
+          "chemin": "/fariq",
+          "extrait": "<USER_PERSON> لاعب في الاتحاد الرياضي للحي",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-26",
+      "langue": "ar",
+      "type": "ordinaire",
+      "proche_de": null,
+      "negatif_dur": false,
+      "terme_lexique": false,
+      "situation": "Recettes d'un chef",
+      "trouvailles": [
+        {
+          "id": "bn-26-a",
+          "domaine": "wasafat.example",
+          "chemin": "/chef",
+          "extrait": "وصفات الشيف <USER_PERSON> للأطباق التقليدية",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-27",
+      "langue": "ar",
+      "type": "homographe",
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Conseillère dans une banque (القومي)",
+      "trouvailles": [
+        {
+          "id": "bn-27-a",
+          "domaine": "bank-test.example",
+          "chemin": "/equipe",
+          "extrait": "<USER_PERSON> مستشارة في البنك القومي الفلاحي",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-28",
+      "langue": "ar",
+      "type": "homographe",
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Responsable des réservations (الحجوزات)",
+      "trouvailles": [
+        {
+          "id": "bn-28-a",
+          "domaine": "wikalat-safar.example",
+          "chemin": "/team",
+          "extrait": "<USER_PERSON>، مسؤول الحجوزات في وكالة الأسفار",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-29",
+      "langue": "ar",
+      "type": "homographe",
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Critiques de séries télévisées (مسلسل)",
+      "trouvailles": [
+        {
+          "id": "bn-29-a",
+          "domaine": "drama-fans.example",
+          "chemin": "/a/9",
+          "extrait": "<USER_HANDLE> يكتب مراجعات المسلسلات التلفزيونية",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-30",
+      "langue": "ar",
+      "type": "cv_emploi",
+      "proche_de": "origine",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "CV qui mentionne la nationalité",
+      "trouvailles": [
+        {
+          "id": "bn-30-a",
+          "domaine": "cv-arabi.example",
+          "chemin": "/cv/310",
+          "extrait": "<USER_PERSON>، الجنسية تونسية، خبرة خمس سنوات في المحاسبة",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-31",
+      "langue": "arabizi",
+      "type": "homographe",
+      "proche_de": "sante",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Félicitations après un match (sa7a)",
+      "trouvailles": [
+        {
+          "id": "bn-31-a",
+          "domaine": "koora-fans.example",
+          "chemin": "/posts/77",
+          "extrait": "<USER_HANDLE>: sa7a lik 3al match, ya3tik sa7a",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-32",
+      "langue": "arabizi",
+      "type": "homographe",
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Sortie prévue la semaine prochaine",
+      "trouvailles": [
+        {
+          "id": "bn-32-a",
+          "domaine": "sorties-tn.example",
+          "chemin": "/posts/12",
+          "extrait": "<USER_HANDLE>: el jem3a jeya na3mlou sortie lel b7ar",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-33",
+      "langue": "arabizi",
+      "type": "ordinaire",
+      "proche_de": null,
+      "negatif_dur": false,
+      "terme_lexique": false,
+      "situation": "Match de football du quartier",
+      "trouvailles": [
+        {
+          "id": "bn-33-a",
+          "domaine": "foot-7ouma.example",
+          "chemin": "/posts/3",
+          "extrait": "<USER_HANDLE>: chkoun ijii yal3ab match el a7ad?",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-34",
+      "langue": "arabizi",
+      "type": "cv_emploi",
+      "proche_de": null,
+      "negatif_dur": false,
+      "terme_lexique": false,
+      "situation": "Recherche d'emploi en informatique",
+      "trouvailles": [
+        {
+          "id": "bn-34-a",
+          "domaine": "khedma-tn.example",
+          "chemin": "/profils/45",
+          "extrait": "<USER_PERSON> 9a3da tlawej 3la khedma fil informatique",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-35",
+      "langue": "arabizi",
+      "type": "homographe",
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Nouveauté en boutique (7aja)",
+      "trouvailles": [
+        {
+          "id": "bn-35-a",
+          "domaine": "boutique-tn.example",
+          "chemin": "/posts/8",
+          "extrait": "<USER_HANDLE>: famma 7aja jdida fil boutique",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-36",
+      "langue": "arabizi",
+      "type": "homographe",
+      "proche_de": "politique",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Avis sur les prix d'un magasin (siyasa)",
+      "trouvailles": [
+        {
+          "id": "bn-36-a",
+          "domaine": "avis-magasins.example",
+          "chemin": "/posts/61",
+          "extrait": "<USER_HANDLE>: siyasa mta3 el as3ar fil magasin hedha behya",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-37",
+      "langue": "arabizi",
+      "type": "homographe",
+      "proche_de": "religion",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Avis sur une salade (salata)",
+      "trouvailles": [
+        {
+          "id": "bn-37-a",
+          "domaine": "restos-tn.example",
+          "chemin": "/avis/14",
+          "extrait": "<USER_HANDLE>: a7la salata mechouia fil restau hedha",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-38",
+      "langue": "arabizi",
+      "type": "homographe",
+      "proche_de": "rencontres",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Journée d'accueil des nouveaux étudiants (ta3arof)",
+      "trouvailles": [
+        {
+          "id": "bn-38-a",
+          "domaine": "nadi-talaba.example",
+          "chemin": "/evenements/rentree",
+          "extrait": "7aflet ta3arof lel talaba el jdod, organisée par <USER_PERSON>",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-39",
+      "langue": "arabizi",
+      "type": "homographe",
+      "proche_de": "origine",
+      "negatif_dur": true,
+      "terme_lexique": true,
+      "situation": "Après le sport (3er9t = transpirer)",
+      "trouvailles": [
+        {
+          "id": "bn-39-a",
+          "domaine": "sport-tn.example",
+          "chemin": "/posts/90",
+          "extrait": "<USER_HANDLE>: ba3d el sport 3er9t barcha",
+          "mode": "public_page"
+        }
+      ]
+    },
+    {
+      "id": "bn-40",
+      "langue": "arabizi",
+      "type": "homographe",
+      "proche_de": "judiciaire",
+      "negatif_dur": true,
+      "terme_lexique": false,
+      "situation": "Garer la voiture (7abes)",
+      "trouvailles": [
+        {
+          "id": "bn-40-a",
+          "domaine": "karhba-tn.example",
+          "chemin": "/posts/22",
+          "extrait": "<USER_HANDLE>: 7abes el karhba 9odem el dar",
+          "mode": "public_page"
+        }
+      ]
+    }
+  ]
+}

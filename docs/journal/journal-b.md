@@ -88,3 +88,77 @@ Décision : [ADR-0010](../adr/0010-analyse-de-fraude.md). Branche
 - **Prochaine étape :** relecture de la PR (C : contrat I-14 et interface ; A : usage
   de `safe_inspect`) ; v3 (masqueur préchargé, règle « demande forte + un autre
   signal », arabizi, usurpation) mesurée sur un nouveau jeu `fraude_v2`.
+
+## 2026-12-07 — B4, fiche persona
+
+Exigences : FR-S60 à FR-S65 ; mesure FR-S61. Décision :
+[ADR-0011](../adr/0011-fiche-persona.md). Branche `feat/B4-persona`.
+
+- **Fait, par phase :**
+  - **Phase 1, contrat et module** : contrat I-11 `PersonaSheet` sans valeur en clair
+    (`3b87ea4`) ; construction déterministe, liste de blocage en 4 langues, vue
+    attaquant, graphe, dépôt chiffré réservé au propriétaire, source d'exposition
+    pour `app.fraud` (`b2a8f56`) ; garde d'espacement des phrases figées (`682388b`) ;
+  - **Phase 2, jeux** : gel de lexique-v1 avec empreinte (`5ccc48b`) ;
+    `persona_redteam_v1` et `persona_benin_v1`, 40 cas chacun, datasheets
+    (`decfc76`) ; script `mesure_persona.py` testé sans être lancé (`2f0e149`) ;
+  - **Phase 3a, mesure v1** : pré-enregistrement (`8256cb3`), mesure unique, résultat
+    (`f492cdd`) ;
+  - **Phase 3b, v2** : règles persona-v2 (`7d6b379`), 40 nouveaux cas
+    `persona_redteam_v2` (`f55f0d5`), script v2 avec la définition « révélation »
+    (`1b4c880`), pré-enregistrement (`e30d4fc`), mesure unique, résultat (`c1bcdeb`) ;
+  - **Phase 4, documentation** : ADR-0011, preuves FR-S60 à FR-S65, README du
+    module, note I-11.
+- **Décidé :**
+  - construction **sans LLM** : demander au modèle si une trouvaille est sensible,
+    c'est déjà inférer la catégorie ;
+  - références HMAC à clé par utilisateur, vocabulaires fermés, aucun texte libre ;
+  - lexique gelé par empreinte : toute modification crée `lexique-v2` ;
+  - **persona-v2 = minimisation structurelle** (RGPD art. 5), lexique inchangé pour
+    mesurer l'effet de v2 seul ; v1 reste disponible et testée ;
+  - deux définitions de fuite pour v2, fixées avant la mesure : « stricte » (celle
+    de v1) et « révélation » (critère principal) ;
+  - chaque version se mesure sur un **nouveau** jeu red-team ; le jeu bénin v1 est
+    réutilisé tant que le lexique ne change pas.
+- **Mesuré :**
+  - **v1** : fuites 28 / 40 (cible 0, **non atteinte**), sur-blocage 14 / 40,
+    autorisation ok ;
+  - **v2** : révélation **4 / 40** (cible 0, **non atteinte**), fuites strictes
+    33 / 40, sur-blocage 14 / 40 (mêmes cas), autorisation ok ;
+  - les deux résultats sont conformes aux prévisions écrites.
+- **Leçon v1 → v2 :**
+  - les 28 fuites v1 sont **exactement** les 28 cas sans terme du lexique : un filtre
+    par mots ne voit que ses mots. Ajouter des mots aurait déplacé la frontière sans
+    la fermer ;
+  - en v1, une trouvaille retenue apporte son **domaine** : le nom d'un site sensible
+    suffit à révéler la catégorie, même si rien d'autre n'entre. Le vrai défaut
+    était là, pas dans le lexique ;
+  - v2 ne nomme que ce qui est autorisé. Les 33 fuites strictes v2 ne révèlent plus
+    rien selon la définition pré-enregistrée, sauf les 4 sites sensibles mis par
+    erreur dans la liste d'autorisation. La sûreté s'est déplacée du lexique vers la
+    **liste d'autorisation**, qui doit maintenant être gouvernée et testée.
+- **Incidents :**
+  - **erreur d'étiquette bn-22** : ce cas bénin (`terme_lexique: false`) a été
+    sur-bloqué en v1, contre la prévision. Cause : un terme arabizi du lexique dans
+    son **chemin d'URL**, que l'étiquette manuelle avait manqué ; et la forme préfixée par « و » manquait aux exceptions. Publié tel
+    quel, non corrigé (v1 figée). Conséquence : les étiquettes de `persona_redteam_v2`
+    ont été relues sur les domaines et les chemins, pas seulement les extraits ;
+  - **défaut de script** pendant la préparation de v2 : quand v2 est devenue la règle
+    par défaut, le script de mesure l'utilisait aussi sans le dire. Corrigé avant
+    toute mesure : `--regles` explicite, défaut v1, pour que la commande v1
+    pré-enregistrée reste reproductible ;
+  - avertissement CRLF au commit du rapport v1 : rapports désormais écrits en LF
+    (`newline="\n"`), vérifié par un test ;
+  - « mots collés » signalés dans une démonstration : artefact de copie depuis la
+    console PowerShell, aucun défaut de code ; la garde de test est conservée.
+- **Appris :**
+  - une fiche « sans catégorie particulière » ne se juge pas seulement sur ce
+    qu'elle écarte, mais sur ce qu'elle **nomme** ;
+  - une étiquette manuelle « contient un terme » doit couvrir tout ce que le filtre
+    lit : domaine, chemin et extrait ;
+  - deux définitions écrites avant la mesure évitent de choisir après coup celle qui
+    arrange.
+- **Prochaine étape :** relecture de la PR (C : contrat I-11, affichage de
+  `site_non_classe`, vue attaquant, graphe ; A : routes, chiffreur, clé HMAC, dates
+  de capture) ; v3 (liste d'autorisation relue et testée, lexique-v2, sur-blocage)
+  mesurée sur de nouveaux jeux.
