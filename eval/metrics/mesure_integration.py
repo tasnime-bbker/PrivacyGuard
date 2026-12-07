@@ -26,7 +26,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import statistics
+import subprocess
 import sys
 import time
 from collections import Counter
@@ -59,8 +61,91 @@ from app.integration import (  # noqa: E402
 from app.masking import mask, process  # noqa: E402
 from app.risk import scorer_risque  # noqa: E402
 
+# v2 : politique de la passerelle (ADR-0009) — diagnostics par FORME, jamais par valeur.
+from pydantic import ValidationError  # noqa: E402
+
+from app.classification.classification import (  # noqa: E402
+    _MAX_TEXTE_CAR,
+    _SYSTEME,
+    _construire_prompt,
+)
+from app.contracts_models.pii import PHONE_RE, find_cleartext_email  # noqa: E402
+from app.llm_gateway import (  # noqa: E402
+    LIMITES_DEFAUT,
+    PolitiqueRefusee,
+    forme_de_controle,
+    verifier_entree,
+)
+from app.llm_gateway.politique import _FORME_JETON, _JETON_VALIDE, _sans_dates  # noqa: E402
+
 _SEUIL_EXPLOITABLE = 10  # < 10 caractères utiles = texte non exploitable (seuil B)
 _MAINTENANT = datetime.now(UTC)
+_RAISON_POLITIQUE = re.compile(r"PolitiqueRefusee \(([A-Z_]+)\)")
+
+
+# --- v2 : diagnostics sans contenu --------------------------------------------
+def motif_validateur(texte: str) -> str:
+    """Pourquoi `MaskedDocument` refuse un texte : e-mail, date (prise pour un
+    téléphone) ou téléphone. Renvoie un CODE, jamais la valeur."""
+    if find_cleartext_email(texte):
+        return "email"
+    if PHONE_RE.search(texte):
+        return "date" if PHONE_RE.search(_sans_dates(texte)) is None else "telephone"
+    return "autre"
+
+
+def formes_jetons_invalides(texte: str) -> list[str]:
+    """Formes des « jetons » hors format : lettres → X, chiffres → 9 (ex. `<X_X>`),
+    préfixe du masquage conservé s'il est présent. Aucune valeur n'est gardée."""
+    formes = []
+    for m in _FORME_JETON.finditer(forme_de_controle(texte)):
+        if _JETON_VALIDE.fullmatch(m.group()):
+            continue
+        prefixe = next((p for p in ("USER_", "OTHER_") if m.group()[1:].startswith(p)), "")
+        reste = m.group()[1 + len(prefixe):-1]
+        formes.append("<" + prefixe + re.sub(r"[A-Z]+", "X", re.sub(r"\d+", "9", reste)) + ">")
+    return formes
+
+
+def mecanisme_repli(raison: str | None) -> tuple[str, str] | None:
+    """(mécanisme, motif codé) d'un repli de classification."""
+    if not raison:
+        return None
+    m = _RAISON_POLITIQUE.search(raison)
+    if m:
+        return "politique", m.group(1)
+    if "SortieNonConforme" in raison:
+        return "schema", "SortieNonConforme"
+    if raison.startswith("catégorie inconnue"):
+        return "schema", "categorie_inconnue"
+    return "erreur", raison.removeprefix("passerelle : ").strip()
+
+
+def controle_politique(texte_masque: str) -> tuple[str | None, float, list[str]]:
+    """Rejoue la politique d'ENTRÉE (neutralisation + contrôles) sur le prompt que la
+    classification construirait — sans appel au modèle. → (motif ou None, durée, formes)."""
+    t0 = time.perf_counter()
+    prompt, _ = _construire_prompt(texte_masque)
+    try:
+        verifier_entree(prompt, _SYSTEME)
+        motif = None
+    except PolitiqueRefusee as exc:
+        motif = exc.motif.value
+    duree = time.perf_counter() - t0
+    formes = formes_jetons_invalides(texte_masque) if motif == "JETON_INVALIDE" else []
+    return motif, duree, formes
+
+
+def _centiles(valeurs: list[float]) -> dict:
+    if not valeurs:
+        return {"n": 0}
+    ordre = sorted(valeurs)
+
+    def c(p: float) -> float:
+        return ordre[max(0, -(-len(ordre) * p // 100) - 1)]
+
+    return {"n": len(ordre), "min": ordre[0], "p50": c(50), "p90": c(90), "p95": c(95),
+            "p99": c(99), "max": ordre[-1]}
 
 
 # --- Profil cible reconstruit depuis les sorties amont -----------------------
@@ -186,12 +271,27 @@ def traiter(caps, identifiers, profil, *, max_classif=None, delai_s=60.0) -> lis
         confiance = 0.0
         repli = None
         t_classif = 0.0
-        if gate_passed and (max_classif is None or n_classif < max_classif):
-            doc = MaskedDocument(text=masque[0], source_capture_id=cap.id, lang=cap.lang)
+        # v2 : contrat MaskedDocument, politique rejouée sur TOUT document admis, longueurs.
+        bloque_validateur = None
+        politique_motif, t_politique, formes = None, None, []
+        len_masque = len(masque[0]) if gate_passed else None
+        repli_meca = None
+        tronque = None
+        doc = None
+        if gate_passed:
+            try:
+                doc = MaskedDocument(text=masque[0], source_capture_id=cap.id, lang=cap.lang)
+            except ValidationError:
+                bloque_validateur = motif_validateur(masque[0])
+            if doc is not None:
+                politique_motif, t_politique, formes = controle_politique(masque[0])
+        if doc is not None and (max_classif is None or n_classif < max_classif):
             t1 = time.perf_counter()
             rc = classifier_signalement(doc, delai_s=delai_s)
             t_classif = time.perf_counter() - t1
             categorie, confiance, repli = rc.categorie, rc.confiance, rc.repli
+            repli_meca = mecanisme_repli(rc.raison) if rc.repli else None
+            tronque = rc.tronque
             n_classif += 1
 
         # 4. Score de risque sous CHAQUE décision (None si rejet ER ou pas de catégorie).
@@ -218,6 +318,9 @@ def traiter(caps, identifiers, profil, *, max_classif=None, delai_s=60.0) -> lis
             "repli": repli, "severity": sev_apres, "risk": risk_apres,
             "severity_avant": sev_avant, "risk_avant": risk_avant,
             "t_mask": t_mask, "t_classif": t_classif, "t_total": t_mask + t_classif,
+            "bloque_validateur": bloque_validateur, "politique_motif": politique_motif,
+            "t_politique": t_politique, "formes_jetons": formes, "len_masque": len_masque,
+            "repli_meca": repli_meca, "tronque": tronque,
         })
     return lignes
 
@@ -244,9 +347,18 @@ def classifier_textes_vides(caps, identifiers, *, limite=None, delai_s=60.0) -> 
         if limite is not None and n >= limite:
             break
         texte_masque, _table = mask(cap.raw_text, identifiers, lang=cap.lang, use_gliner=False)
-        doc = MaskedDocument(text=texte_masque, source_capture_id=cap.id, lang=cap.lang)
+        try:
+            doc = MaskedDocument(text=texte_masque, source_capture_id=cap.id, lang=cap.lang)
+        except ValidationError:
+            compte["bloque_validateur:" + motif_validateur(texte_masque)] += 1
+            n += 1
+            continue
         rc = classifier_signalement(doc, delai_s=delai_s)
-        compte[("repli→" + rc.categorie.value) if rc.repli else rc.categorie.value] += 1
+        if rc.repli:
+            meca = mecanisme_repli(rc.raison)
+            compte[f"repli→{rc.categorie.value} ({meca[0]}:{meca[1]})"] += 1
+        else:
+            compte[rc.categorie.value] += 1
         n += 1
     return compte
 
@@ -298,9 +410,11 @@ def construire_rapport(lignes, vides, test_dist, meta) -> dict:
     t_base64 = [x["t_total"] for x in lignes if x["had_base64"]]
 
     top = sorted(scores, key=lambda x: x["risk"], reverse=True)[:10]
+    # v2 : `domain` retiré du top 10 — un domaine peut nommer la personne (site
+    # personnel) ; la catégorie de domaine suffit à l'analyse.
     top_vue = [{
         "rang": i + 1, "severity": x["severity"], "score": x["risk"], "kind": x["kind"],
-        "domain": x["domain"], "domain_category": x["domain_category"],
+        "domain_category": x["domain_category"],
         "categorie": x["categorie"], "er_decision": x["er_apres"],
         "provenance_statut": x["provenance_statut"],
         "source_fuite": x["source_fuite"], "page_active": x["page_active"],
@@ -351,8 +465,84 @@ def construire_rapport(lignes, vides, test_dist, meta) -> dict:
             "classification_mediane_s": round(statistics.median(t_classif), 3) if t_classif else 0.0,
             "base64_moyenne_s": round(statistics.mean(t_base64), 3) if t_base64 else 0.0,
             "n_classifications": len(t_classif),
+            "classification_p95_s": round(_centiles(t_classif)["p95"], 3) if t_classif else 0.0,
+        },
+        "politique_v2": rapport_politique(lignes, classifies),
+    }
+
+
+def rapport_politique(lignes: list[dict], classifies: list[dict]) -> dict:
+    """Section v2 : contrat, politique, longueurs, surcoût — comptes et formes seulement."""
+    admis = [x for x in lignes if x["gate_passed"]]
+    valides = [x for x in admis if x["bloque_validateur"] is None]
+    t_pol = [x["t_politique"] * 1000 for x in valides if x["t_politique"] is not None]
+    longueurs = [x["len_masque"] for x in admis]
+    return {
+        "documents_admis_par_le_portillon": len(admis),
+        "bloques_par_le_validateur_maskeddocument": dict(Counter(
+            x["bloque_validateur"] for x in admis if x["bloque_validateur"])),
+        "politique_entree_rejouee": {
+            "documents_controles": len(valides),
+            "refus_par_motif": dict(Counter(
+                x["politique_motif"] for x in valides if x["politique_motif"])),
+            "formes_jetons_refuses": dict(Counter(f for x in valides for f in x["formes_jetons"])),
+        },
+        "replis_classification": dict(Counter(
+            f"{x['repli_meca'][0]}:{x['repli_meca'][1]}" for x in classifies if x["repli_meca"])),
+        "longueurs_texte_masque": _centiles(longueurs),
+        "budget_texte_classification_car": _MAX_TEXTE_CAR,
+        "limites_passerelle": {"max_entree_car": LIMITES_DEFAUT.max_entree_car,
+                               "max_sortie_car": LIMITES_DEFAUT.max_sortie_car},
+        "admis_au_dela_du_budget": sum(1 for n in longueurs if n > _MAX_TEXTE_CAR),
+        "classifies_tronques": sum(1 for x in classifies if x["tronque"]),
+        "longueurs_brutes_content": _centiles(
+            [x["raw_len"] for x in lignes if x["kind"] == "content"]),
+        "surcout_politique_entree_ms": {
+            "mediane": round(statistics.median(t_pol), 3) if t_pol else 0.0,
+            "p95": round(_centiles(t_pol)["p95"], 3) if t_pol else 0.0,
         },
     }
+
+
+def comparer_v1(rapport: dict, chemin_v1: Path) -> dict | None:
+    """Écarts v2 − v1 sur les COMPTES et temps (jamais de valeur)."""
+    if not chemin_v1.exists():
+        return None
+    v1 = json.loads(chemin_v1.read_text(encoding="utf-8"))
+
+    def ecart(section: str, cle: str):
+        a, b = v1.get(section, {}).get(cle), rapport.get(section, {}).get(cle)
+        return {"v1": a, "v2": b,
+                "ecart": round(b - a, 3) if isinstance(a, (int, float)) and
+                isinstance(b, (int, float)) else None}
+
+    return {
+        "captures": ecart("ingestion", "total"),
+        "admis_portillon": ecart("texte", "gate_passed_total"),
+        "captures_classifiees": ecart("classification", "captures_classifiees"),
+        "repli_other": ecart("classification", "repli_other"),
+        "distribution_reel": {"v1": v1["classification"]["distribution_reel"],
+                              "v2": rapport["classification"]["distribution_reel"]},
+        "textes_vides_forces": {"v1": v1["texte"]["classification_forcee_textes_vides"],
+                                "v2": rapport["texte"]["classification_forcee_textes_vides"]},
+        "classification_mediane_s": ecart("temps", "classification_mediane_s"),
+        "classification_moyenne_s": ecart("temps", "classification_moyenne_s"),
+        "duree_totale_s": {"v1": v1["meta"].get("duree_totale_s"),
+                           "v2": rapport["meta"].get("duree_totale_s")},
+    }
+
+
+def _commit() -> dict:
+    def git(*args: str) -> str | None:
+        try:
+            r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
+                               timeout=10, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    return {"sha": git("rev-parse", "HEAD"),
+            "arbre_modifie": bool(git("status", "--porcelain", "--untracked-files=no"))}
 
 
 def verifier_destination_rapport(out: str, force: bool) -> None:
@@ -418,15 +608,21 @@ def main(argv=None) -> int:
 
     meta = {
         "date": time.strftime("%Y-%m-%d %H:%M"), "donnees": donnees.name,
+        "commit": _commit(),
         "masquage": "use_gliner=False (couche 2 neuronale désactivée)",
         "modele_classif": "qwen2.5:7b (Ollama local)", "duree_totale_s": round(duree, 1),
+        "max_classif": args.max_classif,
         "categories_contrat": [c.value for c in FindingCategory],
     }
     rapport = construire_rapport(lignes, vides, test_dist, meta)
+    rapport["comparaison_v1"] = comparer_v1(
+        rapport, ROOT / "eval" / "reports" / "resultats_integration_v1.json")
 
     Path(f"{args.out}.json").write_text(
         json.dumps(rapport, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(rapport, ensure_ascii=False, indent=2))
+    # Console : sections de COMPTES seulement (pas le top 10, pas d'identifiant).
+    for section in ("texte", "classification", "temps", "politique_v2", "comparaison_v1"):
+        print(f"--- {section}\n" + json.dumps(rapport[section], ensure_ascii=False, indent=1))
     print(f"\nRapport JSON : {args.out}.json")
     return 0
 
