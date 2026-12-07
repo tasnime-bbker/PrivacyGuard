@@ -7,6 +7,8 @@ import pytest
 from app.contracts_models import FraudSignalName, Severity, contains_cleartext_pii
 from app.fraud.bareme import (
     BAREME_FRAUDE_V1,
+    BAREME_FRAUDE_V1_1,
+    BAREMES,
     EXPLICATIONS,
     LINGUISTIQUES,
     est_fraude,
@@ -30,6 +32,28 @@ def test_bareme_v1_is_frozen() -> None:
     }
     assert (BAREME_FRAUDE_V1.seuil_medium, BAREME_FRAUDE_V1.seuil_high,
             BAREME_FRAUDE_V1.seuil_critical, BAREME_FRAUDE_V1.seuil_fraude) == (25, 50, 75, 50)
+
+
+def test_bareme_v1_1_changes_only_payment_points() -> None:
+    v1, v11 = BAREME_FRAUDE_V1, BAREME_FRAUDE_V1_1
+    assert v11.version == "v1.1"
+    differences = {s for s in FraudSignalName if v1.points[s] != v11.points[s]}
+    assert differences == {S.demande_paiement}
+    assert v11.points[S.demande_paiement] == 35
+    assert (v11.seuil_medium, v11.seuil_high, v11.seuil_critical, v11.seuil_fraude) == (
+        v1.seuil_medium, v1.seuil_high, v1.seuil_critical, v1.seuil_fraude)
+
+
+def test_v1_1_payment_alone_stays_below_fraud_threshold() -> None:
+    seul = score(signaux_notes([S.demande_paiement], BAREME_FRAUDE_V1_1))
+    assert seul == 35 and not est_fraude(seul, BAREME_FRAUDE_V1_1)
+    for pression in (S.urgence, S.usurpation):
+        assert est_fraude(score(signaux_notes([S.demande_paiement, pression],
+                                              BAREME_FRAUDE_V1_1)), BAREME_FRAUDE_V1_1)
+
+
+def test_registry_lists_both_versions() -> None:
+    assert dict(BAREMES) == {"v1": BAREME_FRAUDE_V1, "v1.1": BAREME_FRAUDE_V1_1}
 
 
 def test_points_are_read_only() -> None:

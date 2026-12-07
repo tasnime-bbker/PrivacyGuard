@@ -5,7 +5,7 @@ modèle, par la passerelle (`app.llm_gateway`), sur un texte masqué. Voir READM
 et ADR-0010. Propriétaire : B.
 """
 
-from .bareme import BAREME_FRAUDE_V1, EXPLICATIONS, BaremeFraude, est_fraude
+from .bareme import BAREME_FRAUDE_V1, BAREMES, EXPLICATIONS, BaremeFraude, est_fraude
 from .exposition import AUCUNE_EXPOSITION, ExpositionFixe, SourceExposition, correler
 from .linguistique import MARQUEUR_LIEN, SortieLinguistique, remplacer_liens
 from .moteur import MessageSuspect, analyser_message, extraire_texte, masqueur_par_defaut
@@ -21,6 +21,7 @@ from .technique import (
 __all__ = [
     "AUCUNE_EXPOSITION",
     "BAREME_FRAUDE_V1",
+    "BAREMES",
     "EXPLICATIONS",
     "MARQUEUR_LIEN",
     "PHRASES",

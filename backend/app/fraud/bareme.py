@@ -59,6 +59,26 @@ BAREME_FRAUDE_V1 = BaremeFraude(
     seuil_fraude=50,
 )
 
+# v1.1 (2026-12-07), calibré sur la SEULE partie `calibrage` de fraude_v1 (ADR-0010).
+# Un seul changement : demande_paiement 25 → 35. Sur le calibrage, 8 des 14 faux
+# négatifs du v1 avaient une demande de paiement relevée avec au plus un autre procédé
+# (25 à 45 points). À 35, paiement + un procédé de pression (urgence 15, usurpation 20)
+# atteint 50 ; un paiement SEUL reste à 35 (< 50), ce qui garde sous le seuil la facture
+# légitime qui ne relève que ce signal. Seuils inchangés.
+BAREME_FRAUDE_V1_1 = BaremeFraude(
+    version="v1.1",
+    points=MappingProxyType({**BAREME_FRAUDE_V1.points, S.demande_paiement: 35}),
+    seuil_medium=BAREME_FRAUDE_V1.seuil_medium,
+    seuil_high=BAREME_FRAUDE_V1.seuil_high,
+    seuil_critical=BAREME_FRAUDE_V1.seuil_critical,
+    seuil_fraude=BAREME_FRAUDE_V1.seuil_fraude,
+)
+
+BAREMES: Mapping[str, BaremeFraude] = MappingProxyType({
+    BAREME_FRAUDE_V1.version: BAREME_FRAUDE_V1,
+    BAREME_FRAUDE_V1_1.version: BAREME_FRAUDE_V1_1,
+})
+
 # Phrases d'explication FIGÉES, une par signal, sans aucune donnée du message.
 EXPLICATIONS: Mapping[FraudSignalName, str] = MappingProxyType({
     S.urgence: "le message crée un sentiment d'urgence",
