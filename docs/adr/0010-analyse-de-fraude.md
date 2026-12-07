@@ -230,7 +230,10 @@ servir de mesure indépendante.
   (`return_path_different`) mais **non noté** (0 point). Il est fréquent dans les
   courriels légitimes (services d'envoi). Candidat pour une version future, à
   calibrer sur une nouvelle partie de calibrage.
-- **Exposition** : la fiche persona est un squelette ; la source des trouvailles est
-  une interface injectable, vide par défaut.
+- **Exposition** : la source des trouvailles est une interface injectable, vide par
+  défaut. La fiche persona fournit `SourceExpositionPersona` (B4,
+  [ADR-0011](0011-fiche-persona.md)), testée dans `test_persona_stockage.py`
+  (`test_persona_source_feeds_fraud_correlation` et les 4 autres tests de la section
+  « Source d'exposition pour app.fraud ») ; le branchement réel relève de A ou C.
 - **Jeu synthétique** : textes courts et propres, probablement plus faciles que les
   vraies fraudes.
