@@ -27,7 +27,7 @@ RACINE = Path(__file__).resolve().parents[4]
 SAFE_INSPECT = RACINE / "services" / "safe_inspect" / "safe_inspect.py"   # code de A : lecture
 # Empreinte GELÉE à la création de la liste (Phase 1b) ; ne jamais la mettre à jour
 # pour faire passer un test : une nouvelle liste porte une nouvelle version.
-EMPREINTE_ATTENDUE = "À FIGER EN 1b"
+EMPREINTE_ATTENDUE = "87bf355fe15e6c32eac4401647958af25d52ea24cbcb87ad49d325e09481bc06"
 
 
 def module():

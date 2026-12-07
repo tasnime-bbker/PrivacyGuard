@@ -23,7 +23,10 @@ from .outils import JETONS_PERSONA, LANGUES, NIVEAUX, TYPES, charger
 # Empreintes GELÉES à la création des fichiers (Phase 1b), comme le barème B5 :
 # ne jamais les mettre à jour pour faire passer un test. Une nouvelle version des
 # gabarits porte un nouveau nom de version et de nouvelles empreintes.
-EMPREINTES_ATTENDUES = {"fr": "À FIGER EN 1b", "en": "À FIGER EN 1b"}
+EMPREINTES_ATTENDUES = {
+    "fr": "dcae40b216568f0fd02e9593d2b37dcc35f62c9871084bc6522515f5c706595e",
+    "en": "95fb390c2a270d45fa29e88f5035504547ea3430c0783a7a4863aff5f8289f1c",
+}
 CHAMPS_INDICE = {"subject", "body", "sender_display", "sender_domain"}
 JETON = re.compile(r"<[A-Za-z]+_[A-Za-z]+(?:_[A-Za-z0-9]+)?>")
 URL = re.compile(r"(?i)\b(?:https?|ftp)://|\bwww\.")
