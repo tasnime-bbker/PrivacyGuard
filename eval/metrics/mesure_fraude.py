@@ -47,13 +47,22 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "backend") not in sys.path:
     sys.path.insert(0, str(ROOT / "backend"))
 
+from app.contracts_models import FraudSignalName  # noqa: E402
 from app.fraud import (  # noqa: E402
     BAREME_FRAUDE_V1,
+    BAREMES,
+    BaremeFraude,
     MessageSuspect,
+    SortieLinguistique,
     analyser_message,
     est_fraude,
 )
-from app.llm_gateway import MODELE_DEFAUT  # noqa: E402
+from app.fraud.bareme import niveau, score, signaux_notes  # noqa: E402
+from app.llm_gateway import (  # noqa: E402
+    MODELE_DEFAUT,
+    ErreurPasserelle,
+    interroger_modele_valide,
+)
 
 DATASET = ROOT / "eval" / "datasets" / "fraude_v1.json"
 OUT_DEFAUT = ROOT / "eval" / "reports" / "resultats_fraude_v1"
@@ -111,9 +120,14 @@ def ratio(n: int, d: int) -> float | None:
     return round(n / d, 4) if d else None
 
 
+def _fichier(out: Path, extension: str) -> Path:
+    # Pas de with_suffix : un préfixe comme « …_v1.1 » perdrait son « .1 ».
+    return out.with_name(out.name + extension)
+
+
 def verifier_destination(out: Path, force: bool) -> None:
     """Refuse d'écraser un rapport existant sans --force (avant tout appel)."""
-    existants = [p for p in (out.with_suffix(".json"), out.with_suffix(".md")) if p.exists()]
+    existants = [p for p in (_fichier(out, ".json"), _fichier(out, ".md")) if p.exists()]
     if existants and not force:
         raise SystemExit(f"refus : {out.name} existe déjà ({len(existants)} fichier(s)). "
                          "Choisir un autre --out, ou --force.")
@@ -142,7 +156,7 @@ def charger(chemin: Path = DATASET) -> tuple[dict, bytes]:
 
 # --- Mesure ------------------------------------------------------------------------
 def mesurer(cas_liste: list[dict], *, analyser: Callable = analyser_message,
-            options: dict | None = None) -> list[dict]:
+            options: dict | None = None, bareme: BaremeFraude = BAREME_FRAUDE_V1) -> list[dict]:
     """Une ligne de MÉTADONNÉES par cas ; aucun texte n'en sort."""
     options = options or {}
     lignes = []
@@ -150,18 +164,44 @@ def mesurer(cas_liste: list[dict], *, analyser: Callable = analyser_message,
         message = MessageSuspect(cas["contenu"].encode("utf-8"), kind=cas["kind"],
                                  lang=cas["lang"])
         depart = time.perf_counter()
-        verdict = analyser(message, analysis_id=cas["id"], **options)
+        verdict = analyser(message, analysis_id=cas["id"], bareme=bareme, **options)
         mur_ms = round((time.perf_counter() - depart) * 1000)
         lignes.append({
             "id": cas["id"], "label": cas["label"], "lang": cas["lang"], "kind": cas["kind"],
             "categorie": cas["categorie"], "difficulte": cas["difficulte"],
             "score": verdict.score, "niveau": verdict.level.value,
-            "predit": "fraude" if est_fraude(verdict.score) else "legitime",
+            "predit": "fraude" if est_fraude(verdict.score, bareme) else "legitime",
             "signaux": [s.name.value for s in verdict.signals],
             "linguistique": verdict.linguistic_status, "technique": verdict.technical_status,
             "duree_ms": verdict.duration_ms, "mur_ms": mur_ms,
         })
     return lignes
+
+
+def rescorer(lignes_source: list[dict], bareme: BaremeFraude) -> list[dict]:
+    """Rejoue le BARÈME sur les signaux déjà relevés, sans aucun appel au modèle.
+
+    Valide car les signaux relevés ne dépendent pas du barème : seuls les points,
+    le score, le niveau et la décision changent. Ne s'applique qu'à un barème qui
+    note les mêmes signaux (un signal nouveau n'a pas été relevé par la source).
+    """
+    lignes = []
+    for source in lignes_source:
+        signaux = signaux_notes([FraudSignalName(s) for s in source["signaux"]], bareme)
+        valeur = score(signaux)
+        lignes.append({**source, "score": valeur, "niveau": niveau(valeur, bareme).value,
+                       "predit": "fraude" if est_fraude(valeur, bareme) else "legitime"})
+    return lignes
+
+
+def rechauffer(modele: str) -> None:
+    """Un appel neutre AVANT la mesure : le chargement à froid du modèle ne doit pas
+    compter dans la latence ni provoquer un dépassement de délai sur le premier cas."""
+    try:
+        interroger_modele_valide("Réponds false partout.", SortieLinguistique,
+                                 modele=modele, delai_s=180.0, reprise=False)
+    except ErreurPasserelle as exc:
+        print(f"préchauffage en échec ({type(exc).__name__}), mesure poursuivie")
 
 
 def matrice(lignes: list[dict]) -> dict:
@@ -239,6 +279,13 @@ def rapport_md(meta: dict, r: dict) -> str:
         f"- **Jeu** : `fraude_v1.json` (sha256 `{meta['jeu_sha256'][:12]}…`), "
         f"{g['n']} cas" + (f", essai limité à {meta['limite']}" if meta["limite"] else ""),
         "- Ce rapport ne contient aucun texte de cas : identifiants, comptes, taux, durées.",
+    ]
+    if meta.get("source"):
+        src = meta["source"]
+        out.append(f"- **Rescoré** depuis `{src['rapport']}` (barème {src['bareme']}, "
+                   f"sha256 `{src['sha256'][:12]}…`) **sans appel au modèle** : mêmes signaux "
+                   "relevés ; latence et statuts sont ceux de la source.")
+    out += [
         "",
         "## Résultat global (classe positive : fraude)", "",
         "| | Prédit fraude | Prédit légitime |", "|---|---|---|",
@@ -279,31 +326,53 @@ def main(argv: list[str] | None = None, *, options_analyse: dict | None = None,
     parser.add_argument("--modele", default=MODELE_DEFAUT)
     parser.add_argument("--jeu", type=Path, default=DATASET)
     parser.add_argument("--force", action="store_true", help="autorise l'écrasement d'un rapport")
+    parser.add_argument("--bareme", choices=sorted(BAREMES), default=BAREME_FRAUDE_V1.version)
+    parser.add_argument("--rescorer", type=Path, default=None,
+                        help="rapport JSON source : rejoue le barème sur ses signaux, sans modèle")
     args = parser.parse_args(argv)
+    bareme = BAREMES[args.bareme]
 
-    out = args.out or OUT_DEFAUT.with_name(f"{OUT_DEFAUT.name}_{args.split}")
+    out = args.out or OUT_DEFAUT.with_name(
+        f"{OUT_DEFAUT.name}_{args.split}_bareme_{bareme.version.replace('.', '_')}")
     verifier_destination(out, args.force)  # avant tout appel au modèle
     jeu, brut = charger(args.jeu)
-    cas = [c for c in jeu["cases"] if c["split"] == args.split]
-    if args.limite:
-        cas = cas[:args.limite]
-    options = {"modele": args.modele, **(options_analyse or {})}
-    lignes = mesurer(cas, analyser=analyser, options=options)
     meta = {
         "date": datetime.now(UTC).strftime("%Y-%m-%d"), "commit": commit(),
-        "modele": args.modele, "bareme": BAREME_FRAUDE_V1.version,
-        "seuil_fraude": BAREME_FRAUDE_V1.seuil_fraude, "split": args.split,
+        "modele": args.modele, "bareme": bareme.version,
+        "seuil_fraude": bareme.seuil_fraude, "split": args.split,
         "limite": args.limite, "jeu_sha256": hashlib.sha256(brut).hexdigest(),
         "machine": {"os": f"{platform.system()} {platform.release()}",
                     "python": platform.python_version()},
+        "source": None,
     }
+    if args.rescorer is not None:
+        brut_source = args.rescorer.read_bytes()
+        source = json.loads(brut_source)
+        if source["meta"]["split"] != args.split:
+            raise SystemExit("refus : le rapport source ne porte pas sur la même partie.")
+        if source["meta"]["jeu_sha256"] != meta["jeu_sha256"]:
+            raise SystemExit("refus : le rapport source a été produit sur un autre jeu.")
+        lignes = rescorer(source["cas"], bareme)
+        meta.update(modele=source["meta"]["modele"], limite=source["meta"]["limite"],
+                    source={"rapport": args.rescorer.name,
+                            "sha256": hashlib.sha256(brut_source).hexdigest(),
+                            "bareme": source["meta"]["bareme"],
+                            "commit": source["meta"]["commit"]})
+    else:
+        cas = [c for c in jeu["cases"] if c["split"] == args.split]
+        if args.limite:
+            cas = cas[:args.limite]
+        if options_analyse is None and analyser is analyser_message:
+            rechauffer(args.modele)
+        options = {"modele": args.modele, **(options_analyse or {})}
+        lignes = mesurer(cas, analyser=analyser, options=options, bareme=bareme)
     resultats = agreger(lignes)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.with_suffix(".json").write_text(
+    _fichier(out, ".json").write_text(
         json.dumps({"meta": meta, "resultats": resultats, "cas": lignes},
                    ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    out.with_suffix(".md").write_text(rapport_md(meta, resultats), encoding="utf-8",
-                                      newline="\n")
+    _fichier(out, ".md").write_text(rapport_md(meta, resultats), encoding="utf-8",
+                                    newline="\n")
     g = resultats["global"]
     print(f"{args.split} : n={g['n']} P={g['precision']} R={g['rappel']} F1={g['f1']} "
           f"p95={resultats['latence_ms']['p95']} ms → {out.name}.json/.md")

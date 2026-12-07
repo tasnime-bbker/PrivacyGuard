@@ -19,3 +19,6 @@
   `--split calibrage|test` obligatoire (le test se mesure une seule fois), `--limite N`
   pour un essai, refus d'écraser sans `--force`. Rapport sans aucun texte de cas.
   Contient aussi `decoupage_stratifie`, qui a produit le champ `split` du jeu.
+  `--bareme v1|v1.1` choisit le barème. `--rescorer <rapport.json>` rejoue un barème
+  sur les signaux déjà relevés par un rapport de la même partie, sans appel au
+  modèle. Un appel de préchauffage précède toute mesure réelle.

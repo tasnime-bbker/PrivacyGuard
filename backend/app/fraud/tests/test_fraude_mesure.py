@@ -136,3 +136,63 @@ def test_refuses_to_overwrite_without_force(
 def test_split_argument_is_required(mf) -> None:
     with pytest.raises(SystemExit):
         mf.main([])
+
+
+# --- Barème et rescoring (aucun appel au modèle) --------------------------------------
+def test_report_names_keep_version_dots(mf) -> None:
+    assert mf._fichier(Path("r_v1.1"), ".json").name == "r_v1.1.json"
+
+
+def test_rescore_with_same_bareme_is_identity(mf) -> None:
+    source = [_ligne("fraude", "fraude", score=55, niveau="high",
+                     signaux=["demande_identifiants", "demande_paiement"])]
+    assert mf.rescorer(source, mf.BAREME_FRAUDE_V1) == source
+
+
+def test_rescore_with_other_bareme_changes_decision(mf) -> None:
+    from dataclasses import replace
+
+    from app.contracts_models import FraudSignalName
+
+    points = dict(mf.BAREME_FRAUDE_V1.points)
+    points[FraudSignalName.demande_paiement] = 50
+    autre = replace(mf.BAREME_FRAUDE_V1, version="essai", points=points)
+    source = [_ligne("fraude", "legitime", score=25, signaux=["demande_paiement"])]
+    (ligne,) = mf.rescorer(source, autre)
+    assert (ligne["score"], ligne["niveau"], ligne["predit"]) == (50, "high", "fraude")
+    assert ligne["duree_ms"] == source[0]["duree_ms"]  # latence de la source conservée
+
+
+def _rapport_source(mf, tmp_path, masqueur, fabrique_modele, fabrique_sortie) -> Path:
+    options, _ = _options(masqueur, fabrique_modele, fabrique_sortie)
+    out = tmp_path / "source"
+    mf.main(["--split", "calibrage", "--limite", "3", "--out", str(out)],
+            options_analyse=options)
+    return mf._fichier(out, ".json")
+
+
+def test_main_rescore_needs_no_model(
+    mf, tmp_path, masqueur, fabrique_modele, fabrique_sortie, monkeypatch
+) -> None:
+    source = _rapport_source(mf, tmp_path, masqueur, fabrique_modele, fabrique_sortie)
+
+    def interdit(*args, **kwargs):
+        raise AssertionError("aucun appel au modèle attendu")
+
+    monkeypatch.setattr(mf, "analyser_message", interdit)
+    monkeypatch.setattr(mf, "interroger_modele_valide", interdit)
+    out = tmp_path / "rescore"
+    assert mf.main(["--split", "calibrage", "--rescorer", str(source), "--out", str(out)]) == 0
+    rapport = json.loads(mf._fichier(out, ".json").read_text(encoding="utf-8"))
+    assert rapport["meta"]["source"]["rapport"] == "source.json"
+    assert rapport["resultats"]["global"]["n"] == 3
+    assert "Rescoré" in mf._fichier(out, ".md").read_text(encoding="utf-8")
+
+
+def test_main_rescore_refuses_other_split(
+    mf, tmp_path, masqueur, fabrique_modele, fabrique_sortie
+) -> None:
+    source = _rapport_source(mf, tmp_path, masqueur, fabrique_modele, fabrique_sortie)
+    with pytest.raises(SystemExit, match="même partie"):
+        mf.main(["--split", "test", "--rescorer", str(source), "--out",
+                 str(tmp_path / "x")])
