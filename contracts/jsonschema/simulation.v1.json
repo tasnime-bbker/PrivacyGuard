@@ -1,0 +1,403 @@
+{
+  "$defs": {
+    "ClueCode": {
+      "description": "Indices à repérer (FR-P09). Les 6 premiers reprennent un signal de B7.",
+      "enum": [
+        "urgence",
+        "autorite",
+        "demande_identifiants",
+        "demande_paiement",
+        "promesse_irrealiste",
+        "secret_ou_isolement",
+        "salutation_generique",
+        "domaine_incoherent",
+        "expediteur_inattendu",
+        "faute_langue",
+        "menace_sanction",
+        "piece_jointe_inattendue",
+        "code_qr_inattendu",
+        "personnalisation_trompeuse"
+      ],
+      "title": "ClueCode",
+      "type": "string"
+    },
+    "ClueField": {
+      "enum": [
+        "subject",
+        "body",
+        "sender_display",
+        "sender_domain"
+      ],
+      "title": "ClueField",
+      "type": "string"
+    },
+    "ClueState": {
+      "enum": [
+        "repere",
+        "manque",
+        "non_evalue"
+      ],
+      "title": "ClueState",
+      "type": "string"
+    },
+    "DebriefClue": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ClueCode"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "field": {
+          "$ref": "#/$defs/ClueField"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/ClueState"
+        }
+      },
+      "required": [
+        "code",
+        "field",
+        "start",
+        "end",
+        "state"
+      ],
+      "title": "DebriefClue",
+      "type": "object"
+    },
+    "DebriefOutcome": {
+      "enum": [
+        "signale",
+        "clique",
+        "ignore"
+      ],
+      "title": "DebriefOutcome",
+      "type": "string"
+    },
+    "DebriefSource": {
+      "description": "`coches` : indices cochés par l'utilisateur (codes) ; `evenement` : déduits.",
+      "enum": [
+        "coches",
+        "evenement"
+      ],
+      "title": "DebriefSource",
+      "type": "string"
+    },
+    "FallbackReason": {
+      "description": "Pourquoi un message attendu du modèle vient finalement du gabarit.",
+      "enum": [
+        "indisponible",
+        "politique_refusee",
+        "sortie_non_conforme",
+        "controle_echoue"
+      ],
+      "title": "FallbackReason",
+      "type": "string"
+    },
+    "GenerationMode": {
+      "enum": [
+        "llm",
+        "gabarit"
+      ],
+      "title": "GenerationMode",
+      "type": "string"
+    },
+    "RecommendationCode": {
+      "description": "Recommandations (FR-D09). Les phrases sont rendues par le consommateur.",
+      "enum": [
+        "ne_pas_cliquer",
+        "ne_pas_repondre",
+        "verifier_par_canal_officiel",
+        "signaler_message",
+        "supprimer_message",
+        "changer_mot_de_passe",
+        "activer_double_authentification",
+        "deconnecter_sessions",
+        "contacter_banque",
+        "analyser_appareil",
+        "surveiller_comptes"
+      ],
+      "title": "RecommendationCode",
+      "type": "string"
+    },
+    "SimulationClue": {
+      "additionalProperties": false,
+      "description": "Plage [start, end) d'un indice dans un champ du message.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ClueCode"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "field": {
+          "$ref": "#/$defs/ClueField"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "field",
+        "start",
+        "end"
+      ],
+      "title": "SimulationClue",
+      "type": "object"
+    },
+    "SimulationDebrief": {
+      "additionalProperties": false,
+      "description": "Débrief immédiat (FR-P09), en codes seulement : C traduit, rien n'est saisi.",
+      "properties": {
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/DebriefClue"
+          },
+          "title": "Clues",
+          "type": "array"
+        },
+        "outcome": {
+          "$ref": "#/$defs/DebriefOutcome"
+        },
+        "recommendations": {
+          "items": {
+            "$ref": "#/$defs/RecommendationCode"
+          },
+          "title": "Recommendations",
+          "type": "array"
+        },
+        "simulation_id": {
+          "pattern": "^sim-[a-z0-9-]{1,64}$",
+          "title": "Simulation Id",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/DebriefSource"
+        }
+      },
+      "required": [
+        "simulation_id",
+        "outcome",
+        "source",
+        "clues",
+        "recommendations"
+      ],
+      "title": "SimulationDebrief",
+      "type": "object"
+    },
+    "SimulationLang": {
+      "description": "FR et EN ; l'arabe est reporté (limite publiée).",
+      "enum": [
+        "fr",
+        "en"
+      ],
+      "title": "SimulationLang",
+      "type": "string"
+    },
+    "SimulationMarker": {
+      "additionalProperties": false,
+      "description": "Marquage de simulation : en-tête technique ET bandeau visible (Q2).",
+      "properties": {
+        "banner": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$",
+          "title": "Banner",
+          "type": "string"
+        },
+        "header_name": {
+          "const": "X-PrivacyGuard-Simulation",
+          "title": "Header Name",
+          "type": "string"
+        },
+        "header_value": {
+          "pattern": "^sim-[a-z0-9-]{1,64}$",
+          "title": "Header Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "header_name",
+        "header_value",
+        "banner"
+      ],
+      "title": "SimulationMarker",
+      "type": "object"
+    },
+    "SimulationMessage": {
+      "additionalProperties": false,
+      "description": "Message de simulation produit par B6, AVANT remplacement des jetons.",
+      "properties": {
+        "body": {
+          "maxLength": 5000,
+          "minLength": 1,
+          "title": "Body",
+          "type": "string"
+        },
+        "clues": {
+          "items": {
+            "$ref": "#/$defs/SimulationClue"
+          },
+          "title": "Clues",
+          "type": "array"
+        },
+        "difficulty": {
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Difficulty",
+          "type": "integer"
+        },
+        "fallback_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FallbackReason"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "generated_at": {
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "generation": {
+          "$ref": "#/$defs/GenerationMode"
+        },
+        "lang": {
+          "$ref": "#/$defs/SimulationLang"
+        },
+        "marker": {
+          "$ref": "#/$defs/SimulationMarker"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "scenario_type": {
+          "$ref": "#/$defs/SimulationScenarioType"
+        },
+        "sender_display": {
+          "maxLength": 80,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$",
+          "title": "Sender Display",
+          "type": "string"
+        },
+        "sender_domain": {
+          "maxLength": 253,
+          "pattern": "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+test$",
+          "title": "Sender Domain",
+          "type": "string"
+        },
+        "simulation_id": {
+          "pattern": "^sim-[a-z0-9-]{1,64}$",
+          "title": "Simulation Id",
+          "type": "string"
+        },
+        "subject": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^[^\\r\\n]+$",
+          "title": "Subject",
+          "type": "string"
+        },
+        "templates_fingerprint": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Templates Fingerprint",
+          "type": "string"
+        },
+        "templates_version": {
+          "pattern": "^simulation-v\\d+$",
+          "title": "Templates Version",
+          "type": "string"
+        },
+        "tokens_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tokens Used",
+          "type": "array"
+        },
+        "user_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]+$",
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "simulation_id",
+        "user_id",
+        "templates_version",
+        "templates_fingerprint",
+        "generated_at",
+        "scenario_type",
+        "difficulty",
+        "lang",
+        "sender_display",
+        "sender_domain",
+        "subject",
+        "body",
+        "tokens_used",
+        "marker",
+        "clues",
+        "generation"
+      ],
+      "title": "SimulationMessage",
+      "type": "object"
+    },
+    "SimulationScenarioType": {
+      "description": "Les 8 types de FR-P04, dans l'ordre du cahier des charges.",
+      "enum": [
+        "colis",
+        "banque_fictive",
+        "support_technique",
+        "offre_emploi",
+        "reseau_social",
+        "remboursement",
+        "fausse_facture",
+        "code_qr"
+      ],
+      "title": "SimulationScenarioType",
+      "type": "string"
+    }
+  },
+  "description": "Contrat I-12 : message de simulation (B6) et débrief (FR-P09).",
+  "properties": {
+    "debrief": {
+      "$ref": "#/$defs/SimulationDebrief"
+    },
+    "message": {
+      "$ref": "#/$defs/SimulationMessage"
+    }
+  },
+  "title": "SimulationI12",
+  "type": "object"
+}
