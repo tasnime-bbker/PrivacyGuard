@@ -1,0 +1,237 @@
+{
+  "$defs": {
+    "ExposureMatch": {
+      "additionalProperties": false,
+      "description": "Donnée de l'utilisateur citée par le message ET déjà exposée (FR-D07).\n\n`finding_id` désigne la trouvaille confirmée, source probable de la donnée.\nInformation seulement : aucune contribution au score (barème v1).",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/FindingCategory"
+        },
+        "finding_id": {
+          "minLength": 1,
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "identifier_type": {
+          "enum": [
+            "PERSON",
+            "EMAIL",
+            "PHONE",
+            "HANDLE",
+            "IBAN",
+            "ADDRESS"
+          ],
+          "title": "Identifier Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_id",
+        "category",
+        "identifier_type"
+      ],
+      "title": "ExposureMatch",
+      "type": "object"
+    },
+    "FindingCategory": {
+      "description": "Nature de la trouvaille.",
+      "enum": [
+        "contact",
+        "identity",
+        "photo",
+        "old_account",
+        "leaked_password",
+        "other"
+      ],
+      "title": "FindingCategory",
+      "type": "string"
+    },
+    "FraudSignal": {
+      "additionalProperties": false,
+      "description": "Un signal relevé et les points qu'il apporte au score.",
+      "properties": {
+        "explanation": {
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "family": {
+          "enum": [
+            "linguistic",
+            "technical"
+          ],
+          "title": "Family",
+          "type": "string"
+        },
+        "name": {
+          "$ref": "#/$defs/FraudSignalName"
+        },
+        "points": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Points",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "family",
+        "points",
+        "explanation"
+      ],
+      "title": "FraudSignal",
+      "type": "object"
+    },
+    "FraudSignalName": {
+      "description": "Signaux nommés du barème. Chaque point du score vient d'un de ces signaux.",
+      "enum": [
+        "urgence",
+        "autorite",
+        "demande_identifiants",
+        "demande_paiement",
+        "usurpation",
+        "identifiants_dans_url",
+        "ressemble_marque_connue",
+        "hote_mixte_ou_idn",
+        "hote_invalide",
+        "reply_to_different",
+        "authentification_declaree_en_echec",
+        "url_non_chiffree"
+      ],
+      "title": "FraudSignalName",
+      "type": "string"
+    },
+    "RecommendationCode": {
+      "description": "Recommandations (FR-D09). Les phrases sont rendues par le consommateur.",
+      "enum": [
+        "ne_pas_cliquer",
+        "ne_pas_repondre",
+        "verifier_par_canal_officiel",
+        "signaler_message",
+        "supprimer_message",
+        "changer_mot_de_passe",
+        "activer_double_authentification",
+        "deconnecter_sessions",
+        "contacter_banque",
+        "analyser_appareil",
+        "surveiller_comptes"
+      ],
+      "title": "RecommendationCode",
+      "type": "string"
+    },
+    "Severity": {
+      "description": "Gravité estimée d'une trouvaille.",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Verdict d'analyse de fraude d'un message suspect (contrat I-14).",
+  "properties": {
+    "already_clicked": {
+      "items": {
+        "$ref": "#/$defs/RecommendationCode"
+      },
+      "title": "Already Clicked",
+      "type": "array"
+    },
+    "analysed_at": {
+      "format": "date-time",
+      "title": "Analysed At",
+      "type": "string"
+    },
+    "analysis_id": {
+      "minLength": 1,
+      "title": "Analysis Id",
+      "type": "string"
+    },
+    "bareme_version": {
+      "minLength": 1,
+      "title": "Bareme Version",
+      "type": "string"
+    },
+    "duration_ms": {
+      "minimum": 0,
+      "title": "Duration Ms",
+      "type": "integer"
+    },
+    "exposure": {
+      "items": {
+        "$ref": "#/$defs/ExposureMatch"
+      },
+      "title": "Exposure",
+      "type": "array"
+    },
+    "level": {
+      "$ref": "#/$defs/Severity"
+    },
+    "linguistic_status": {
+      "enum": [
+        "ok",
+        "unavailable",
+        "refused"
+      ],
+      "title": "Linguistic Status",
+      "type": "string"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model"
+    },
+    "recommendations": {
+      "items": {
+        "$ref": "#/$defs/RecommendationCode"
+      },
+      "title": "Recommendations",
+      "type": "array"
+    },
+    "score": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Score",
+      "type": "integer"
+    },
+    "signals": {
+      "items": {
+        "$ref": "#/$defs/FraudSignal"
+      },
+      "title": "Signals",
+      "type": "array"
+    },
+    "technical_status": {
+      "enum": [
+        "ok",
+        "partial",
+        "unavailable"
+      ],
+      "title": "Technical Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "analysis_id",
+    "analysed_at",
+    "bareme_version",
+    "score",
+    "level",
+    "linguistic_status",
+    "technical_status",
+    "duration_ms"
+  ],
+  "title": "FraudVerdict",
+  "type": "object"
+}

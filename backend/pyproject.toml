@@ -28,6 +28,7 @@ include = [
     "app/er/**/*.py",
     "app/risk/**/*.py",
     "app/integration/**/*.py",
+    "app/fraud/**/*.py",
 ]
 
 [tool.ruff.lint]
@@ -36,6 +37,7 @@ select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 # Conserver la conversion str() des Enum déjà utilisées par ces interfaces.
 "app/contracts_models/models.py" = ["UP042"]
+"app/contracts_models/fraud.py" = ["UP042"]
 "app/er/resolver.py" = ["UP042"]
 "app/integration/adaptateur.py" = ["UP042"]
 

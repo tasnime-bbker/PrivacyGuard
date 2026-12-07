@@ -1,5 +1,12 @@
 """Contrats de données PrivacyGuard (pydantic v2). Propriétaire : Membre B."""
 
+from .fraud import (
+    ExposureMatch,
+    FraudSignal,
+    FraudSignalName,
+    FraudVerdict,
+    RecommendationCode,
+)
 from .models import (
     SUPPORTED_LANGS,
     CaptureMode,
@@ -22,13 +29,18 @@ __all__ = [
     "CaptureMode",
     "CaptureSource",
     "ErScore",
+    "ExposureMatch",
     "Finding",
     "FindingCategory",
     "FindingStatus",
+    "FraudSignal",
+    "FraudSignalName",
+    "FraudVerdict",
     "IdentifierKind",
     "Lang",
     "MaskedDocument",
     "RawCapture",
+    "RecommendationCode",
     "Severity",
     "SUPPORTED_LANGS",
     "VerifiedIdentifier",
