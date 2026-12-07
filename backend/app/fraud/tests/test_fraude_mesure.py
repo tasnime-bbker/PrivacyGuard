@@ -196,3 +196,41 @@ def test_main_rescore_refuses_other_split(
     with pytest.raises(SystemExit, match="même partie"):
         mf.main(["--split", "test", "--rescorer", str(source), "--out",
                  str(tmp_path / "x")])
+
+
+def test_gabarit_option_reaches_engine_and_report(
+    mf, tmp_path, masqueur, fabrique_modele
+) -> None:
+    from app.fraud import CONFIG_V2, SortieLinguistiqueV2
+
+    modele = fabrique_modele(sortie=SortieLinguistiqueV2(
+        urgence=True, autorite=False, demande_identifiants=False, demande_paiement=True,
+        usurpation=False, promesse_irrealiste=False, secret_ou_isolement=False))
+    options = {"masqueur": masqueur, "interroger": modele,
+               "inspecteur": InspecteurFixe(SignauxTechniques(statut="ok"))}
+    out = tmp_path / "v2"
+    mf.main(["--split", "calibrage", "--limite", "2", "--gabarit", "v2", "--bareme", "v2",
+             "--out", str(out)], options_analyse=options)
+    assert modele.appels[0]["systeme"] == CONFIG_V2.systeme
+    rapport = json.loads(mf._fichier(out, ".json").read_text(encoding="utf-8"))
+    assert (rapport["meta"]["gabarit"], rapport["meta"]["bareme"]) == ("v2", "v2")
+    assert all(c["score"] == 50 for c in rapport["cas"])  # paiement 35 + urgence 15
+
+
+def test_model_delay_option_is_passed_and_recorded(
+    mf, tmp_path, masqueur, fabrique_modele, fabrique_sortie
+) -> None:
+    options, modele = _options(masqueur, fabrique_modele, fabrique_sortie)
+    out = tmp_path / "delai"
+    mf.main(["--split", "calibrage", "--limite", "1", "--delai-modele", "60",
+             "--out", str(out)], options_analyse=options)
+    assert modele.appels[0]["delai_s"] == 60.0
+    rapport = json.loads(mf._fichier(out, ".json").read_text(encoding="utf-8"))
+    assert rapport["meta"]["delai_modele_s"] == 60.0
+    assert "délai du modèle 60 s" in mf._fichier(out, ".md").read_text(encoding="utf-8")
+
+
+def test_default_model_delay_is_the_engine_one(mf) -> None:
+    from app.fraud.linguistique import DELAI_LINGUISTIQUE_S
+
+    assert DELAI_LINGUISTIQUE_S == 20.0  # inchangé : paramètre produit (NFR-06)

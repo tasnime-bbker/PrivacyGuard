@@ -22,3 +22,6 @@
   `--bareme v1|v1.1` choisit le barème. `--rescorer <rapport.json>` rejoue un barème
   sur les signaux déjà relevés par un rapport de la même partie, sans appel au
   modèle. Un appel de préchauffage précède toute mesure réelle.
+  `--gabarit v1|v2` choisit le gabarit de l'analyse linguistique. `--delai-modele S`
+  fixe le délai de l'appel au modèle pour la mesure ; par défaut, c'est le délai du
+  moteur (20 s). Le rapport enregistre le gabarit, le barème et le délai utilisés.

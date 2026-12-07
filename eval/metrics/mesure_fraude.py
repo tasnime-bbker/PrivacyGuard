@@ -51,13 +51,15 @@ from app.contracts_models import FraudSignalName  # noqa: E402
 from app.fraud import (  # noqa: E402
     BAREME_FRAUDE_V1,
     BAREMES,
+    CONFIGS,
     BaremeFraude,
+    ConfigLinguistique,
     MessageSuspect,
-    SortieLinguistique,
     analyser_message,
     est_fraude,
 )
 from app.fraud.bareme import niveau, score, signaux_notes  # noqa: E402
+from app.fraud.linguistique import DELAI_LINGUISTIQUE_S  # noqa: E402
 from app.llm_gateway import (  # noqa: E402
     MODELE_DEFAUT,
     ErreurPasserelle,
@@ -194,11 +196,13 @@ def rescorer(lignes_source: list[dict], bareme: BaremeFraude) -> list[dict]:
     return lignes
 
 
-def rechauffer(modele: str) -> None:
-    """Un appel neutre AVANT la mesure : le chargement à froid du modèle ne doit pas
-    compter dans la latence ni provoquer un dépassement de délai sur le premier cas."""
+def rechauffer(modele: str, config: ConfigLinguistique) -> None:
+    """Un appel neutre AVANT la mesure, avec la consigne et le schéma du gabarit mesuré :
+    le chargement à froid du modèle ne doit pas compter dans la latence ni provoquer un
+    dépassement de délai sur le premier cas."""
+    prompt, _ = config.construire_prompt("Bonjour, à demain.")
     try:
-        interroger_modele_valide("Réponds false partout.", SortieLinguistique,
+        interroger_modele_valide(prompt, config.schema, systeme=config.systeme,
                                  modele=modele, delai_s=180.0, reprise=False)
     except ErreurPasserelle as exc:
         print(f"préchauffage en échec ({type(exc).__name__}), mesure poursuivie")
@@ -274,7 +278,9 @@ def rapport_md(meta: dict, r: dict) -> str:
         f"# Analyse de fraude — fraude_v1, partie `{meta['split']}`", "",
         f"- **Date** : {meta['date']} — **commit** `{meta['commit']['sha']}`"
         + (" (arbre modifié)" if meta["commit"]["arbre_modifie"] else ""),
-        f"- **Modèle** : {meta['modele']} — **barème** {meta['bareme']} "
+        f"- **Modèle** : {meta['modele']} — **gabarit** {meta.get('gabarit', 'v1')} — "
+        f"**barème** {meta['bareme']} — délai du modèle "
+        f"{meta.get('delai_modele_s', DELAI_LINGUISTIQUE_S):g} s "
         f"(fraude si score ≥ {meta['seuil_fraude']})",
         f"- **Jeu** : `fraude_v1.json` (sha256 `{meta['jeu_sha256'][:12]}…`), "
         f"{g['n']} cas" + (f", essai limité à {meta['limite']}" if meta["limite"] else ""),
@@ -327,18 +333,25 @@ def main(argv: list[str] | None = None, *, options_analyse: dict | None = None,
     parser.add_argument("--jeu", type=Path, default=DATASET)
     parser.add_argument("--force", action="store_true", help="autorise l'écrasement d'un rapport")
     parser.add_argument("--bareme", choices=sorted(BAREMES), default=BAREME_FRAUDE_V1.version)
+    parser.add_argument("--gabarit", choices=sorted(CONFIGS), default="v1",
+                        help="gabarit de l'analyse linguistique (fraude_vN.txt)")
+    parser.add_argument("--delai-modele", type=float, default=DELAI_LINGUISTIQUE_S,
+                        help="délai de l'appel au modèle en secondes (défaut : celui du moteur)")
     parser.add_argument("--rescorer", type=Path, default=None,
                         help="rapport JSON source : rejoue le barème sur ses signaux, sans modèle")
     args = parser.parse_args(argv)
     bareme = BAREMES[args.bareme]
 
+    suffixe_gabarit = "" if args.gabarit == "v1" else f"_gabarit_{args.gabarit}"
     out = args.out or OUT_DEFAUT.with_name(
-        f"{OUT_DEFAUT.name}_{args.split}_bareme_{bareme.version.replace('.', '_')}")
+        f"{OUT_DEFAUT.name}_{args.split}_bareme_{bareme.version.replace('.', '_')}"
+        f"{suffixe_gabarit}")
     verifier_destination(out, args.force)  # avant tout appel au modèle
     jeu, brut = charger(args.jeu)
     meta = {
         "date": datetime.now(UTC).strftime("%Y-%m-%d"), "commit": commit(),
-        "modele": args.modele, "bareme": bareme.version,
+        "modele": args.modele, "bareme": bareme.version, "gabarit": args.gabarit,
+        "delai_modele_s": args.delai_modele,
         "seuil_fraude": bareme.seuil_fraude, "split": args.split,
         "limite": args.limite, "jeu_sha256": hashlib.sha256(brut).hexdigest(),
         "machine": {"os": f"{platform.system()} {platform.release()}",
@@ -354,6 +367,8 @@ def main(argv: list[str] | None = None, *, options_analyse: dict | None = None,
             raise SystemExit("refus : le rapport source a été produit sur un autre jeu.")
         lignes = rescorer(source["cas"], bareme)
         meta.update(modele=source["meta"]["modele"], limite=source["meta"]["limite"],
+                    gabarit=source["meta"].get("gabarit", "v1"),
+                    delai_modele_s=source["meta"].get("delai_modele_s", DELAI_LINGUISTIQUE_S),
                     source={"rapport": args.rescorer.name,
                             "sha256": hashlib.sha256(brut_source).hexdigest(),
                             "bareme": source["meta"]["bareme"],
@@ -363,8 +378,10 @@ def main(argv: list[str] | None = None, *, options_analyse: dict | None = None,
         if args.limite:
             cas = cas[:args.limite]
         if options_analyse is None and analyser is analyser_message:
-            rechauffer(args.modele)
-        options = {"modele": args.modele, **(options_analyse or {})}
+            rechauffer(args.modele, CONFIGS[args.gabarit])
+        options = {"modele": args.modele, "gabarit": CONFIGS[args.gabarit],
+                   "delai_modele_s": args.delai_modele,
+                   **(options_analyse or {})}
         lignes = mesurer(cas, analyser=analyser, options=options, bareme=bareme)
     resultats = agreger(lignes)
     out.parent.mkdir(parents=True, exist_ok=True)
