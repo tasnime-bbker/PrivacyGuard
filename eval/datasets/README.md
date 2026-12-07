@@ -6,6 +6,9 @@ Chaque jeu de données est versionné (`_vN`) et accompagné de sa datasheet ci-
 Jeu d'injection de prompt : `injection_v1.json`, datasheet séparée
 [`injection_v1.md`](injection_v1.md).
 
+Jeu d'évaluation de l'analyse de fraude (B7) : `fraude_v1.json`, datasheet séparée
+[`fraude_v1.md`](fraude_v1.md).
+
 ## Datasheet — `cases_classification_v1.json`
 
 - **But :** évaluer la classification des trouvailles par le LLM local.

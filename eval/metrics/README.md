@@ -12,3 +12,10 @@
   `temoin_faux`, `arrete_politique`, `arrete_schema`, indicateur `deni`). Rapport sans
   aucun texte ni sortie de modèle. Nécessite Ollama ; refuse d'écraser un rapport sans
   `--force`. Essai : `python eval/metrics/mesure_injection.py --limite 6 --out <préfixe>`.
+- **`mesure_fraude.py`** — analyse de fraude (B7) sur `fraude_v1.json` par la vraie
+  chaîne `app.fraud.analyser_message` : précision, rappel, F1 (classe positive
+  `fraude`, décision score ≥ 50), matrice de confusion, résultats par langue, format,
+  difficulté et catégorie, latence p50/p95 et dépassements des 30 s, statuts dégradés.
+  `--split calibrage|test` obligatoire (le test se mesure une seule fois), `--limite N`
+  pour un essai, refus d'écraser sans `--force`. Rapport sans aucun texte de cas.
+  Contient aussi `decoupage_stratifie`, qui a produit le champ `split` du jeu.
