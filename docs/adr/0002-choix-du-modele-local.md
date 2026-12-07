@@ -1,6 +1,6 @@
 # ADR-0002 — Choix du modèle de langage local
 
-- **Statut :** Proposé
+- **Statut :** Proposé — **partiellement remplacé par [ADR-0009](0009-politique-de-la-passerelle-llm.md)** pour le chemin cloud (voir la note du 2026-12-07 en fin de document)
 - **Date :** 2026-12-03
 - **Décideurs :** membre B, à valider par A et C
 - **Membre porteur :** B
@@ -71,3 +71,20 @@ La mesure sera reconduite sur le jeu de données étendu lors de la constitution
 
 **Données brutes :** `eval/reports/resultats_semaine1.md` et `eval/reports/resultats_semaine1.json`.
 **Harnais :** `eval/metrics/bench_models.py`, jeu de cas `eval/datasets/cases_classification_v1.json`.
+
+## Note du 2026-12-07 — chemin cloud : affirmation corrigée par ADR-0009
+
+La section « Conséquences » ci-dessus affirme que « le chemin vers un fournisseur
+cloud reste implémenté mais désactivé par configuration ». **C'est inexact.**
+Aucun transport cloud n'existe dans le dépôt. Le texte d'origine est conservé tel
+quel, pour l'historique.
+
+Depuis [ADR-0009](0009-politique-de-la-passerelle-llm.md) :
+- la passerelle connaît une destination `cloud`, **fermée par défaut** ;
+- elle exige un utilisateur identifié **et** son consentement de portée
+  `cloud_llm` ;
+- même avec ce consentement, elle lève `DestinationNonConfiguree`, faute de
+  fournisseur branché.
+
+Le choix du modèle **local** (qwen2.5:7b) et ses paramètres restent décidés par
+le présent ADR. Seul le chemin cloud est remplacé.
