@@ -231,6 +231,29 @@ NEUTRES = [
 ]
 
 
+PERSONAS_INVALIDES_NIVEAU_HAUT = {
+    "dictionnaire_au_lieu_de_persona": persona().en_dict(),
+    "jeton_tiers_dans_la_persona": _pf("jeton_tiers", jetons=("<USER_PERSON>",
+                                                              "<OTHER_PERSON_1>")).persona,
+}
+
+
+@pytest.mark.parametrize("d", [3, 4, 5])
+@pytest.mark.parametrize("nom", list(PERSONAS_INVALIDES_NIVEAU_HAUT))
+def test_falsified_persona_at_levels_3_to_5_raises_without_calling_the_model(
+        nom: str, d: int) -> None:
+    """Décision : aux niveaux 3 à 5, pas de repli (le niveau ne change jamais en silence)."""
+    g = generation()
+    appels: list = []
+    with pytest.raises(ValueError):
+        g.generer_message(USER, "colis", d, "fr", simulation_id="sim-llm-0001",
+                          persona=PERSONAS_INVALIDES_NIVEAU_HAUT[nom],
+                          autorises=TOUS_AUTORISES,
+                          interroger=faux_modele({"objet": "x", "accroche": "y"}, appels),
+                          horloge=horloge)
+    assert appels == [], "le modèle ne doit pas être appelé"
+
+
 def test_secret_request_patterns_are_frozen_and_bilingual() -> None:
     g = generation()
     assert g.VERSION_MOTIFS_SECRET == "demande-secret-v1"
