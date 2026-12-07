@@ -1,0 +1,83 @@
+# Notes de changement de contrat — I-11 Persona
+
+- **Émetteur** : Membre B, producteur du contrat (chantier B4, fiche persona).
+- **Destinataires** : Membre C (consommateur : fiche, vue attaquant, graphe) et
+  Membre A (routes, chiffrement, Guardian).
+- **Statut** : nouveau contrat, `contracts/jsonschema/persona.v1.json`. La partie
+  « risque » d'I-11 (GET /risk) viendra avec B5.
+- **Exigences** : FR-S60 à FR-S65.
+
+## 2026-12-07 — création de `PersonaSheet` v1
+
+**Contenu.** `backend/app/contracts_models/persona.py` :
+
+| Champ | Contenu |
+|---|---|
+| `user_id`, `built_at` (UTC), `rules_version` | propriétaire, date de construction, version des règles (`persona-v1`) |
+| `attributes[]` | `kind` (énumération fermée), **une** valeur : `identifier_ref` (HMAC hex), `interest` ou `service` (vocabulaires fermés), puis `finding_ids`, `source_domains`, `source_modes`, `observed_at` (UTC), `confidence` |
+| `relations[]` | `relation_type` (type de jeton de tiers), `mentions`, `findings` : des comptes |
+| `scenarios[]` | `code` (4 scénarios), `attribute_kinds`, `explanation` (phrase figée, FR) |
+| `graph` | `nodes` (`id`, `kind`, `label`) et `edges` (`source`, `target`, `kind`) |
+| `excluded_findings` | nombre de trouvailles écartées (aucun motif) |
+
+**Garanties du contrat.**
+- Aucun champ de texte libre. Domaines, libellés et phrases passent le validateur
+  anti-PII en clair (comme `Finding.masked_excerpt`).
+- Aucune URL, aucune valeur d'identifiant : seulement une référence HMAC-SHA256 avec
+  une clé propre à l'utilisateur, absente de la fiche. La référence n'est **pas**
+  réversible et ne s'affiche pas telle quelle.
+- Aucune catégorie particulière dans les énumérations (test
+  `test_special_categories_are_absent_from_every_vocabulary`).
+- Énumérations en `StrEnum` : aucune ligne `per-file-ignores` ajoutée.
+
+**Demande à C.**
+1. Afficher les attributs par **type** et par **preuve** (domaine, date, confiance).
+   Pour montrer à l'utilisateur sa propre valeur, comparer `identifier_ref` aux
+   références de ses identifiants vérifiés, calculées côté serveur : jamais l'inverse.
+2. Traduire `scenarios[].explanation` par `code` (AR, EN).
+3. Rendre le graphe à partir de `graph.nodes` et `graph.edges` (FR-S65) ; les
+   libellés sont des codes ou des domaines.
+4. Afficher `excluded_findings` comme « N trouvailles non prises en compte (données
+   sensibles) », sans plus de détail.
+
+## Routes, chiffrement et accès : hors du périmètre de B
+
+Ces points ne changent pas le contrat. Ils touchent du code de A ou C : B ne le
+modifie pas.
+
+**1. Routes (A ou C).** À exposer :
+- `GET /persona` : `DepotPersona.lire(demandeur, user_id)` ;
+- `GET /persona/export` : `DepotPersona.exporter(...)` (FR-S64), JSON I-11 ;
+- `DELETE /persona` : `DepotPersona.effacer(...)` (FR-S62), effacement total.
+Le demandeur est l'utilisateur authentifié ; `AccesRefuse` -> 403 (ou 404 pour ne
+pas révéler l'existence). Toute autre personne que le propriétaire est refusée.
+Proposition : faire passer ces routes par Guardian (`check`, `audit`) avec une
+action « persona.read / export / delete », sans contenu dans l'audit.
+
+**2. Chiffrement (A).** `DepotPersona` attend un `Chiffreur` de même signature que
+`ScanArchive.encrypt` / `decrypt` (AES-GCM, clé dérivée par propriétaire). Finalité :
+`BUT_PERSONA = "persona-sheet-v1"`. Le dépôt en mémoire est à remplacer par une
+table chiffrée (une ligne par utilisateur), effacée en entier par `DELETE`.
+
+**3. Clé HMAC (A).** `construire_persona(..., cle=...)` attend une clé de 32 octets
+au moins **par utilisateur**, stockée hors de la fiche (par exemple dérivée par HKDF
+de la clé maîtresse, avec une information distincte de celle du chiffrement).
+Effacer cette clé rend toutes les références de l'utilisateur inutilisables.
+
+**4. Dates de capture.** `Finding` n'a pas de date. La construction reçoit
+`TrouvailleDatee(finding, fetched_at, identifiants)` : `fetched_at` vient de la
+`RawCapture`, `identifiants` des correspondances de la porte d'occurrence. Le
+contrat `Finding` n'est pas modifié.
+
+**5. CI (fichier partagé).** Le job `backend` de `.github/workflows/ci.yml` lance
+pytest sur `app/risk/tests` et `app/integration/tests` seulement. Proposition :
+ajouter `app/persona/tests` et `app/contracts_models/tests`. Les tests persona ne
+chargent ni spaCy ni Ollama.
+
+**6. `backend/pyproject.toml` (fichier partagé, modifié par B).** Une ligne ajoutée
+à la liste `include` de ruff : `"app/persona/**/*.py"`, et le commentaire mis à jour.
+`backend/app/persona/pyproject.toml` est supprimé, comme ceux de `er` et `risk`.
+CODEOWNERS a déjà `/backend/app/persona/  @membre-b` : rien à changer.
+
+**Vérification.** `backend/app/contracts_models/tests/test_persona_sheet.py`,
+`test_export_schemas.py` (schéma exporté à jour) et `backend/app/persona/tests/`.

@@ -3,7 +3,7 @@
 
 Écrit un fichier versionné par modèle dans contracts/jsonschema/
 (raw_capture.v1.json, finding.v1.json, masked_document.v1.json,
-verified_identifier.v1.json, fraud_verdict.v1.json). À lancer depuis la racine
+verified_identifier.v1.json, fraud_verdict.v1.json, persona.v1.json). À lancer depuis la racine
 du dépôt :
 
     python backend/app/contracts_models/export_schemas.py
@@ -27,6 +27,7 @@ from app.contracts_models.models import (  # noqa: E402
     RawCapture,
     VerifiedIdentifier,
 )
+from app.contracts_models.persona import PersonaSheet  # noqa: E402
 
 SCHEMA_VERSION = "v1"
 
@@ -37,6 +38,7 @@ MODELS = {
     "masked_document": MaskedDocument,
     "verified_identifier": VerifiedIdentifier,
     "fraud_verdict": FraudVerdict,
+    "persona": PersonaSheet,
 }
 
 
