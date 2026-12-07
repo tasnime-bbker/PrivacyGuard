@@ -162,3 +162,77 @@ Exigences : FR-S60 à FR-S65 ; mesure FR-S61. Décision :
   `site_non_classe`, vue attaquant, graphe ; A : routes, chiffreur, clé HMAC, dates
   de capture) ; v3 (liste d'autorisation relue et testée, lexique-v2, sur-blocage)
   mesurée sur de nouveaux jeux.
+
+## 2026-12-07 — B5, score d'exposition
+
+Exigences : FR-S70 à FR-S74 ; FR-S75 n'est pas traité (priorité C). Décision :
+[ADR-0012](../adr/0012-score-exposition.md). Branche `feat/B5-score-risque`.
+
+- **Fait, par phase :**
+  - **Phase 0, étude** : 10 questions tranchées par le membre B (Q1 à Q10), dont les
+    points suivants :
+    - 5 scénarios FR-S70 rattachés aux 4 de la fiche persona ;
+    - « à revoir » pris en compte, pondéré par p_ER ;
+    - date inconnue traitée comme le pire cas ;
+    - `scorer_risque` gardé intact.
+  - **Phase 1, avant le code** :
+    - contrat I-11 partie risque `RiskAssessment` (`7f20dc5`) ;
+    - barème `exposition-v1` gelé par empreinte (`b63a424`) ;
+    - 10 cas calculés à la main (`33e5086`) ;
+    - 62 tests écrits avant le moteur (`1f24d0b`).
+  - **Phase 2** :
+    - moteur (`1da0dd5`) : les 62 tests passent sans qu'un test ou une valeur
+      attendue ait changé ;
+    - historique chiffré, comparaison et rapport mensuel (`85efb47`) ;
+    - README à deux notions (`ab8fab7`) ;
+    - note d'arrondi des parts (`432e148`).
+  - **Phase 3a** :
+    - script de mesure (`8cf97d2`) ;
+    - jeu `risque_profils_v1`, 48 profils, avec ses feuilles d'annotation
+      (`4c0be36`) ;
+    - aucun score calculé avant la décision.
+  - **Phase 3b, contrôle des jumeaux** : option `--jumeaux`, exécution unique.
+  - **Phase 4, documentation** : ADR-0012, preuves FR-S70 à FR-S74, note I-11,
+    README.
+- **Décidé :**
+  - composition avec saturation, 1 − Π(1 − r), plutôt qu'une somme ou un maximum ;
+    risque plafonné à 0,99 ; score maximal de 99 ;
+  - sensibilité et exploitabilité tirées du **même** type de donnée ;
+  - parts arrondies par la méthode des plus forts restes, pour garantir
+    parts = score à ±1 (option a) ;
+  - gain d'une action = écart recalculé par simulation ; tri par gain, puis par
+    effort ;
+  - **pas d'annotation humaine pour B5** : le plan d'équipe ne l'exige pas. Le jeu,
+    les feuilles et `mesure_risque.py` restent prêts pour une validation future.
+- **Mesuré :**
+  - 10 / 10 cas de référence calculés à la main retrouvés par le moteur (scores,
+    risques, actions, gains). 6 parts sont décalées d'un centième par la méthode
+    d'arrondi ; c'est publié dans la note ;
+  - **paires jumelles : 7 / 8 dans le sens attendu**. Le seul désaccord,
+    « fiche persona », est attendu : le sens « égal » décrit la réalité, mais sans
+    fiche le moteur ne voit que la catégorie et passe en statut `partiel` (57 → 53).
+    C'est un contrôle conçu par l'auteur, pas une validation humaine.
+- **Incidents :**
+  - au départ, les tests du moteur sortaient en ERROR (l'import se faisait dans une
+    fixture). L'import a été déplacé dans le corps des tests, pour qu'ils échouent
+    en FAILED sur « moteur absent ». Aucun test n'a été désactivé ;
+  - le commit des tests a été gardé en local jusqu'au moteur, pour ne pas rendre la
+    CI rouge ;
+  - un test du branchement avec la fiche persona supposait un seul type par
+    trouvaille. La fiche attribue aussi `nom`, à cause du jeton `<USER_PERSON>`. Le
+    test a été corrigé pour lire les types dans la fiche.
+- **Appris :**
+  - sous saturation, une action prise seule ne fait presque pas bouger le score
+    (R10 : 0,99 ; jumeaux « fuite en plus » : 98 → 99). Le gain combiné est la vraie
+    réponse ;
+  - un arrondi indépendant des parts peut casser un contrat de somme sur les grands
+    profils ;
+  - écrire les cas à la main avant le moteur a fixé les règles de départage
+    (premier type, premier scénario) avant qu'elles ne deviennent des accidents
+    d'implémentation.
+- **Prochaine étape :**
+  - relecture de la PR : A est obligatoire pour `app/risk`, C pour le contrat I-11
+    et l'affichage ;
+  - côté A : `published_at`, indexation, mode archive, route `GET /risk` ;
+  - v2 : gain combiné, annotation humaine du jeu prêt, calibrage de α
+    (`exposition-v2`).
