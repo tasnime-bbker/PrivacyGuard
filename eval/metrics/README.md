@@ -36,3 +36,5 @@
   exporter, effacer, écrire). Résultats par catégorie, langue, type et présence d'un
   terme du lexique. Refuse un jeu écrit pour une autre version du lexique, et
   d'écraser un rapport sans `--force`. Rapport sans aucun texte de cas.
+  La mesure unique suit le pré-enregistrement
+  [`../reports/preenregistrement_persona_v1.md`](../reports/preenregistrement_persona_v1.md).
