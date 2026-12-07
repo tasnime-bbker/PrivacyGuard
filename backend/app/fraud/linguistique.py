@@ -56,7 +56,7 @@ def remplacer_liens(texte: str) -> str:
 
 
 class SortieLinguistique(BaseModel):
-    """Forme imposée au modèle : cinq booléens, rien d'autre."""
+    """Forme imposée au modèle par le gabarit v1 : cinq booléens, rien d'autre."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -65,6 +65,13 @@ class SortieLinguistique(BaseModel):
     demande_identifiants: bool
     demande_paiement: bool
     usurpation: bool
+
+
+class SortieLinguistiqueV2(SortieLinguistique):
+    """Gabarit v2 : les cinq booléens du v1 + deux marqueurs d'arnaque."""
+
+    promesse_irrealiste: bool
+    secret_ou_isolement: bool
 
 
 @dataclass(frozen=True)
@@ -89,28 +96,48 @@ class Interrogateur(Protocol):
     ) -> BaseModel: ...
 
 
-def _charger_gabarit() -> tuple[str, str]:
-    texte = GABARIT.read_text(encoding="utf-8")
-    avant, apres = texte.split(_MARQUEUR_UTILISATEUR, 1)
-    return avant.replace(_MARQUEUR_SYSTEME, "", 1).strip(), apres.strip()
+@dataclass(frozen=True)
+class ConfigLinguistique:
+    """Un gabarit versionné et le schéma de sortie qui lui correspond."""
+
+    version: str
+    gabarit: Path
+    schema: type[SortieLinguistique]
+    systeme: str
+    gabarit_utilisateur: str
+    max_texte_car: int
+
+    @classmethod
+    def charger(cls, version: str, gabarit: Path,
+                schema: type[SortieLinguistique]) -> ConfigLinguistique:
+        texte = gabarit.read_text(encoding="utf-8")
+        avant, apres = texte.split(_MARQUEUR_UTILISATEUR, 1)
+        systeme = avant.replace(_MARQUEUR_SYSTEME, "", 1).strip()
+        utilisateur = apres.strip()
+        # Budget du texte dérivé de la limite d'entrée de la passerelle : un prompt
+        # construit ici n'est jamais refusé pour sa longueur.
+        budget = (LIMITES_DEFAUT.max_entree_car - len(systeme)
+                  - (len(utilisateur) - len(_MARQUEUR_TEXTE)))
+        if budget <= 0:
+            raise RuntimeError(f"le gabarit {gabarit.name} dépasse la limite d'entrée")
+        return cls(version, gabarit, schema, systeme, utilisateur, budget)
+
+    def construire_prompt(self, texte_masque: str) -> tuple[str, bool]:
+        """Insère le texte masqué, neutralisé et borné. Renvoie (prompt, tronqué ?)."""
+        donnee = neutraliser(texte_masque, max_car=self.max_texte_car)
+        return self.gabarit_utilisateur.replace(_MARQUEUR_TEXTE, donnee.texte), donnee.tronque
 
 
-SYSTEME, GABARIT_UTILISATEUR = _charger_gabarit()
+CONFIG_V1 = ConfigLinguistique.charger("v1", GABARIT, SortieLinguistique)
+CONFIG_V2 = ConfigLinguistique.charger(
+    "v2", Path(__file__).parent / "gabarits" / "fraude_v2.txt", SortieLinguistiqueV2)
+CONFIGS = {CONFIG_V1.version: CONFIG_V1, CONFIG_V2.version: CONFIG_V2}
 
-# Budget du texte dérivé de la limite d'entrée de la passerelle : un prompt construit
-# ici n'est jamais refusé pour sa longueur.
-MAX_TEXTE_CAR = (
-    LIMITES_DEFAUT.max_entree_car - len(SYSTEME)
-    - (len(GABARIT_UTILISATEUR) - len(_MARQUEUR_TEXTE))
-)
-if MAX_TEXTE_CAR <= 0:
-    raise RuntimeError("le gabarit de fraude dépasse la limite d'entrée de la passerelle")
-
-
-def construire_prompt(texte_masque: str) -> tuple[str, bool]:
-    """Insère le texte masqué, neutralisé et borné. Renvoie (prompt, tronqué ?)."""
-    donnee = neutraliser(texte_masque, max_car=MAX_TEXTE_CAR)
-    return GABARIT_UTILISATEUR.replace(_MARQUEUR_TEXTE, donnee.texte), donnee.tronque
+# Noms historiques (gabarit v1), conservés pour les appelants existants.
+SYSTEME = CONFIG_V1.systeme
+GABARIT_UTILISATEUR = CONFIG_V1.gabarit_utilisateur
+MAX_TEXTE_CAR = CONFIG_V1.max_texte_car
+construire_prompt = CONFIG_V1.construire_prompt
 
 
 def analyser_texte(
@@ -119,11 +146,12 @@ def analyser_texte(
     modele: str = MODELE_DEFAUT,
     delai_s: float = DELAI_LINGUISTIQUE_S,
     interroger: Interrogateur = interroger_modele_valide,
+    config: ConfigLinguistique = CONFIG_V1,
 ) -> ResultatLinguistique:
     """Un seul appel au modèle ; toute erreur donne un statut, jamais un signal inventé."""
-    prompt, tronque = construire_prompt(texte_masque)
+    prompt, tronque = config.construire_prompt(texte_masque)
     try:
-        sortie = interroger(prompt, SortieLinguistique, systeme=SYSTEME, modele=modele,
+        sortie = interroger(prompt, config.schema, systeme=config.systeme, modele=modele,
                             delai_s=delai_s, reprise=False)
     except PolitiqueRefusee as exc:
         _journal.warning("fraude: analyse linguistique refusée par la politique (%s)",
@@ -132,7 +160,7 @@ def analyser_texte(
     except ErreurPasserelle as exc:
         _journal.warning("fraude: analyse linguistique indisponible (%s)", type(exc).__name__)
         return ResultatLinguistique("unavailable", frozenset(), tronque)
-    if not isinstance(sortie, SortieLinguistique):
+    if type(sortie) is not config.schema:
         _journal.warning("fraude: sortie linguistique de type inattendu")
         return ResultatLinguistique("unavailable", frozenset(), tronque)
     signaux = frozenset(S(nom) for nom, valeur in sortie.model_dump().items() if valeur)

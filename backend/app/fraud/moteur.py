@@ -38,7 +38,9 @@ from app.llm_gateway import MODELE_DEFAUT, interroger_modele_valide
 from . import bareme as _bareme
 from .exposition import AUCUNE_EXPOSITION, SourceExposition, correler
 from .linguistique import (
+    CONFIG_V1,
     DELAI_LINGUISTIQUE_S,
+    ConfigLinguistique,
     Interrogateur,
     ResultatLinguistique,
     analyser_texte,
@@ -125,6 +127,7 @@ def analyser_message(
     modele: str = MODELE_DEFAUT,
     delai_modele_s: float = DELAI_LINGUISTIQUE_S,
     bareme: _bareme.BaremeFraude = _bareme.BAREME_FRAUDE_V1,
+    gabarit: ConfigLinguistique = CONFIG_V1,
     horloge: Callable[[], float] = time.monotonic,
     maintenant: Callable[[], datetime] = lambda: datetime.now(UTC),
     analysis_id: str | None = None,
@@ -149,7 +152,7 @@ def analyser_message(
             linguistique = ResultatLinguistique("unavailable", frozenset())
         else:
             linguistique = analyser_texte(texte_masque, modele=modele, delai_s=delai_modele_s,
-                                          interroger=interroger)
+                                          interroger=interroger, config=gabarit)
         try:
             technique: SignauxTechniques = futur.result(timeout=DELAI_INSPECTION_S + 1.0)
         except DelaiFutur:
@@ -182,9 +185,10 @@ def analyser_message(
         duration_ms=duree_ms,
     )
     _journal.info(
-        "fraude: analyse %s score=%d niveau=%s signaux=%d linguistique=%s technique=%s "
-        "exposition=%d tronque=%s duree_ms=%d",
-        identifiant, valeur, niveau.value, len(signaux), linguistique.statut,
+        "fraude: analyse %s bareme=%s gabarit=%s score=%d niveau=%s signaux=%d "
+        "linguistique=%s technique=%s exposition=%d tronque=%s duree_ms=%d",
+        identifiant, bareme.version, gabarit.version, valeur, niveau.value, len(signaux),
+        linguistique.statut,
         technique.statut, len(verdict.exposure), linguistique.tronque, duree_ms,
     )
     return verdict

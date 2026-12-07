@@ -8,6 +8,7 @@ from app.contracts_models import FraudSignalName, Severity, contains_cleartext_p
 from app.fraud.bareme import (
     BAREME_FRAUDE_V1,
     BAREME_FRAUDE_V1_1,
+    BAREME_FRAUDE_V2,
     BAREMES,
     EXPLICATIONS,
     LINGUISTIQUES,
@@ -37,7 +38,8 @@ def test_bareme_v1_is_frozen() -> None:
 def test_bareme_v1_1_changes_only_payment_points() -> None:
     v1, v11 = BAREME_FRAUDE_V1, BAREME_FRAUDE_V1_1
     assert v11.version == "v1.1"
-    differences = {s for s in FraudSignalName if v1.points[s] != v11.points[s]}
+    assert set(v1.points) == set(v11.points)
+    differences = {s for s in v1.points if v1.points[s] != v11.points[s]}
     assert differences == {S.demande_paiement}
     assert v11.points[S.demande_paiement] == 35
     assert (v11.seuil_medium, v11.seuil_high, v11.seuil_critical, v11.seuil_fraude) == (
@@ -52,8 +54,9 @@ def test_v1_1_payment_alone_stays_below_fraud_threshold() -> None:
                                               BAREME_FRAUDE_V1_1)), BAREME_FRAUDE_V1_1)
 
 
-def test_registry_lists_both_versions() -> None:
-    assert dict(BAREMES) == {"v1": BAREME_FRAUDE_V1, "v1.1": BAREME_FRAUDE_V1_1}
+def test_registry_lists_all_versions() -> None:
+    assert dict(BAREMES) == {"v1": BAREME_FRAUDE_V1, "v1.1": BAREME_FRAUDE_V1_1,
+                             "v2": BAREME_FRAUDE_V2}
 
 
 def test_points_are_read_only() -> None:
@@ -62,8 +65,26 @@ def test_points_are_read_only() -> None:
 
 
 def test_every_signal_is_scored_and_explained() -> None:
-    assert set(BAREME_FRAUDE_V1.points) == set(FraudSignalName)
+    nouveaux = {S.promesse_irrealiste, S.secret_ou_isolement}
+    assert set(BAREME_FRAUDE_V1.points) == set(FraudSignalName) - nouveaux
+    assert set(BAREME_FRAUDE_V1_1.points) == set(FraudSignalName) - nouveaux
+    assert set(BAREME_FRAUDE_V2.points) == set(FraudSignalName)
     assert set(EXPLICATIONS) == set(FraudSignalName)
+
+
+def test_bareme_v2_is_v1_1_plus_two_signals() -> None:
+    v11, v2 = BAREME_FRAUDE_V1_1, BAREME_FRAUDE_V2
+    assert v2.version == "v2"
+    assert dict(v2.points) == {**v11.points, S.promesse_irrealiste: 20,
+                               S.secret_ou_isolement: 20}
+    assert (v2.seuil_medium, v2.seuil_high, v2.seuil_critical, v2.seuil_fraude) == (
+        25, 50, 75, 50)
+
+
+def test_older_baremes_ignore_new_signals() -> None:
+    releves = [S.promesse_irrealiste, S.secret_ou_isolement, S.urgence]
+    assert [s.name for s in signaux_notes(releves, BAREME_FRAUDE_V1_1)] == [S.urgence]
+    assert score(signaux_notes(releves, BAREME_FRAUDE_V2)) == 55
 
 
 def test_explanations_are_pii_free() -> None:
@@ -99,6 +120,7 @@ def test_families() -> None:
 
 def test_score_is_capped() -> None:
     assert score(signaux_notes(list(FraudSignalName))) == 100
+    assert score(signaux_notes(list(FraudSignalName), BAREME_FRAUDE_V2)) == 100
 
 
 def test_no_signal_scores_zero() -> None:

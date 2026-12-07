@@ -90,6 +90,8 @@
         "demande_identifiants",
         "demande_paiement",
         "usurpation",
+        "promesse_irrealiste",
+        "secret_ou_isolement",
         "identifiants_dans_url",
         "ressemble_marque_connue",
         "hote_mixte_ou_idn",

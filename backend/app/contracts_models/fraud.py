@@ -33,6 +33,9 @@ class FraudSignalName(str, Enum):
     demande_identifiants = "demande_identifiants"
     demande_paiement = "demande_paiement"
     usurpation = "usurpation"
+    # Linguistiques ajoutés avec le gabarit v2 (barème v2, ADR-0010).
+    promesse_irrealiste = "promesse_irrealiste"
+    secret_ou_isolement = "secret_ou_isolement"
     # Techniques, issus de safe_inspect (I-13).
     identifiants_dans_url = "identifiants_dans_url"
     ressemble_marque_connue = "ressemble_marque_connue"

@@ -20,7 +20,8 @@ from app.contracts_models import FraudSignal, FraudSignalName, Severity
 S = FraudSignalName
 
 LINGUISTIQUES = frozenset({S.urgence, S.autorite, S.demande_identifiants,
-                           S.demande_paiement, S.usurpation})
+                           S.demande_paiement, S.usurpation,
+                           S.promesse_irrealiste, S.secret_ou_isolement})
 
 
 @dataclass(frozen=True)
@@ -74,9 +75,25 @@ BAREME_FRAUDE_V1_1 = BaremeFraude(
     seuil_fraude=BAREME_FRAUDE_V1.seuil_fraude,
 )
 
+# v2 (2026-12-07) = v1.1 + deux marqueurs classiques d'arnaque, relevés par le gabarit
+# fraude_v2. Points fixés par le membre B AVANT toute mesure, à partir du domaine et non
+# des cas de calibrage. Seuils inchangés. Un signal absent d'un barème n'y est pas noté :
+# v1 et v1.1 ignorent ces deux signaux.
+BAREME_FRAUDE_V2 = BaremeFraude(
+    version="v2",
+    points=MappingProxyType({**BAREME_FRAUDE_V1_1.points,
+                             S.promesse_irrealiste: 20,
+                             S.secret_ou_isolement: 20}),
+    seuil_medium=BAREME_FRAUDE_V1_1.seuil_medium,
+    seuil_high=BAREME_FRAUDE_V1_1.seuil_high,
+    seuil_critical=BAREME_FRAUDE_V1_1.seuil_critical,
+    seuil_fraude=BAREME_FRAUDE_V1_1.seuil_fraude,
+)
+
 BAREMES: Mapping[str, BaremeFraude] = MappingProxyType({
     BAREME_FRAUDE_V1.version: BAREME_FRAUDE_V1,
     BAREME_FRAUDE_V1_1.version: BAREME_FRAUDE_V1_1,
+    BAREME_FRAUDE_V2.version: BAREME_FRAUDE_V2,
 })
 
 # Phrases d'explication FIGÉES, une par signal, sans aucune donnée du message.
@@ -86,6 +103,10 @@ EXPLICATIONS: Mapping[FraudSignalName, str] = MappingProxyType({
     S.demande_identifiants: "le message demande des identifiants ou un code",
     S.demande_paiement: "le message demande un paiement ou des coordonnées bancaires",
     S.usurpation: "le message se fait passer pour une organisation ou une personne",
+    S.promesse_irrealiste: "le message promet un gain, un emploi ou un cadeau trop beau",
+    S.secret_ou_isolement: (
+        "le message demande le secret ou vous détourne de vos vérifications habituelles"
+    ),
     S.identifiants_dans_url: "un lien contient des identifiants avant le nom de domaine",
     S.ressemble_marque_connue: "un lien imite le domaine d'une marque connue",
     S.hote_mixte_ou_idn: "un lien utilise un domaine internationalisé ou des alphabets mélangés",

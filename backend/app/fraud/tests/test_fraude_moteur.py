@@ -168,6 +168,19 @@ def test_verdict_json_contains_no_message_content(
     FraudVerdict.model_validate_json(dump)
 
 
+def test_v2_template_and_bareme_score_new_signals(masqueur, fabrique_modele, legitime_fr) -> None:
+    from app.fraud import BAREME_FRAUDE_V2, CONFIG_V2, SortieLinguistiqueV2
+
+    modele = fabrique_modele(sortie=SortieLinguistiqueV2(
+        urgence=False, autorite=False, demande_identifiants=False, demande_paiement=True,
+        usurpation=False, promesse_irrealiste=True, secret_ou_isolement=False))
+    verdict = _analyser(MessageSuspect(legitime_fr), masqueur, modele,
+                        gabarit=CONFIG_V2, bareme=BAREME_FRAUDE_V2)
+    assert verdict.bareme_version == "v2"
+    assert [s.name for s in verdict.signals] == [S.demande_paiement, S.promesse_irrealiste]
+    assert verdict.score == 55 and verdict.level is Severity.high
+
+
 def test_unsupported_kind_rejected() -> None:
     with pytest.raises(ValueError):
         MessageSuspect(b"x", kind="image")  # type: ignore[arg-type]

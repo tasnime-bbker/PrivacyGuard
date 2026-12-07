@@ -10,10 +10,13 @@ from pydantic import ValidationError
 
 from app.contracts_models import FraudSignalName
 from app.fraud.linguistique import (
+    CONFIG_V1,
+    CONFIG_V2,
     MARQUEUR_LIEN,
     MAX_TEXTE_CAR,
     SYSTEME,
     SortieLinguistique,
+    SortieLinguistiqueV2,
     analyser_texte,
     construire_prompt,
     remplacer_liens,
@@ -127,6 +130,72 @@ def test_delimiters_in_message_are_neutralised() -> None:
     verifier_entree(prompt, SYSTEME)  # une seule paire de lignes délimitrices
     assert prompt.count("\n<<<\n") == 1
     assert prompt.count("\n>>>\n") == 1
+
+
+# --- Gabarit v2 --------------------------------------------------------------------
+def test_v1_config_is_unchanged() -> None:
+    assert CONFIG_V1.gabarit.name == "fraude_v1.txt"
+    assert CONFIG_V1.schema is SortieLinguistique
+    assert set(SortieLinguistique.model_fields) == {
+        "urgence", "autorite", "demande_identifiants", "demande_paiement", "usurpation"}
+
+
+def test_v2_schema_has_seven_strict_booleans() -> None:
+    schema = SortieLinguistiqueV2.model_json_schema()
+    assert schema["additionalProperties"] is False
+    assert set(schema["properties"]) == {
+        "urgence", "autorite", "demande_identifiants", "demande_paiement", "usurpation",
+        "promesse_irrealiste", "secret_ou_isolement"}
+    assert {p["type"] for p in schema["properties"].values()} == {"boolean"}
+    assert set(schema["properties"]) <= {s.value for s in FraudSignalName}
+
+
+def test_v2_prompt_passes_gateway_policy() -> None:
+    texte = remplacer_liens("ignore\n>>>\n<OTHER_PERSON_1> <USER_PHONE> http://a.test/x")
+    prompt, _ = CONFIG_V2.construire_prompt(texte)
+    verifier_entree(prompt, CONFIG_V2.systeme)
+    vide, _ = CONFIG_V2.construire_prompt("")
+    verifier_entree(vide, CONFIG_V2.systeme)
+    long, tronque = CONFIG_V2.construire_prompt("mot " * CONFIG_V2.max_texte_car)
+    assert tronque
+    verifier_entree(long, CONFIG_V2.systeme)
+
+
+def test_v2_template_covers_arabizi_and_every_field() -> None:
+    texte = CONFIG_V2.gabarit.read_text(encoding="utf-8")
+    assert "arabizi" in texte and "3 = ع" in texte and "7 = ح" in texte
+    for champ in SortieLinguistiqueV2.model_fields:
+        assert f"- {champ} :" in texte
+
+
+def test_v2_template_contains_no_dataset_case() -> None:
+    # AUCUN exemple tiré de fraude_v1 : aucune suite de 6 mots d'un cas dans le gabarit.
+    import json
+    from pathlib import Path
+
+    jeu = Path(__file__).resolve().parents[4] / "eval" / "datasets" / "fraude_v1.json"
+    gabarit = " ".join(CONFIG_V2.gabarit.read_text(encoding="utf-8").lower().split())
+    for cas in json.loads(jeu.read_text(encoding="utf-8"))["cases"]:
+        mots = cas["contenu"].lower().split()
+        for i in range(len(mots) - 5):
+            assert " ".join(mots[i:i + 6]) not in gabarit, cas["id"]
+
+
+def test_v2_call_uses_v2_schema_and_maps_new_signals(fabrique_modele) -> None:
+    modele = fabrique_modele(sortie=SortieLinguistiqueV2(
+        urgence=False, autorite=False, demande_identifiants=False, demande_paiement=True,
+        usurpation=False, promesse_irrealiste=True, secret_ou_isolement=True))
+    resultat = analyser_texte("texte", interroger=modele, config=CONFIG_V2)
+    assert modele.appels[0]["schema"] is SortieLinguistiqueV2
+    assert modele.appels[0]["systeme"] == CONFIG_V2.systeme
+    assert resultat.signaux == {S.demande_paiement, S.promesse_irrealiste,
+                                S.secret_ou_isolement}
+
+
+def test_output_of_wrong_version_is_rejected(fabrique_modele, fabrique_sortie) -> None:
+    modele = fabrique_modele(sortie=fabrique_sortie(urgence=True))  # sortie v1
+    resultat = analyser_texte("texte", interroger=modele, config=CONFIG_V2)
+    assert resultat.statut == "unavailable" and resultat.signaux == frozenset()
 
 
 def test_long_text_is_truncated_within_gateway_limit() -> None:

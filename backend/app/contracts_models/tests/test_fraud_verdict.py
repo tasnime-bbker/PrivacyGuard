@@ -120,3 +120,11 @@ def test_schema_has_no_free_text_fields() -> None:
     for forbidden in ("text", "url", "domain", "message", "masked_text"):
         assert forbidden not in props
     assert json.dumps(props)  # sérialisable
+
+
+def test_v2_signal_names_accepted() -> None:
+    # Gabarit v2 : deux signaux linguistiques ajoutés au contrat (non encore fusionné).
+    signals = [_signal(FraudSignalName.promesse_irrealiste, 20),
+               _signal(FraudSignalName.secret_ou_isolement, 20)]
+    verdict = _verdict(signals=signals, score=40, bareme_version="v2")
+    assert FraudVerdict.model_validate_json(verdict.model_dump_json()) == verdict
