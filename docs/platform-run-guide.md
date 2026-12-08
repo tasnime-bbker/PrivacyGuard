@@ -38,6 +38,14 @@ The browser collection workflow uses the existing locally signed-in Chrome sessi
 5. For durable scheduled scans, set `JOBS_ENABLED=true` and mount `PRIVACYGUARD_STATE_DIR` on a durable disk. Use one backend worker. Running jobs check that their owner still controls the verified email. Available data and usage history can be viewed under **Account**.
 6. Set `EMAIL_CHECK_MODE=live` only when ready to test verified-email lookups. XposedOrNot receives the verified email after consent. Gravatar receives its SHA-256 digest. The public breach catalogue includes Have I Been Pwned attribution.
 
+## Google sign-in
+
+1. Create a **Web application** OAuth client in Google Auth Platform. Add the app origin, such as `http://127.0.0.1:3000`, under **Authorized JavaScript origins** and `https://<project-ref>.supabase.co/auth/v1/callback` under **Authorized redirect URIs**. [Google provider setup](https://supabase.com/docs/guides/auth/social-login/auth-google)
+2. Enable **Google** in Supabase under **Authentication → Sign In / Providers**, then save the Google client ID and client secret there.
+3. In Supabase, add `http://127.0.0.1:3000/api/auth/google/callback` under **Authentication → URL Configuration → Redirect URLs** for the local app. For a deployed app, use its `APP_ORIGIN` followed by `/api/auth/google/callback`.
+
+With `AUTH_ENABLED=true`, the Account page shows **Sign in with Google** when the Google provider is enabled.
+
 ## Integration
 
 For Member B, use `GET /api/results/{session_id}/raw-captures` with the owner’s authenticated session. Each item conforms to `contracts/jsonschema/raw_capture.v2.json`. Use `fixtures/raw_capture_v2_example.json` for a synthetic example.

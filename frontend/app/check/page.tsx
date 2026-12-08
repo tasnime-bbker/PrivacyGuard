@@ -23,7 +23,7 @@ export default function SelfCheckPage() {
   useEffect(() => {
     fetch("/api/auth/status").then((response) => response.json()).then((status) => {
       if (!status.enabled) return;
-      if (!status.verified || status.requires_totp) window.location.assign("/account");
+      if (!status.verified) window.location.assign("/account");
       else setEmail(status.email);
     }).catch(() => {});
     fetch("/api/health").then((response) => response.json()).then((health) => {

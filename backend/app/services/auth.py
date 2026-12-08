@@ -1,23 +1,35 @@
 from __future__ import annotations
 
 import base64
-import json
+import hashlib
+import logging
 import os
+import secrets
 import time
 from collections import defaultdict, deque
 from contextvars import ContextVar
 from dataclasses import dataclass
 from ipaddress import ip_address
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, Field
 
 ACCESS = "pg_access"
 REFRESH = "pg_refresh"
+GOOGLE_VERIFIER = "pg_google_verifier"
+GOOGLE_CALLBACK = "/api/auth/google/callback"
 router = APIRouter(prefix="/api/auth")
+logger = logging.getLogger(__name__)
+
+_SIGNUP_ERROR_MESSAGES = {
+    "error sending confirmation email": "Supabase could not complete email confirmation. Check the project's Auth Logs.",
+    "database error saving new user": "Supabase could not save the new account. Check the project's Auth Logs.",
+    "email address not authorized": "Supabase blocked the confirmation email. Use a project team email or configure custom SMTP.",
+}
 
 
 @dataclass(frozen=True)
@@ -27,8 +39,6 @@ class Account:
     verified: bool
     role: str
     age_verified: bool
-    assurance: str
-    totp_required: bool
 
 
 principal: ContextVar[Account | None] = ContextVar("principal", default=None)
@@ -76,6 +86,19 @@ class RateLimiter:
 limits = RateLimiter()
 
 
+def _signup_error_message(response: httpx.Response) -> str:
+    try:
+        error = response.json()
+        message = error.get("msg") or error.get("message")
+    except (ValueError, AttributeError):
+        message = None
+    if isinstance(message, str):
+        known_message = _SIGNUP_ERROR_MESSAGES.get(message.strip().casefold().rstrip("."))
+        if known_message:
+            return known_message
+    return f"Supabase could not create the account (HTTP {response.status_code}). Check the project's Auth Logs."
+
+
 class SupabaseAuth:
     def __init__(self):
         self.url = os.getenv("SUPABASE_URL", "").rstrip("/")
@@ -94,11 +117,17 @@ class SupabaseAuth:
         try:
             async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
                 response = await client.request(method, f"{self.url}/auth/v1{route}", headers=headers, json=body)
-        except httpx.RequestError:
+        except httpx.RequestError as error:
+            if route == "/signup":
+                logger.warning("Supabase signup connection failed (%s).", type(error).__name__)
             raise HTTPException(503, "Authentication service is unavailable.") from None
         if response.status_code == 429:
             raise HTTPException(429, "Too many authentication attempts. Try again later.")
         if response.status_code >= 500:
+            if route == "/signup":
+                message = _signup_error_message(response)
+                logger.warning("Supabase signup returned HTTP %d. %s", response.status_code, message)
+                raise HTTPException(503, message)
             raise HTTPException(503, "Authentication service is unavailable.")
         if not response.is_success:
             raise HTTPException(401, "Authentication could not be completed.")
@@ -107,13 +136,15 @@ class SupabaseAuth:
     async def account(self, token):
         user = await self.call("GET", "/user", token=token)
         try:
-            claims = token.split(".")[1]
-            assurance = json.loads(base64.urlsafe_b64decode(claims + "=" * (-len(claims) % 4))).get("aal", "aal1")
-            return Account(str(UUID(user["id"])), user.get("email", ""), bool(user.get("email_confirmed_at")),
-                           user.get("app_metadata", {}).get("role", "user"),
-                           user.get("app_metadata", {}).get("age_verified") is True, assurance,
-                           any(factor.get("status") == "verified" for factor in user.get("factors", [])))
-        except (ValueError, IndexError, KeyError, TypeError):
+            metadata = user.get("app_metadata", {})
+            return Account(
+                id=str(UUID(user["id"])),
+                email=user.get("email", ""),
+                verified=bool(user.get("email_confirmed_at")),
+                role=metadata.get("role", "user"),
+                age_verified=metadata.get("age_verified") is True,
+            )
+        except (ValueError, KeyError, TypeError, AttributeError):
             raise HTTPException(401, "Invalid authentication session.") from None
 
 
@@ -137,6 +168,25 @@ def set_session(response, session):
     response.set_cookie(REFRESH, session["refresh_token"], max_age=7 * 24 * 3600, **options)
 
 
+def _oauth_origin() -> str:
+    origin = os.getenv("APP_ORIGIN", "http://127.0.0.1:3000").rstrip("/")
+    error = "Set APP_ORIGIN to the address of PrivacyGuard before using Google sign-in."
+    try:
+        parsed = urlsplit(origin)
+    except ValueError:
+        raise HTTPException(503, error) from None
+    loopback = os.getenv("APP_ENV", "local") == "local" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+    if (not parsed.hostname or parsed.username is not None or parsed.path or parsed.query or parsed.fragment
+            or (parsed.scheme != "https" and not (parsed.scheme == "http" and loopback))):
+        raise HTTPException(503, error)
+    return origin
+
+
+async def _google_enabled(auth: SupabaseAuth) -> bool:
+    settings = await auth.call("GET", "/settings")
+    return (settings.get("external") or {}).get("google") is True
+
+
 class EmailInput(BaseModel):
     email: EmailStr
 
@@ -153,11 +203,6 @@ class Recovery(Code):
     password: str = Field(min_length=8, max_length=128)
 
 
-class FactorCode(BaseModel):
-    factor_id: UUID
-    code: str = Field(pattern=r"^\d{6}$")
-
-
 @router.get("/status")
 async def status(request: Request):
     if not auth_enabled():
@@ -166,8 +211,56 @@ async def status(request: Request):
         return {"enabled": True, "signed_in": False}
     account = await request.app.state.auth.account(token)
     return {"enabled": True, "signed_in": True, "verified": account.verified, "email": account.email,
-            "requires_totp": account.totp_required and account.assurance != "aal2", "role": account.role,
-            "age_verified": account.age_verified}
+            "role": account.role, "age_verified": account.age_verified}
+
+
+@router.get("/providers")
+async def providers(request: Request):
+    return {"google": auth_enabled() and await _google_enabled(provider(request))}
+
+
+@router.post("/google/start")
+async def start_google(request: Request, response: Response):
+    auth = provider(request)
+    origin = _oauth_origin()
+    if not await _google_enabled(auth):
+        raise HTTPException(503, "Enable the Google provider in Supabase to sign in with Google.")
+
+    verifier = secrets.token_urlsafe(32)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode("ascii").rstrip("=")
+    query = urlencode({
+        "provider": "google",
+        "redirect_to": f"{origin}{GOOGLE_CALLBACK}",
+        "code_challenge": challenge,
+        "code_challenge_method": "s256",
+    })
+    response.headers["Cache-Control"] = "no-store"
+    response.set_cookie(
+        GOOGLE_VERIFIER, verifier, max_age=600, httponly=True, secure=origin.startswith("https://"),
+        samesite="lax", path=GOOGLE_CALLBACK,
+    )
+    return {"url": f"{auth.url}/auth/v1/authorize?{query}"}
+
+
+@router.get("/google/callback")
+async def finish_google(request: Request, code: str | None = None):
+    auth = provider(request)
+    origin = _oauth_origin()
+    account_url = f"{origin}/account"
+    headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+    failed = RedirectResponse(f"{account_url}?google=failed", status_code=303, headers=headers)
+    verifier = request.cookies.get(GOOGLE_VERIFIER)
+    if not code or not verifier:
+        return failed
+
+    try:
+        session = await auth.call("POST", "/token?grant_type=pkce", body={"auth_code": code, "code_verifier": verifier})
+        response = RedirectResponse(account_url, status_code=303, headers=headers)
+        set_session(response, session)
+    except HTTPException:
+        return failed
+    response.delete_cookie(GOOGLE_VERIFIER, path=GOOGLE_CALLBACK, secure=origin.startswith("https://"), httponly=True)
+    return response
 
 
 @router.post("/signup")
@@ -225,40 +318,3 @@ async def reset_password(request: Request, payload: Recovery):
     await auth.call("PUT", "/user", token=token, body={"password": payload.password})
     await auth.call("POST", "/logout", token=token)
     return {"password_reset": True}
-
-
-@router.get("/totp")
-async def factors(request: Request):
-    auth = provider(request)
-    token = bearer(request)
-    if not token:
-        raise HTTPException(401, "Sign in first.")
-    user = await auth.call("GET", "/user", token=token)
-    return {"factors": [{"id": item["id"], "status": item["status"]}
-                        for item in user.get("factors", []) if item.get("factor_type") == "totp"]}
-
-
-@router.post("/totp")
-async def enroll(request: Request):
-    auth = provider(request)
-    token = bearer(request)
-    if not token:
-        raise HTTPException(401, "Sign in first.")
-    account = await auth.account(token)
-    if not account.verified or (account.totp_required and account.assurance != "aal2"):
-        raise HTTPException(403, "Verify your current sign-in first.")
-    factor = await auth.call("POST", "/factors", token=token, body={"factor_type": "totp", "friendly_name": "PrivacyGuard"})
-    return {"id": factor["id"], "uri": factor["totp"]["uri"]}
-
-
-@router.post("/totp/verify")
-async def verify_totp(request: Request, response: Response, payload: FactorCode):
-    auth = provider(request)
-    token = bearer(request)
-    if not token:
-        raise HTTPException(401, "Sign in first.")
-    path = f"/factors/{payload.factor_id}"
-    challenge = await auth.call("POST", f"{path}/challenge", token=token, body={})
-    session = await auth.call("POST", f"{path}/verify", token=token, body={"challenge_id": challenge["id"], "code": payload.code})
-    set_session(response, session)
-    return {"verified": True}
