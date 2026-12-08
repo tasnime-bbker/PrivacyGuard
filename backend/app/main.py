@@ -32,6 +32,7 @@ from .agents.platform_agents import (
     SCRAPER_PLATFORMS, filter_linkedin_post_records, linkedin_interaction_row, linkedin_post_comment_rows,
     run_platforms, stop_linkedin_runs,
 )
+from .api_analyse.routes import router as analyse_router
 from .services.preview_cleaner import clean_previews
 from .services.auth import SupabaseAuth, auth_enabled, bearer, local_client, principal, router as auth_router, validate_local_flags
 from .services.account_inventory import account_inventory, name_variants
@@ -159,6 +160,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="privacyGuard API", version="1.0.0", lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(analyse_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://localhost:5173"],
