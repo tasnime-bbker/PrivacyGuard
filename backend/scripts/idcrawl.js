@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { pathToFileURL } = require("url");
-const { chromium } = require("playwright");
+const { chromium, errors } = require("playwright");
 
 const OUTPUT_DIR = path.resolve(process.env.IDCRAWL_OUTPUT_DIR || ".");
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
@@ -618,6 +618,8 @@ const slugify = (s) =>
   s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
+class DiscoveryError extends Error {}
+
 async function searchIdcrawl(query) {
   reportProgress("launching_browser", "Launching Chrome for IDCrawl", 5);
   const browser = await chromium.launch({
@@ -644,13 +646,28 @@ async function searchIdcrawl(query) {
   });
   const page = await context.newPage();
   const loaded = trackImageRequests(page);
+  let loading = "the search page";
   try {
     reportProgress("opening_search", "Opening IDCrawl search page", 15);
     const resp = await page.goto("https://www.idcrawl.com/", { waitUntil: "domcontentloaded" });
-    if (resp && resp.status() === 403) throw new Error("Homepage returned 403 (blocked). Stopping.");
+    const wafAction = resp?.headers()["x-amzn-waf-action"];
+    const browserVerification = wafAction === "challenge" || wafAction === "captcha";
+    if (resp && !resp.ok()) {
+      throw new DiscoveryError(browserVerification
+        ? "IDCrawl requires browser verification."
+        : `IDCrawl returned HTTP ${resp.status()} while opening the search page.`);
+    }
 
+    loading = "the search form";
     const inputs = page.locator('input[type="text"]:visible, input[type="search"]:visible, input:not([type]):visible');
-    await inputs.first().waitFor({ timeout: 30000 });
+    try {
+      await inputs.first().waitFor({ timeout: 30000 });
+    } catch (error) {
+      if (browserVerification && error instanceof errors.TimeoutError) {
+        throw new DiscoveryError("IDCrawl's search form did not load after a browser verification challenge.");
+      }
+      throw error;
+    }
     const info = await inputs.evaluateAll((els) => els.map((e) => ({
       name: e.name,
       id: e.id,
@@ -681,17 +698,17 @@ async function searchIdcrawl(query) {
     } else if (info.length === 1) {
       await inputs.first().fill(query);
     } else {
-      throw new Error("Could not identify IDCrawl first-name and last-name fields; refusing to search an incomplete name.");
+      throw new DiscoveryError("IDCrawl's name fields could not be identified. The search was not submitted.");
     }
 
     const enteredValues = await inputs.evaluateAll((els) => els.map((e) => e.value));
     const enteredName = hasDedicatedNameField
       ? await dedicatedNameField.inputValue()
-      : fullNameIndex >= 0
-        ? enteredValues[fullNameIndex]
+      : fullNameIndex >= 0 || info.length === 1
+        ? enteredValues[Math.max(0, fullNameIndex)]
         : `${enteredValues[firstIndex]}${enteredValues[lastIndex] ? ` ${enteredValues[lastIndex]}` : ""}`;
     if (enteredName !== query) {
-      throw new Error("IDCrawl name fields did not preserve the full submitted name; search was not submitted.");
+      throw new DiscoveryError("IDCrawl's name fields did not preserve the full name. The search was not submitted.");
     }
     const searchInput = hasDedicatedNameField
       ? dedicatedNameField
@@ -700,6 +717,7 @@ async function searchIdcrawl(query) {
     // Submit like the original working version: press Enter in the field.
     // If the page does not move on, fall back to the submit button of the same form (short timeout, never hangs).
     await page.screenshot({ path: path.join(OUTPUT_DIR, "before-submit.png") });
+    loading = "the search results";
     const urlBefore = page.url();
     await searchInput.press("Enter");
     await page.waitForURL((u) => u.toString() !== urlBefore, { timeout: 8000 }).catch(async () => {
@@ -723,8 +741,7 @@ async function searchIdcrawl(query) {
 
     const body = (await page.locator("body").innerText()).slice(0, 3000);
     if (/403 forbidden|captcha|verify you are human|checking your browser|access denied/i.test(body)) {
-      await page.screenshot({ path: path.join(OUTPUT_DIR, "debug.png"), fullPage: true });
-      throw new Error("The site showed a block or bot check. See debug.png. Stopping.");
+      throw new DiscoveryError("IDCrawl restricted access to the results. Continue with public search or try profile discovery later.");
     }
 
     // keep only the links under Instagram / Twitter / Facebook / TikTok / LinkedIn / Pinterest / Poshmark / Web results; drop the Images block
@@ -741,13 +758,16 @@ async function searchIdcrawl(query) {
     reportProgress("parsing", "Search finished; parsing profile candidates", 82);
     return RAW_FILE;
   } catch (e) {
-    const failureMessage = e instanceof Error ? `${e.name}: ${e.message}` : "IDCrawl stopped before candidate parsing completed";
+    const failureMessage = e instanceof DiscoveryError ? e.message
+      : e instanceof errors.TimeoutError ? `IDCrawl timed out while loading ${loading}.`
+      : "IDCrawl could not finish profile discovery. See the local discovery log.";
     reportProgress("failed", failureMessage.slice(0, 240), 100);
-    try { await page.screenshot({ path: path.join(OUTPUT_DIR, "debug.png"), fullPage: true }); console.error("Saved debug.png"); } catch {}
-    const holdSeconds = Number(process.env.IDCRAWL_DEBUG_HOLD_SECONDS || 0);
+    try { await page.screenshot({ path: path.join(OUTPUT_DIR, "debug.png"), fullPage: true, timeout: 5000 }); console.error("Saved debug.png"); } catch {}
+    const holdSeconds = Math.min(Number(process.env.IDCRAWL_DEBUG_HOLD_SECONDS || 0), 60);
     if (VISIBLE && holdSeconds > 0) {
-      reportProgress("paused_for_review", `${failureMessage.slice(0, 160)}. Browser stays visible for ${holdSeconds} seconds.`, 100);
-      await page.waitForTimeout(Math.min(holdSeconds, 60) * 1000);
+      reportProgress("paused_for_review", `${failureMessage} Browser stays visible for ${holdSeconds} seconds.`, 100);
+      await page.waitForTimeout(holdSeconds * 1000).catch(() => {});
+      reportProgress("failed", failureMessage, 100);
     }
     try {
       console.error("Page was:", page.url(), "|", await page.title());

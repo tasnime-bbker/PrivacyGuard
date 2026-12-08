@@ -33,10 +33,18 @@ The browser collection workflow uses the existing locally signed-in Chrome sessi
 
 1. Apply `migrations/a/001_scan_archive.sql` to a test project. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and the backend-only `SUPABASE_SERVICE_ROLE_KEY`. The migration creates the private `scan-artifacts` bucket. Keep that name unless the migration policy is also updated.
 2. Generate a URL-safe base64 key for `SCAN_ENCRYPTION_KEY` with `python -c "import secrets; print(secrets.token_urlsafe(32) + '=')"`. Keep the key stable and out of source control.
-3. Enable `AUTH_ENABLED` and `GUARDIAN_ENABLED`, then configure Supabase email confirmation and password recovery to send codes using `{{ .Token }}` in the relevant email templates. Configure the correct `APP_ORIGIN`. Set `APP_ENV=production` behind an HTTPS reverse proxy. Age-verification and administrator flags are app metadata set by the trusted Supabase administrator.
+3. Enable `AUTH_ENABLED` and `GUARDIAN_ENABLED`. Configure the correct `APP_ORIGIN`. Set `APP_ENV=production` behind an HTTPS reverse proxy. Age-verification and administrator flags are app metadata set by the trusted Supabase administrator.
 4. Set `SCAN_ARCHIVE_MODE=supabase`. Only new scans with cloud consent are mirrored. Check `/api/results/{session_id}/archive` for verification and exclusions. Set `SCAN_RETENTION_DAYS` to the retention period, with 30 days as the default.
 5. For durable scheduled scans, set `JOBS_ENABLED=true` and mount `PRIVACYGUARD_STATE_DIR` on a durable disk. Use one backend worker. Running jobs check that their owner still controls the verified email. Available data and usage history can be viewed under **Account**.
 6. Set `EMAIL_CHECK_MODE=live` only when ready to test verified-email lookups. XposedOrNot receives the verified email after consent. Gravatar receives its SHA-256 digest. The public breach catalogue includes Have I Been Pwned attribution.
+
+## Email signup
+
+Enable **Confirm email** in Supabase. In **Authentication → Email Templates → Confirm signup**, use the standard confirmation link with `{{ .ConfirmationURL }}`. [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+
+Add `http://127.0.0.1:3000/api/auth/email/callback` in **Authentication → URL Configuration → Redirect URLs**. For a deployed app, use its `APP_ORIGIN` followed by `/api/auth/email/callback`.
+
+The **Reset password** email template uses `{{ .Token }}` for the password recovery code.
 
 ## Google sign-in
 

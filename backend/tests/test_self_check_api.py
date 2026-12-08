@@ -273,7 +273,7 @@ def test_missing_idcrawl_script_is_reported_as_a_discovery_failure(monkeypatch, 
         response = client.post("/api/discovery/idcrawl", json={"session_id": session_id, "authorized_scope": True})
 
         assert response.status_code == 503
-        assert response.json()["error"]["message"] == "error"
+        assert response.json()["error"]["message"] == "The IDCrawl profile discovery script is missing."
         assert client.get(f"/api/progress/{session_id}").json()["phase"] == "failed"
 
 

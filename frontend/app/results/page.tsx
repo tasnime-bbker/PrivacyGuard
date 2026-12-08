@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Button, MessageBar, ProgressBar, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Text } from "@fluentui/react-components";
 import { ArrowDownloadRegular, ArrowLeftRegular } from "@fluentui/react-icons";
-import { AppShell } from "../../components/AppShell";
+import { AppShell, useAccountStatus } from "../../components/AppShell";
 import { WorkflowProgress } from "../../components/WorkflowProgress";
 import { api } from "../../src/api";
 import type { ExposureFinding, PlatformAgentRun, SearchDiagnostics } from "../../src/api/types";
@@ -72,12 +72,16 @@ function FacebookSearchSummary({ run }: { run: PlatformAgentRun }) {
 }
 
 export default function ResultsPage() {
+  return <AppShell requireSignIn><Results /></AppShell>;
+}
+
+function Results() {
+  const verifiedEmail = useAccountStatus()?.verified === true;
   const [findings, setFindings] = useState<ExposureFinding[]>([]);
   const [agentRuns, setAgentRuns] = useState<PlatformAgentRun[]>([]);
   const [searchDiagnostics, setSearchDiagnostics] = useState<SearchDiagnostics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [verifiedEmail, setVerifiedEmail] = useState(false);
   const [emailChecks, setEmailChecks] = useState<{ provider: string; status: string; items: unknown[] }[]>([]);
   const [inventory, setInventory] = useState<{ platform: string; profile: string; priority: string; procedure: { help_url: string | null; steps: string[] } }[]>([]);
 
@@ -102,9 +106,6 @@ export default function ResultsPage() {
     const timer = window.setTimeout(() => void load(false), 1500);
     return () => window.clearTimeout(timer);
   }, [searchDiagnostics, error, load]);
-  useEffect(() => {
-    fetch("/api/auth/status").then((response) => response.json()).then((status) => setVerifiedEmail(status.verified === true)).catch(() => {});
-  }, []);
 
   async function download(getFile: () => Promise<Blob>, filename: string) {
     setError("");
@@ -124,8 +125,7 @@ export default function ResultsPage() {
   const facebookIssues = agentRuns.filter((run) => run.platform === "Facebook" && run.state !== "complete" && run.message);
 
   return (
-    <AppShell>
-      <main>
+    <main>
         <p className="landing-kicker">PERSONAL REVIEW / RESULTS</p>
         <Text size={900} weight="semibold" block style={{ fontFamily: "Arial Narrow, Segoe UI", textTransform: "uppercase" }}>Your self-check results</Text>
         {error && <MessageBar intent="error" style={{ marginTop: 20 }}>{error}<Button onClick={() => void load()}>Retry</Button></MessageBar>}
@@ -303,7 +303,6 @@ export default function ResultsPage() {
           <h2>{check.provider}</h2><p>{check.status.replaceAll("_", " ")}</p>
           {check.items.map((item, index) => <p key={index}>{typeof item === "string" ? item : JSON.stringify(item)}</p>)}
         </section>)}
-      </main>
-    </AppShell>
+    </main>
   );
 }
