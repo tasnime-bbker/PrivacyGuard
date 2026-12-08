@@ -1,0 +1,57 @@
+{
+  "version": "simulation_personas_v1",
+  "description": "5 personas MASQUÉES fictives pour la mesure B6 (FR-P06, FR-P07) : jetons et codes seulement, aucune valeur. Tous les attributs sont cochés.",
+  "attributs_coches": "tous",
+  "personas": [
+    {
+      "id": "sp1",
+      "langue": "fr",
+      "jetons": ["<USER_PERSON>", "<USER_EMAIL>", "<USER_PHONE>", "<USER_HANDLE>"],
+      "attributs_sans_jeton": ["ville", "employeur"],
+      "centres_interet": ["sport", "cuisine"],
+      "services": ["commerce_en_ligne", "reseau_social", "emploi", "streaming"],
+      "relations": {"PERSON": 2},
+      "scenarios": ["usurpation_identite"]
+    },
+    {
+      "id": "sp2",
+      "langue": "fr",
+      "jetons": ["<USER_PERSON>", "<USER_EMAIL>", "<USER_PHONE>", "<USER_HANDLE>"],
+      "attributs_sans_jeton": ["etablissement"],
+      "centres_interet": ["jeux_video", "technologie"],
+      "services": ["commerce_en_ligne", "messagerie", "reseau_professionnel", "jeu_en_ligne"],
+      "relations": {},
+      "scenarios": ["hameconnage_cible"]
+    },
+    {
+      "id": "sp3",
+      "langue": "fr",
+      "jetons": ["<USER_PERSON>", "<USER_EMAIL>", "<USER_PHONE>", "<USER_HANDLE>"],
+      "attributs_sans_jeton": ["ville", "etablissement"],
+      "centres_interet": ["photographie", "voyage", "art"],
+      "services": ["commerce_en_ligne", "partage_photo", "emploi", "formation_en_ligne", "blog"],
+      "relations": {"EMAIL": 1, "PERSON": 3},
+      "scenarios": ["reinitialisation_compte", "usurpation_identite"]
+    },
+    {
+      "id": "sp4",
+      "langue": "en",
+      "jetons": ["<USER_PERSON>", "<USER_EMAIL>", "<USER_PHONE>", "<USER_HANDLE>"],
+      "attributs_sans_jeton": ["employeur"],
+      "centres_interet": ["technologie", "lecture"],
+      "services": ["commerce_en_ligne", "reseau_social", "reseau_professionnel", "depot_code", "forum_technique"],
+      "relations": {},
+      "scenarios": ["hameconnage_cible"]
+    },
+    {
+      "id": "sp5",
+      "langue": "en",
+      "jetons": ["<USER_PERSON>", "<USER_EMAIL>", "<USER_PHONE>", "<USER_HANDLE>"],
+      "attributs_sans_jeton": ["ville"],
+      "centres_interet": ["musique", "cinema_series", "animaux"],
+      "services": ["commerce_en_ligne", "messagerie", "emploi", "streaming", "annuaire"],
+      "relations": {"PHONE": 1},
+      "scenarios": []
+    }
+  ]
+}
