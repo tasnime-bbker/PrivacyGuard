@@ -1,0 +1,202 @@
+/* Espace d'analyse (partie B). Variables reprises de la maquette de référence.
+   Seule différence voulue : le TEXTE des badges low / medium / high est plus foncé,
+   pour atteindre un contraste d'au moins 4,5:1 sur leur fond (WCAG AA) :
+   #237032 sur #ebfbee = 5,70:1 ; #a35200 sur #fff4e6 = 5,14:1 ; #b23c0b sur #fff0e6 = 5,32:1.
+   Les couleurs pleines (barres, jauge) restent celles de la maquette. */
+
+.espace {
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --ink: #1d2330;
+  --muted: #667085;
+  --line: #e4e7ec;
+  --brand: #3b5bdb;
+  --brand-soft: #eef2ff;
+  --low: #2f9e44;
+  --medium: #f08c00;
+  --high: #e8590c;
+  --critical: #c92a2a;
+  --ok-soft: #ebfbee;
+  --warn-soft: #fff4e6;
+  --bad-soft: #fff5f5;
+  --low-texte: #237032;
+  --medium-texte: #a35200;
+  --high-texte: #b23c0b;
+  --radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* --- Carte ------------------------------------------------------------------------- */
+.carte {
+  background: var(--panel, #fff);
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: var(--radius, 12px);
+  padding: 18px 20px;
+}
+
+.carteTitre {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.carteTitre h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.carteTitre small {
+  color: var(--muted, #667085);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* --- Badge ------------------------------------------------------------------------- */
+.badge {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge[data-ton="low"] { background: var(--ok-soft, #ebfbee); color: var(--low-texte, #237032); }
+.badge[data-ton="medium"] { background: var(--warn-soft, #fff4e6); color: var(--medium-texte, #a35200); }
+.badge[data-ton="high"] { background: #fff0e6; color: var(--high-texte, #b23c0b); }
+.badge[data-ton="critical"] { background: var(--bad-soft, #fff5f5); color: var(--critical, #c92a2a); }
+.badge[data-ton="neutral"] { background: #f2f4f7; color: var(--muted, #667085); }
+.badge[data-ton="brand"] { background: var(--brand-soft, #eef2ff); color: var(--brand, #3b5bdb); }
+
+/* --- Jeton masqué ------------------------------------------------------------------ */
+.jeton {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12.5px;
+  background: #f2f4f7;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 6px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+
+/* --- Barre ------------------------------------------------------------------------- */
+.barreLigne {
+  display: grid;
+  grid-template-columns: 150px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.barre {
+  height: 10px;
+  background: #f2f4f7;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.barreRemplie {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+  background: var(--brand, #3b5bdb);
+  transition: width 0.5s ease;
+}
+
+.barreRemplie[data-ton="low"] { background: var(--low, #2f9e44); }
+.barreRemplie[data-ton="medium"] { background: var(--medium, #f08c00); }
+.barreRemplie[data-ton="high"] { background: var(--high, #e8590c); }
+.barreRemplie[data-ton="critical"] { background: var(--critical, #c92a2a); }
+.barreRemplie[data-ton="neutral"] { background: var(--muted, #667085); }
+
+.barreValeur {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* --- Jauge ------------------------------------------------------------------------- */
+.jauge {
+  position: relative;
+  width: 220px;
+  max-width: 100%;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.jauge svg { display: block; width: 100%; height: auto; }
+.jaugeFond { fill: none; stroke: #f2f4f7; stroke-width: 18; stroke-linecap: round; }
+.jaugeValeur { fill: none; stroke: var(--brand, #3b5bdb); stroke-width: 18; stroke-linecap: round; }
+.jauge[data-ton="low"] .jaugeValeur { stroke: var(--low, #2f9e44); }
+.jauge[data-ton="medium"] .jaugeValeur { stroke: var(--medium, #f08c00); }
+.jauge[data-ton="high"] .jaugeValeur { stroke: var(--high, #e8590c); }
+.jauge[data-ton="critical"] .jaugeValeur { stroke: var(--critical, #c92a2a); }
+
+.jaugeScore {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46%;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.jaugeNiveau { display: block; margin-top: 2px; font-weight: 600; }
+.jauge[data-ton="low"] .jaugeNiveau { color: var(--low-texte, #237032); }
+.jauge[data-ton="medium"] .jaugeNiveau { color: var(--medium-texte, #a35200); }
+.jauge[data-ton="high"] .jaugeNiveau { color: var(--high-texte, #b23c0b); }
+.jauge[data-ton="critical"] .jaugeNiveau { color: var(--critical, #c92a2a); }
+
+/* --- Boutons ----------------------------------------------------------------------- */
+.bouton {
+  display: inline-block;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 9px;
+  padding: 8px 14px;
+  background: var(--panel, #fff);
+  color: var(--ink, #1d2330);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bouton[data-variante="primary"] { background: var(--brand, #3b5bdb); border-color: var(--brand, #3b5bdb); color: #fff; }
+.bouton[data-variante="danger"] { background: var(--critical, #c92a2a); border-color: var(--critical, #c92a2a); color: #fff; }
+.bouton[data-variante="ok"] { background: #237032; border-color: #237032; color: #fff; }
+.bouton:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.bouton:focus-visible,
+.espace a:focus-visible,
+.espace button:focus-visible,
+.espace [tabindex]:focus-visible {
+  outline: 3px solid var(--brand, #3b5bdb);
+  outline-offset: 2px;
+}
+
+/* --- États de page ----------------------------------------------------------------- */
+.etat {
+  background: var(--panel, #fff);
+  border: 1px dashed var(--line, #e4e7ec);
+  border-radius: var(--radius, 12px);
+  padding: 22px 24px;
+  color: var(--muted, #667085);
+}
+
+.etat[data-etat="erreur"] { border-style: solid; border-color: #f3c4c4; background: var(--bad-soft, #fff5f5); color: var(--ink, #1d2330); }
+.etatTitre { margin: 0 0 6px; color: var(--ink, #1d2330); font-weight: 650; }
+.etat p { margin: 0 0 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .barreRemplie { transition: none; }
+}

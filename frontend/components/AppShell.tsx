@@ -79,7 +79,7 @@ export function AppShell({ children, requireSignIn = false, accountStatus }: {
               {canOpen && <>
                 <Link href="/check" aria-current={pathname === "/check" ? "page" : undefined}>Self-check</Link>
                 <Link href="/results" aria-current={pathname === "/results" ? "page" : undefined}>Results</Link>
-                <Link href="/espace/tableau-de-bord" aria-current={pathname.startsWith("/espace") ? "page" : undefined}>Analyse</Link>
+                <Link href="/espace/tableau-de-bord" aria-current={pathname.startsWith("/espace") ? "page" : undefined}>Analysis</Link>
               </>}
               <Link href="/account" aria-current={pathname === "/account" ? "page" : undefined}>Account</Link>
             </nav>

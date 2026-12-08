@@ -5,7 +5,7 @@
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
-    "test": "jest"
+    "test": "vitest run"
   },
   "dependencies": {
     "@fluentui/react-components": "^9.66.0",
@@ -15,10 +15,14 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.8.0"
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.0",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "next": { "postcss": "8.5.34" }
