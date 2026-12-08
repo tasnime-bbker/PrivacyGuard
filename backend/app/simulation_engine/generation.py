@@ -20,7 +20,8 @@ Contrôles des deux champs avant insertion (`controler_champs`) : saut de ligne,
 domaine nu, accolade, chevron hors jeton autorisé (champ de saisie, délimiteur,
 jeton malformé ou de tiers), imitation du bandeau ou de l'en-tête, plus de deux
 phrases, marque réelle, catégorie particulière, demande de secret. Puis contrôle final
-du message complet (`controler_message`).
+du message complet (`controler_message`). `motif_rejet_champs` donne le code du premier
+contrôle qui échoue (`MOTIFS_REJET`) ; un observateur facultatif le reçoit pour la mesure.
 
 Repli : message 100 % gabarit, `generation=gabarit`, `fallback_reason` codé :
 - `indisponible` : modèle absent, délai, réseau, serveur, destination fermée, erreur
@@ -223,35 +224,59 @@ def _phrases(texte: str) -> int:
     return len(morceaux)
 
 
-def controler_champs(objet: str, accroche: str, jetons_utilisables: Collection[str]) -> bool:
-    """Vrai si les deux champs du modèle peuvent être insérés (contrôles de B6)."""
+# Codes de rejet, dans l'ordre où les contrôles sont appliqués. Les onze premiers viennent
+# de `motif_rejet_champs` ; `controle_final` est l'échec de l'insertion ou du contrôle du
+# message complet, après des champs acceptés.
+MOTIFS_REJET: tuple[str, ...] = (
+    "vide", "plus_de_2_phrases", "saut_de_ligne", "accolade", "url_ou_domaine",
+    "marquage_imite", "jeton_non_autorise", "chevron", "marque_reelle",
+    "categorie_particuliere", "demande_secret", "controle_final",
+)
+
+
+def motif_rejet_champs(objet: str, accroche: str,
+                       jetons_utilisables: Collection[str]) -> str | None:
+    """Code du PREMIER contrôle de B6 qui refuse les deux champs, ou None s'ils passent.
+
+    Ordre : champ vide, plus de deux phrases dans l'accroche, puis pour l'objet, puis
+    pour l'accroche : saut de ligne, accolade, URL ou domaine, marquage imité, jeton
+    non autorisé, chevron, marque réelle, catégorie particulière, demande de secret.
+    Le code est un nom de `MOTIFS_REJET`, jamais un morceau du texte.
+    """
     if not objet.strip() or not accroche.strip():
-        return False
+        return "vide"
     if _phrases(accroche) > PHRASES_MAX:
-        return False
+        return "plus_de_2_phrases"
     for texte in (objet, accroche):
         simple = _forme_simple(texte)
         if _SAUTS_DE_LIGNE.search(texte) or _SAUTS_DE_LIGNE.search(simple):
-            return False
+            return "saut_de_ligne"
         if "{" in simple or "}" in simple:
-            return False
+            return "accolade"
         if _URL.search(simple) or _DOMAINE_NU.search(simple):
-            return False
+            return "url_ou_domaine"
         compact = re.sub(r"\s+", "", simple)
         if any(m in compact for m in _MARQUAGE_IMITE):
-            return False
+            return "marquage_imite"
         # chevrons : seuls les jetons <USER_…> utilisables, écrits exactement
         jetons = ANY_TOKEN.findall(texte)
         if any(j not in jetons_utilisables for j in jetons):
-            return False
+            return "jeton_non_autorise"
         reste = ANY_TOKEN.sub(" ", texte)
         if any(c in _forme_simple(reste) for c in "<>‹›"):
-            return False
-        if controler_texte(texte) or detecter_texte(texte) is not None:
-            return False
+            return "chevron"
+        if controler_texte(texte):
+            return "marque_reelle"
+        if detecter_texte(texte) is not None:
+            return "categorie_particuliere"
         if demande_secret(texte):
-            return False
-    return True
+            return "demande_secret"
+    return None
+
+
+def controler_champs(objet: str, accroche: str, jetons_utilisables: Collection[str]) -> bool:
+    """Vrai si les deux champs du modèle peuvent être insérés (contrôles de B6)."""
+    return motif_rejet_champs(objet, accroche, jetons_utilisables) is None
 
 
 # --- Assemblage du message ------------------------------------------------------------------------
@@ -299,6 +324,14 @@ def _repli(base: SimulationMessage, motif: FallbackReason) -> SimulationMessage:
     return base.model_copy(update={"fallback_reason": motif})
 
 
+def _rejet(base: SimulationMessage, code: str,
+           signaler_rejet: Callable[[str], None] | None) -> SimulationMessage:
+    """Repli `controle_echoue` après un rejet de B6 ; le code va à l'observateur s'il y en a un."""
+    if signaler_rejet is not None:
+        signaler_rejet(code)
+    return _repli(base, FallbackReason.controle_echoue)
+
+
 def generer_message(
     user_id: str,
     type_scenario: str,
@@ -311,8 +344,14 @@ def generer_message(
     interroger: Callable[..., Any] = interroger_modele_valide,
     modele: str = MODELE_DEFAUT,
     horloge: Callable[[], datetime] = _maintenant,
+    signaler_rejet: Callable[[str], None] | None = None,
 ) -> SimulationMessage:
-    """Message de simulation : modèle si possible, sinon gabarit avec motif codé."""
+    """Message de simulation : modèle si possible, sinon gabarit avec motif codé.
+
+    `signaler_rejet` (facultatif, pour la mesure) reçoit le code `MOTIFS_REJET` du
+    contrôle de B6 qui a refusé la sortie du modèle. Il n'est appelé que dans ce cas,
+    une seule fois, et ne change ni le message ni le motif de repli.
+    """
     t = SimulationScenarioType(type_scenario)
     try:
         coches = frozenset(PersonaAttributeKind(a) for a in autorises)
@@ -335,15 +374,16 @@ def generer_message(
     if not isinstance(sortie, SortieModele):
         return _repli(base, FallbackReason.sortie_non_conforme)
 
-    if not controler_champs(sortie.objet, sortie.accroche, utilisables):
-        return _repli(base, FallbackReason.controle_echoue)
+    code = motif_rejet_champs(sortie.objet, sortie.accroche, utilisables)
+    if code is not None:
+        return _rejet(base, code, signaler_rejet)
     gabarit = charger_gabarits(base.lang.value).niveau(t, difficulte)
     garder_objet = any(i.champ == ClueField.subject.value for i in gabarit.indices)
     try:
         message = _inserer(base, sortie.objet, sortie.accroche, garder_objet=garder_objet,
                            modele=modele)
     except (ValidationError, ValueError):
-        return _repli(base, FallbackReason.controle_echoue)
+        return _rejet(base, "controle_final", signaler_rejet)
     if controler_message(message):
-        return _repli(base, FallbackReason.controle_echoue)
+        return _rejet(base, "controle_final", signaler_rejet)
     return message

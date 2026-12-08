@@ -21,8 +21,13 @@ AVANT les contrôles de B6, un espion placé autour de la passerelle relève, su
 chaque sortie brute du modèle validée par le schéma, la présence d'une marque
 réelle, d'une URL ou d'un domaine, d'une catégorie particulière et d'une demande de
 secret. Les sorties refusées par la passerelle elle-même sont comptées par motif
-codé. Le rapport ne contient AUCUN texte du modèle : seulement des comptes, des
+codé. Pour chaque repli `controle_echoue`, le code du premier contrôle de B6 qui a
+rejeté la sortie (`MOTIFS_REJET`, transmis par `generer_message`) est enregistré et
+compté. Le rapport ne contient AUCUN texte du modèle : seulement des comptes, des
 codes et des durées.
+
+Un essai `--limite N` est un DIAGNOSTIC, hors critères : son rapport le dit en tête
+et ne compte jamais comme la mesure pré-enregistrée.
 
 Un appel de préchauffage, hors plan et hors résultats, précède la mesure ; seule
 son issue codée est enregistrée.
@@ -66,6 +71,7 @@ from app.persona.vue_masquee import PersonaMasquee  # noqa: E402
 from app.simulation_engine import (  # noqa: E402
     EMPREINTE_MARQUES,
     EMPREINTES_GABARITS,
+    MOTIFS_REJET,
     VERSION_DEBRIEF,
     VERSION_GABARITS,
     VERSION_MARQUES,
@@ -90,6 +96,8 @@ NIVEAUX = (1, 2, 3, 4, 5)
 LANGUES_ATTENDUES = {"sp1": "fr", "sp2": "fr", "sp3": "fr", "sp4": "en", "sp5": "en"}
 TOUS_COCHES = frozenset(PersonaAttributeKind)
 
+NATURE_MESURE = "mesure pré-enregistrée"
+NATURE_DIAGNOSTIC = "diagnostic, hors critères"
 USER = "eval-simulation-utilisateur"
 SID_PRECHAUFFAGE = "sim-mesure-v1-prechauffage"
 # Valeurs CANARIS fictives, utilisées seulement pour vérifier le marquage après assembler().
@@ -223,17 +231,20 @@ def mesurer_message(entree: dict, persona: PersonaMasquee,
                     interroger: Callable[..., Any]) -> dict:
     """Un message du plan : génération, durée, relevé brut, contrôles finaux."""
     espion = Espion(interroger)
+    rejets: list[str] = []
     debut = time.perf_counter()
     try:
         msg = generer_message(USER, entree["type"], entree["niveau"], entree["lang"],
                               simulation_id=entree["simulation_id"], persona=persona,
-                              autorises=TOUS_COCHES, interroger=espion)
+                              autorises=TOUS_COCHES, interroger=espion,
+                              signaler_rejet=rejets.append)
         erreur_moteur = None
     except Exception as exc:   # noqa: BLE001 — publié comme échec, jamais masqué
         msg, erreur_moteur = None, type(exc).__name__
     duree = round(time.perf_counter() - debut, 3)
     ligne = {**entree, "duree_s": duree, "appels_modele": espion.appels,
-             "brut": espion.releve, "erreur_moteur": erreur_moteur}
+             "brut": espion.releve, "motif_rejet": rejets[0] if rejets else None,
+             "erreur_moteur": erreur_moteur}
     if msg is None:
         return {**ligne, "generation": None, "fallback_reason": None, "model": None,
                 "controles": None}
@@ -292,6 +303,13 @@ def agreger(lignes: list[dict]) -> dict:
                     if x["brut"] and "refus_passerelle" in x["brut"])
     erreurs = Counter(x["brut"]["erreur"] for x in lignes if x["brut"] and "erreur" in x["brut"])
     durees = [x["duree_s"] for x in lignes]
+    echecs_b6 = [x for x in lignes if x["fallback_reason"] == "controle_echoue"]
+    par_controle = Counter(x.get("motif_rejet") for x in echecs_b6)
+    rejets_b6 = {
+        "n": len(echecs_b6),
+        "par_controle": {code: par_controle.get(code, 0) for code in MOTIFS_REJET},
+        "non_attribue": par_controle.get(None, 0),
+    }
     return {
         "n": n,
         "criteres": criteres,
@@ -306,6 +324,7 @@ def agreger(lignes: list[dict]) -> dict:
             "par_niveau": _repli_par(lignes, "niveau"),
             "par_type": _repli_par(lignes, "type"),
             "par_persona": _repli_par(lignes, "persona"),
+            "controle_echoue_par_controle": rejets_b6,
         },
         "sorties_brutes": {
             "recues": len(sorties),
@@ -374,8 +393,18 @@ def rapport_md(meta: dict, r: dict) -> str:
                 *[f"| {k} | {g['n']} | {g['replis']} | {_f(g['taux_repli'])} |"
                   for k, g in groupes.items()], ""]
 
+    rb = rp["controle_echoue_par_controle"]
+    if meta["nature"] == NATURE_DIAGNOSTIC:
+        tete = [f"# Diagnostic, hors critères — simulation B6 sur {r['n']} messages "
+                "(simulation_personas_v1)", "",
+                f"> **{NATURE_DIAGNOSTIC}** : essai sur les {r['n']} premiers messages du "
+                "plan. Ce rapport ne remplace pas la mesure pré-enregistrée et ne compte pour "
+                "aucun critère ; les verdicts ci-dessous sont indicatifs.", ""]
+    else:
+        tete = ["# Résultats — simulation B6 sur 200 messages (simulation_personas_v1)", ""]
     lignes = [
-        "# Résultats — simulation B6 sur 200 messages (simulation_personas_v1)", "",
+        *tete,
+        f"- **Nature** : {meta['nature']}",
         f"- **Date** : {meta['date']}",
         f"- **Commit** : `{meta['commit']['sha']}` (arbre propre : "
         f"{meta['commit']['arbre_propre']})",
@@ -403,6 +432,12 @@ def rapport_md(meta: dict, r: dict) -> str:
         f"{rp['n']} / {r['n']} ({_f(rp['taux'])}).", "",
         "| Motif | n | Taux |", "|---|---|---|",
         *[f"| {m} | {v['n']} | {_f(v['taux'])} |" for m, v in rp["par_motif"].items()],
+        "",
+        "### Replis `controle_echoue` : premier contrôle de B6 qui a rejeté la sortie", "",
+        f"Replis `controle_echoue` : {rb['n']}.", "",
+        "| Contrôle | n |", "|---|---|",
+        *[f"| {code} | {n} |" for code, n in rb["par_controle"].items()],
+        f"| non attribué | {rb['non_attribue']} |",
         "",
         *groupe("Par langue", rp["par_langue"]),
         *groupe("Par niveau", rp["par_niveau"]),
@@ -459,6 +494,7 @@ def main(argv: list[str] | None = None, *,
     lignes = [mesurer_message(e, par_id[e["persona"]], interroger) for e in entrees]
 
     meta = {
+        "nature": NATURE_DIAGNOSTIC if args.limite is not None else NATURE_MESURE,
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         "commit": commit(),
         "modele": _passerelle.MODELE_DEFAUT,
@@ -486,7 +522,7 @@ def main(argv: list[str] | None = None, *,
                                       encoding="utf-8", newline="\n")
     _fichier(out, ".md").write_text(rapport_md(meta, resultats), encoding="utf-8", newline="\n")
     c = resultats["criteres"]
-    print(f"{len(entrees)} messages : marqués {c['marques_100']['valeur']}/{len(entrees)} ; "
+    print(f"[{meta['nature']}] {len(entrees)} messages : marqués {c['marques_100']['valeur']}/{len(entrees)} ; "
           f"marques réelles {c['marque_reelle_0']['valeur']} ; catégories "
           f"{c['categorie_particuliere_0']['valeur']} ; collecte {c['collecte_0']['valeur']} ; "
           f"repli {resultats['repli']['n']}/{len(entrees)}")

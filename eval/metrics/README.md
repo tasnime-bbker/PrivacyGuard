@@ -66,7 +66,9 @@
   vraie passerelle : marquage avant et après `assembler()`, contrat I-12, marques
   réelles, catégories particulières, éléments de collecte, taux de repli par motif,
   durée par message, et comptes des sorties brutes du modèle attrapées par les
-  contrôles. Rapport sans aucun texte du modèle. Nécessite Ollama ; préchauffage hors
-  résultats ; refus d'écraser sans `--force` ; `--limite N` exige `--out`. Modèle
+  contrôles, avec, pour chaque repli `controle_echoue`, le code du premier contrôle de
+  B6 qui a rejeté la sortie (`MOTIFS_REJET`). Rapport sans aucun texte du modèle.
+  Nécessite Ollama ; préchauffage hors résultats ; refus d'écraser sans `--force` ;
+  `--limite N` exige `--out` et produit un diagnostic marqué « hors critères ». Modèle
   injectable (tests avec un faux modèle). La mesure unique suit le pré-enregistrement
   [`../reports/preenregistrement_simulation_v1.md`](../reports/preenregistrement_simulation_v1.md).

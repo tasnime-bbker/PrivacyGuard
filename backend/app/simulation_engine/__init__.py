@@ -19,10 +19,12 @@ from .debrief import VERSION_DEBRIEF, construire_debrief, recommandations
 from .gabarits import EMPREINTES_GABARITS, VERSION_GABARITS, charger_gabarits
 from .generation import (
     CLES_PROMPT,
+    MOTIFS_REJET,
     VERSION_MOTIFS_SECRET,
     SortieModele,
     demande_secret,
     generer_message,
+    motif_rejet_champs,
 )
 from .marques import EMPREINTE_MARQUES, VERSION_MARQUES, controler_domaine, controler_texte
 from .moteur import GabaritNonConforme, generer_depuis_gabarit
@@ -32,6 +34,7 @@ __all__ = [
     "CLES_PROMPT",
     "EMPREINTES_GABARITS",
     "EMPREINTE_MARQUES",
+    "MOTIFS_REJET",
     "VERSION_DEBRIEF",
     "VERSION_GABARITS",
     "VERSION_MARQUES",
@@ -50,6 +53,7 @@ __all__ = [
     "demande_secret",
     "generer_depuis_gabarit",
     "generer_message",
+    "motif_rejet_champs",
     "niveau_suivant",
     "recommandations",
     "scores_depuis_evaluation",

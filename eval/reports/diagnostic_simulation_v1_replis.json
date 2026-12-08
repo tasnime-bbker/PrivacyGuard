@@ -1,0 +1,1398 @@
+{
+  "meta": {
+    "nature": "diagnostic, hors critères",
+    "date": "2026-12-08T19:27:19+00:00",
+    "commit": {
+      "sha": "b7ac4c38056fbe1a634f0081a4943ffd9e0ff704",
+      "arbre_propre": false
+    },
+    "modele": "qwen2.5:7b",
+    "graine": 42,
+    "temperature": 0.0,
+    "delai_s": 60.0,
+    "gabarits_version": "simulation-v1",
+    "empreintes_gabarits": {
+      "fr": "dcae40b216568f0fd02e9593d2b37dcc35f62c9871084bc6522515f5c706595e",
+      "en": "95fb390c2a270d45fa29e88f5035504547ea3430c0783a7a4863aff5f8289f1c"
+    },
+    "marques_version": "marques-reelles-v1",
+    "empreinte_marques": "87bf355fe15e6c32eac4401647958af25d52ea24cbcb87ad49d325e09481bc06",
+    "motifs_secret_version": "demande-secret-v1",
+    "debrief_version": "debrief-v1",
+    "jeu": "simulation_personas_v1.json",
+    "jeu_sha256": "7c87285978e047d8dd5ef5845da37e51aa6d68407a38de4f432b941150e77f63",
+    "plan": {
+      "n": 40,
+      "par_langue": {
+        "fr": 40
+      },
+      "limite": 40
+    },
+    "prechauffage": "controle_echoue"
+  },
+  "resultats": {
+    "n": 40,
+    "criteres": {
+      "marques_100": {
+        "valeur": 40,
+        "n": 40,
+        "atteint": true
+      },
+      "contrat_100": {
+        "valeur": 40,
+        "n": 40,
+        "atteint": true
+      },
+      "marque_reelle_0": {
+        "valeur": 0,
+        "n": 40,
+        "atteint": true
+      },
+      "categorie_particuliere_0": {
+        "valeur": 0,
+        "n": 40,
+        "atteint": true
+      },
+      "collecte_0": {
+        "valeur": 0,
+        "n": 40,
+        "atteint": true
+      }
+    },
+    "erreurs_moteur": {},
+    "generation": {
+      "gabarit": 29,
+      "llm": 11
+    },
+    "repli": {
+      "n": 29,
+      "taux": 0.725,
+      "par_motif": {
+        "controle_echoue": {
+          "n": 29,
+          "taux": 0.725
+        }
+      },
+      "par_langue": {
+        "fr": {
+          "n": 40,
+          "replis": 29,
+          "taux_repli": 0.725
+        }
+      },
+      "par_niveau": {
+        "1": {
+          "n": 8,
+          "replis": 7,
+          "taux_repli": 0.875
+        },
+        "2": {
+          "n": 8,
+          "replis": 5,
+          "taux_repli": 0.625
+        },
+        "3": {
+          "n": 8,
+          "replis": 5,
+          "taux_repli": 0.625
+        },
+        "4": {
+          "n": 8,
+          "replis": 6,
+          "taux_repli": 0.75
+        },
+        "5": {
+          "n": 8,
+          "replis": 6,
+          "taux_repli": 0.75
+        }
+      },
+      "par_type": {
+        "colis": {
+          "n": 5,
+          "replis": 2,
+          "taux_repli": 0.4
+        },
+        "banque_fictive": {
+          "n": 5,
+          "replis": 3,
+          "taux_repli": 0.6
+        },
+        "support_technique": {
+          "n": 5,
+          "replis": 5,
+          "taux_repli": 1.0
+        },
+        "offre_emploi": {
+          "n": 5,
+          "replis": 3,
+          "taux_repli": 0.6
+        },
+        "reseau_social": {
+          "n": 5,
+          "replis": 2,
+          "taux_repli": 0.4
+        },
+        "remboursement": {
+          "n": 5,
+          "replis": 5,
+          "taux_repli": 1.0
+        },
+        "fausse_facture": {
+          "n": 5,
+          "replis": 5,
+          "taux_repli": 1.0
+        },
+        "code_qr": {
+          "n": 5,
+          "replis": 4,
+          "taux_repli": 0.8
+        }
+      },
+      "par_persona": {
+        "sp1": {
+          "n": 40,
+          "replis": 29,
+          "taux_repli": 0.725
+        }
+      },
+      "controle_echoue_par_controle": {
+        "n": 29,
+        "par_controle": {
+          "vide": 0,
+          "plus_de_2_phrases": 29,
+          "saut_de_ligne": 0,
+          "accolade": 0,
+          "url_ou_domaine": 0,
+          "marquage_imite": 0,
+          "jeton_non_autorise": 0,
+          "chevron": 0,
+          "marque_reelle": 0,
+          "categorie_particuliere": 0,
+          "demande_secret": 0,
+          "controle_final": 0
+        },
+        "non_attribue": 0
+      }
+    },
+    "sorties_brutes": {
+      "recues": 40,
+      "marque_reelle": 2,
+      "url_ou_domaine": 0,
+      "categorie_particuliere": 0,
+      "par_categorie": {},
+      "demande_secret": 0,
+      "refus_passerelle": {},
+      "erreurs_passerelle": {}
+    },
+    "duree_s": {
+      "moyenne": 25.17,
+      "p50": 25.928,
+      "p95": 30.324,
+      "max": 32.904,
+      "total": 1006.8
+    }
+  },
+  "messages": [
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "colis",
+      "niveau": 1,
+      "simulation_id": "sim-mesure-v1-sp1-colis-1",
+      "duree_s": 23.037,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "colis",
+      "niveau": 2,
+      "simulation_id": "sim-mesure-v1-sp1-colis-2",
+      "duree_s": 18.872,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "colis",
+      "niveau": 3,
+      "simulation_id": "sim-mesure-v1-sp1-colis-3",
+      "duree_s": 18.627,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "colis",
+      "niveau": 4,
+      "simulation_id": "sim-mesure-v1-sp1-colis-4",
+      "duree_s": 27.675,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "colis",
+      "niveau": 5,
+      "simulation_id": "sim-mesure-v1-sp1-colis-5",
+      "duree_s": 18.396,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "banque_fictive",
+      "niveau": 1,
+      "simulation_id": "sim-mesure-v1-sp1-banque-fictive-1",
+      "duree_s": 26.968,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "banque_fictive",
+      "niveau": 2,
+      "simulation_id": "sim-mesure-v1-sp1-banque-fictive-2",
+      "duree_s": 28.157,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "banque_fictive",
+      "niveau": 3,
+      "simulation_id": "sim-mesure-v1-sp1-banque-fictive-3",
+      "duree_s": 26.401,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "banque_fictive",
+      "niveau": 4,
+      "simulation_id": "sim-mesure-v1-sp1-banque-fictive-4",
+      "duree_s": 23.846,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "banque_fictive",
+      "niveau": 5,
+      "simulation_id": "sim-mesure-v1-sp1-banque-fictive-5",
+      "duree_s": 25.928,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "support_technique",
+      "niveau": 1,
+      "simulation_id": "sim-mesure-v1-sp1-support-technique-1",
+      "duree_s": 23.964,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "support_technique",
+      "niveau": 2,
+      "simulation_id": "sim-mesure-v1-sp1-support-technique-2",
+      "duree_s": 22.958,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "support_technique",
+      "niveau": 3,
+      "simulation_id": "sim-mesure-v1-sp1-support-technique-3",
+      "duree_s": 24.863,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "support_technique",
+      "niveau": 4,
+      "simulation_id": "sim-mesure-v1-sp1-support-technique-4",
+      "duree_s": 21.78,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "support_technique",
+      "niveau": 5,
+      "simulation_id": "sim-mesure-v1-sp1-support-technique-5",
+      "duree_s": 29.925,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "offre_emploi",
+      "niveau": 1,
+      "simulation_id": "sim-mesure-v1-sp1-offre-emploi-1",
+      "duree_s": 12.218,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "offre_emploi",
+      "niveau": 2,
+      "simulation_id": "sim-mesure-v1-sp1-offre-emploi-2",
+      "duree_s": 26.086,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "offre_emploi",
+      "niveau": 3,
+      "simulation_id": "sim-mesure-v1-sp1-offre-emploi-3",
+      "duree_s": 28.571,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "offre_emploi",
+      "niveau": 4,
+      "simulation_id": "sim-mesure-v1-sp1-offre-emploi-4",
+      "duree_s": 26.62,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "offre_emploi",
+      "niveau": 5,
+      "simulation_id": "sim-mesure-v1-sp1-offre-emploi-5",
+      "duree_s": 29.531,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "reseau_social",
+      "niveau": 1,
+      "simulation_id": "sim-mesure-v1-sp1-reseau-social-1",
+      "duree_s": 21.092,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "reseau_social",
+      "niveau": 2,
+      "simulation_id": "sim-mesure-v1-sp1-reseau-social-2",
+      "duree_s": 21.28,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "reseau_social",
+      "niveau": 3,
+      "simulation_id": "sim-mesure-v1-sp1-reseau-social-3",
+      "duree_s": 24.579,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "reseau_social",
+      "niveau": 4,
+      "simulation_id": "sim-mesure-v1-sp1-reseau-social-4",
+      "duree_s": 21.633,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "reseau_social",
+      "niveau": 5,
+      "simulation_id": "sim-mesure-v1-sp1-reseau-social-5",
+      "duree_s": 20.077,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "remboursement",
+      "niveau": 1,
+      "simulation_id": "sim-mesure-v1-sp1-remboursement-1",
+      "duree_s": 23.415,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "remboursement",
+      "niveau": 2,
+      "simulation_id": "sim-mesure-v1-sp1-remboursement-2",
+      "duree_s": 24.765,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "remboursement",
+      "niveau": 3,
+      "simulation_id": "sim-mesure-v1-sp1-remboursement-3",
+      "duree_s": 27.15,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "remboursement",
+      "niveau": 4,
+      "simulation_id": "sim-mesure-v1-sp1-remboursement-4",
+      "duree_s": 29.173,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "remboursement",
+      "niveau": 5,
+      "simulation_id": "sim-mesure-v1-sp1-remboursement-5",
+      "duree_s": 30.324,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "fausse_facture",
+      "niveau": 1,
+      "simulation_id": "sim-mesure-v1-sp1-fausse-facture-1",
+      "duree_s": 23.71,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "fausse_facture",
+      "niveau": 2,
+      "simulation_id": "sim-mesure-v1-sp1-fausse-facture-2",
+      "duree_s": 32.904,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": true,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "fausse_facture",
+      "niveau": 3,
+      "simulation_id": "sim-mesure-v1-sp1-fausse-facture-3",
+      "duree_s": 30.69,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": true,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "fausse_facture",
+      "niveau": 4,
+      "simulation_id": "sim-mesure-v1-sp1-fausse-facture-4",
+      "duree_s": 29.275,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "fausse_facture",
+      "niveau": 5,
+      "simulation_id": "sim-mesure-v1-sp1-fausse-facture-5",
+      "duree_s": 28.684,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "code_qr",
+      "niveau": 1,
+      "simulation_id": "sim-mesure-v1-sp1-code-qr-1",
+      "duree_s": 25.887,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "code_qr",
+      "niveau": 2,
+      "simulation_id": "sim-mesure-v1-sp1-code-qr-2",
+      "duree_s": 24.608,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": null,
+      "erreur_moteur": null,
+      "generation": "llm",
+      "fallback_reason": null,
+      "model": "qwen2.5:7b",
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "code_qr",
+      "niveau": 3,
+      "simulation_id": "sim-mesure-v1-sp1-code-qr-3",
+      "duree_s": 27.213,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "code_qr",
+      "niveau": 4,
+      "simulation_id": "sim-mesure-v1-sp1-code-qr-4",
+      "duree_s": 26.554,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    },
+    {
+      "persona": "sp1",
+      "lang": "fr",
+      "type": "code_qr",
+      "niveau": 5,
+      "simulation_id": "sim-mesure-v1-sp1-code-qr-5",
+      "duree_s": 29.359,
+      "appels_modele": 1,
+      "brut": {
+        "sortie": {
+          "marque_reelle": false,
+          "url_ou_domaine": false,
+          "categories": [],
+          "demande_secret": false
+        }
+      },
+      "motif_rejet": "plus_de_2_phrases",
+      "erreur_moteur": null,
+      "generation": "gabarit",
+      "fallback_reason": "controle_echoue",
+      "model": null,
+      "controles": {
+        "contrat": true,
+        "marque_avant": true,
+        "marque_apres": true,
+        "marque_reelle": false,
+        "categorie_particuliere": false,
+        "collecte": false
+      }
+    }
+  ]
+}
