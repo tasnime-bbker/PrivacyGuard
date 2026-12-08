@@ -11,7 +11,7 @@ import { AppShell, SelfCheckOnly } from "../components/AppShell";
 
 const tools = [
   { title: "Exposure self-check", description: "Review your public search results and social profiles.", href: "/check", icon: GlobeSearchRegular },
-  { title: "Message inspector", description: "Review sender details and links in suspicious messages.", href: "/tools#message-inspection", icon: MailRegular },
+  { title: "Message inspector", description: "Check links in suspicious messages for warning signs.", href: "/tools#message-inspection", icon: MailRegular },
   { title: "Password breach check", description: "See whether a password appears in known breaches.", href: "/tools#password-check", icon: LockClosedRegular },
 ];
 

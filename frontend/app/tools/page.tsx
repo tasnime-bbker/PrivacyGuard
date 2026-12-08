@@ -1,38 +1,157 @@
 "use client";
 
-import { useState } from "react";
-import { Button, Field, Input, MessageBar, Textarea } from "@fluentui/react-components";
-import { AppShell } from "../../components/AppShell";
+import { useState, type FormEvent } from "react";
+import { Button, Field, Input, MessageBar, MessageBarBody, Textarea } from "@fluentui/react-components";
+import { ArrowDownRegular } from "@fluentui/react-icons/svg/arrow-down";
+import { LockClosedRegular } from "@fluentui/react-icons/svg/lock-closed";
+import { MailRegular } from "@fluentui/react-icons/svg/mail";
+import { SearchRegular } from "@fluentui/react-icons/svg/search";
+import { ShieldCheckmarkRegular } from "@fluentui/react-icons/svg/shield-checkmark";
+import Link from "next/link";
+import { AppShell, useAccountStatus } from "../../components/AppShell";
+import styles from "./tools.module.css";
 
-type Inspection = { status: string; sender_domain: string; reply_domain: string; sender_flags: string[];
-  reported_authentication: Record<string, string>; links: { url: string; flags: string[]; reputation: string }[] };
+type Notice = { intent: "success" | "warning" | "error"; message: string };
+type Inspection = {
+  links: { host: string; url: string; flags: string[]; reputation: "known_domain" | "unknown" }[];
+};
 
-function encodeFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = () => resolve(String(reader.result).slice(String(reader.result).indexOf(",") + 1));
-    reader.readAsDataURL(file);
-  });
+const signalLabels: Record<string, string> = {
+  credentials_in_url: "Credentials in URL",
+  unencrypted_url: "Unencrypted HTTP",
+  invalid_host: "Invalid host",
+  internationalized_or_mixed_script_host: "Internationalized or mixed-script domain",
+  resembles_known_brand: "Resembles a known brand",
+};
+
+function signalLabel(flag: string) {
+  return signalLabels[flag] ?? flag.replaceAll("_", " ");
 }
 
-export default function ToolsPage() {
-  const [password, setPassword] = useState("");
-  const [passwordStatus, setPasswordStatus] = useState("");
+function InspectionResults({ result }: { result: Inspection }) {
+  return (
+    <section className={styles.report} aria-labelledby="inspection-results-title">
+      <div className={styles.reportHeading}>
+        <h3 id="inspection-results-title">Inspection results</h3>
+        <span>{result.links.length} {result.links.length === 1 ? "link" : "links"}</span>
+      </div>
+      {result.links.length === 0 ? (
+        <p className={styles.emptyResults}>No HTTP or HTTPS links found.</p>
+      ) : (
+        <ul className={styles.links} aria-label="Extracted links">
+          {result.links.map((link) => (
+            <li key={link.url}>
+              <div className={styles.linkHeading}>
+                <strong>{link.host || "Unrecognized host"}</strong>
+                <span>{link.reputation === "known_domain" ? "Known domain" : "Unknown domain"}</span>
+              </div>
+              <code>{link.url}</code>
+              {link.flags.length > 0 && (
+                <ul className={styles.signals} aria-label="Link signals">
+                  {link.flags.map((flag) => <li key={flag}>{signalLabel(flag)}</li>)}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function MessageInspector() {
+  const account = useAccountStatus();
+  const needsAccount = account?.enabled && (!account.signed_in || !account.verified);
   const [text, setText] = useState("");
-  const [file, setFile] = useState<File>();
   const [result, setResult] = useState<Inspection>();
   const [error, setError] = useState("");
   const [inspecting, setInspecting] = useState(false);
+  const canInspect = Boolean(text.trim());
 
-  async function checkPassword() {
-    setPasswordStatus("Checking…");
+  async function inspect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (needsAccount || inspecting || !canInspect) return;
+    setError("");
+    setResult(undefined);
+    setInspecting(true);
     try {
-      const bytes = new TextEncoder().encode(password);
-      setPassword("");
-      const hashed = new Uint8Array(await crypto.subtle.digest("SHA-1", bytes));
-      bytes.fill(0);
-      const hash = Array.from(hashed, (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+      const response = await fetch("/api/safe-inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "text", content: text }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message || "Could not inspect the message.");
+      setResult(data);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not inspect the message.");
+    } finally {
+      setInspecting(false);
+    }
+  }
+
+  return (
+    <section className={`${styles.card} tool-anchor`} id="message-inspection" aria-labelledby="message-inspection-title" tabIndex={-1}>
+      <header className={styles.cardHeading}>
+        <span className={styles.toolIcon}><MailRegular aria-hidden="true" /></span>
+        <div>
+          <h2 id="message-inspection-title">Message inspector</h2>
+          <p>Check links for warning signs like lookalike domains and unencrypted HTTP.</p>
+        </div>
+      </header>
+      <div className={styles.cardBody}>
+        <form className={styles.form} onSubmit={inspect} aria-busy={inspecting}>
+          <Field label="Message text">
+            <Textarea
+              className={styles.messageInput}
+              value={text}
+              onChange={(_, data) => setText(data.value)}
+              placeholder="Paste a message or a link"
+              resize="vertical"
+              disabled={inspecting}
+            />
+          </Field>
+
+          <div className={styles.actions}>
+            {needsAccount ? (
+              <Link className={styles.accountAction} href="/account">
+                {account.signed_in ? "Verify email to inspect" : "Sign in to inspect"}
+              </Link>
+            ) : (
+              <Button className={styles.primaryAction} icon={<SearchRegular />} appearance="primary"
+                type="submit" disabled={inspecting || !canInspect}>
+                {inspecting ? "Inspecting…" : "Inspect message"}
+              </Button>
+            )}
+            <span className={styles.inlineNote}><ShieldCheckmarkRegular aria-hidden="true" /> Links are inspected as text.</span>
+          </div>
+        </form>
+        {error && <MessageBar intent="error"><MessageBarBody>{error}</MessageBarBody></MessageBar>}
+        <div aria-live="polite">{result && <InspectionResults result={result} />}</div>
+      </div>
+    </section>
+  );
+}
+
+function PasswordBreachCheck() {
+  const [password, setPassword] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [notice, setNotice] = useState<Notice>();
+
+  async function checkPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!password || checking) return;
+    if (!window.isSecureContext || !window.crypto?.subtle) {
+      setNotice({ intent: "error", message: "Open PrivacyGuard over HTTPS or on localhost to check a password." });
+      return;
+    }
+    setChecking(true);
+    setNotice(undefined);
+    const bytes = new TextEncoder().encode(password);
+    setPassword("");
+    try {
+      const digest = await crypto.subtle.digest("SHA-1", bytes).finally(() => { bytes.fill(0); });
+      const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
       const response = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`, {
         headers: { "Add-Padding": "true" }, credentials: "omit", referrerPolicy: "no-referrer",
       });
@@ -40,50 +159,65 @@ export default function ToolsPage() {
       const match = (await response.text()).split(/\r?\n/).map((line) => line.split(":"))
         .find(([suffix]) => suffix === hash.slice(5));
       const count = Number(match?.[1] ?? 0);
-      setPasswordStatus(count > 0 ? `Found in ${count.toLocaleString()} breach entries.` : "No matches in Pwned Passwords.");
+      setNotice(count > 0
+        ? { intent: "warning", message: `Found in ${count.toLocaleString()} breach entries.` }
+        : { intent: "success", message: "No matches in Pwned Passwords." });
     } catch {
-      setPasswordStatus("The password check is unavailable.");
+      setNotice({ intent: "error", message: "The password check is unavailable." });
+    } finally {
+      setChecking(false);
     }
   }
 
-  async function inspect() {
-    setError(""); setResult(undefined); setInspecting(true);
-    try {
-      if (file && file.size > 5_000_000) throw new Error("Upload a file up to 5 MB.");
-      const extension = file?.name.split(".").pop()?.toLowerCase();
-      const kind = extension === "eml" || extension === "msg" ? extension : file ? "image" : "text";
-      const content = file ? await encodeFile(file) : text;
-      const response = await fetch("/api/safe-inspect", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, content }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error?.message || "Could not inspect the message.");
-      setResult(data);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not inspect the message."); }
-    finally { setInspecting(false); }
-  }
+  return (
+    <section className={`${styles.card} tool-anchor`} id="password-check" aria-labelledby="password-check-title" tabIndex={-1}>
+      <header className={styles.cardHeading}>
+        <span className={`${styles.toolIcon} ${styles.passwordIcon}`}><LockClosedRegular aria-hidden="true" /></span>
+        <div>
+          <h2 id="password-check-title">Password breach check</h2>
+          <p>See whether a password appears in known breaches.</p>
+        </div>
+      </header>
+      <div className={styles.cardBody}>
+        <form className={styles.form} onSubmit={checkPassword} aria-busy={checking}>
+          <Field label="Password">
+            <Input size="large" type="password" autoComplete="off" value={password}
+              onChange={(_, data) => setPassword(data.value)} disabled={checking} />
+          </Field>
+          <Button className={styles.passwordAction} icon={<LockClosedRegular />} appearance="outline"
+            type="submit" disabled={!password || checking}>
+            {checking ? "Checking…" : "Check password"}
+          </Button>
+        </form>
+        {notice && <MessageBar intent={notice.intent}><MessageBarBody>{notice.message}</MessageBarBody></MessageBar>}
+        <div className={styles.privacyNote}>
+          <ShieldCheckmarkRegular aria-hidden="true" />
+          <p>Your browser shares only a five-character prefix of the password hash with Pwned Passwords.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
 
-  return <AppShell><main><div className="page-grid"><section>
-    <h1 className="check-title">Security tools</h1>
-    <h2 className="tool-anchor" id="message-inspection">Inspect a message</h2>
-    <Field label="Paste text"><Textarea value={text} onChange={(_, data) => setText(data.value)} /></Field>
-    <Field label="Or upload an email or screenshot"><input type="file" accept=".eml,.msg,image/*" onChange={(event) => setFile(event.target.files?.[0])} /></Field>
-    <Button appearance="primary" disabled={inspecting || (!file && !text.trim())} onClick={() => void inspect()}>Inspect message</Button>
-    {error && <MessageBar intent="error">{error}</MessageBar>}
-    {result?.status === "decoder_unavailable" && <MessageBar intent="warning">This file decoder is unavailable. You can paste the text instead.</MessageBar>}
-    {result?.status === "complete" && <div className="ledger">
-      {result.sender_domain && <p>Sender domain {result.sender_domain}</p>}
-      {result.reply_domain && <p>Reply domain {result.reply_domain}</p>}
-      {result.sender_flags.map((flag) => <p key={flag}>{flag.replaceAll("_", " ")}</p>)}
-      {Object.entries(result.reported_authentication).map(([key, value]) => <p key={key}>{key.toUpperCase()} reported {value}</p>)}
-      {result.links.map((link) => <p key={link.url}><code>{link.url}</code> · {link.reputation.replaceAll("_", " ")}{link.flags.map((flag) => ` · ${flag.replaceAll("_", " ")}`)}</p>)}
-      {!result.links.length && <p>No web links found.</p>}
-    </div>}
-  </section><aside className="summary-panel" aria-labelledby="password-check">
-    <h2 className="tool-anchor" id="password-check">Check a password</h2>
-    <p>Your browser sends only the first five characters of the password hash to Pwned Passwords.</p>
-    <Field label="Password"><Input type="password" autoComplete="off" value={password} onChange={(_, data) => setPassword(data.value)} /></Field>
-    <Button disabled={!password || passwordStatus === "Checking…"} onClick={() => void checkPassword()}>Check password</Button>
-    {passwordStatus && <p role="status">{passwordStatus}</p>}
-  </aside></div></main></AppShell>;
+export default function ToolsPage() {
+  return (
+    <AppShell>
+      <main className={styles.main}>
+        <header className={styles.hero}>
+          <div>
+            <h1>Security tools</h1>
+            <p>Inspect a suspicious message or check if a password has been exposed.</p>
+          </div>
+          <nav className={styles.toolNav} aria-label="Security tools on this page">
+            <a href="#message-inspection"><MailRegular aria-hidden="true" /> Message inspector <ArrowDownRegular aria-hidden="true" /></a>
+            <a href="#password-check"><LockClosedRegular aria-hidden="true" /> Password breach check <ArrowDownRegular aria-hidden="true" /></a>
+          </nav>
+        </header>
+        <div className={styles.toolGrid}>
+          <MessageInspector />
+          <PasswordBreachCheck />
+        </div>
+      </main>
+    </AppShell>
+  );
 }
