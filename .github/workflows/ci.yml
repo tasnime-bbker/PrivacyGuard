@@ -109,7 +109,7 @@ jobs:
         run: ruff check .
       - name: Tests integration + risk (pytest)
         working-directory: backend
-        run: python -m pytest app/risk/tests app/integration/tests app/api_analyse/tests --ignore=app/integration/tests/test_chaine.py
+        run: python -m pytest app/risk/tests app/integration/tests app/api_analyse/tests app/contracts_models/tests --ignore=app/integration/tests/test_chaine.py
 
   # --------------------------------------------------------------- #
   # SAST — Semgrep (règles du registre, sans compte ni télémétrie).

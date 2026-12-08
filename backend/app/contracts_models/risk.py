@@ -16,7 +16,6 @@ Noms de champs en anglais, valeurs de codes et commentaires en français.
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
@@ -24,7 +23,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .models import _STRICT, _require_utc
-from .pii import contains_cleartext_pii
+from .pii import contains_cleartext_pii, is_canonical_uuid
 
 
 # --- Énumérations (listes FERMÉES) ------------------------------------------
@@ -159,13 +158,9 @@ def _no_cleartext(value: str, champ: str) -> str:
     return value
 
 
-# UUID canonique (identifiant de compte, utilisateur local nul compris). Le motif de
-# téléphone franchit les tirets et prendrait certains UUID pour un numéro.
-_UUID_RE = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
-
-
 def _opaque_user_id(value: str) -> str:
-    if _UUID_RE.fullmatch(value):
+    # UUID de compte accepté tel quel : voir `pii.UUID_RE`.
+    if is_canonical_uuid(value):
         return value
     return _no_cleartext(value, "user_id")
 

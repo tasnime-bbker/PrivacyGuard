@@ -34,7 +34,7 @@ from pydantic.json_schema import models_json_schema
 
 from .fraud import RecommendationCode
 from .models import _STRICT, _require_utc
-from .pii import contains_cleartext_pii
+from .pii import contains_cleartext_pii, is_canonical_uuid
 
 SIMULATION_HEADER = "X-PrivacyGuard-Simulation"
 TRAINING_LINK_PLACEHOLDER = "{lien_entrainement}"
@@ -196,7 +196,7 @@ class SimulationMessage(BaseModel):
     @field_validator("user_id")
     @classmethod
     def _opaque_user(cls, value: str) -> str:
-        if contains_cleartext_pii(value):
+        if not is_canonical_uuid(value) and contains_cleartext_pii(value):
             raise ValueError("user_id contient une donnée en clair : refusé")
         return value
 

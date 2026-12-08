@@ -1,30 +1,32 @@
-"""Routes de l'espace d'analyse (`/api/analyse/...`).
+"""Routes de l'espace d'analyse : `/api/analyse/...`, plus les routeurs de
+l'entraînement (`simulation`), de la vérification de message (`fraude`) et des mesures
+(`evaluations`). `main.py` n'a qu'un routeur à inclure : `router`.
 
-Les erreurs suivent la forme de A : `{"error": {"code", "message"}}`. Elles sont rendues
-en `JSONResponse` (et non levées) : le gestionnaire de A transforme tout 409 levé en
-`CHECK_STOPPED`, ce qui ferait perdre le code.
+Les erreurs suivent la forme de A (voir `erreurs.py`).
 """
 
 from __future__ import annotations
 
-import threading
-from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
+from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.contracts_models import FindingStatus, RiskAssessment
 from app.er import DecisionEr, ReponseUtilisateur
 
+from . import evaluations, fraude, simulation
 from .chaine import ResultatAnalyse, appliquer_journal
-from .cles import CleManquante, Cles, charger_cles
-from .decisions import JournalAnalyse
-from .etat import Analyse, EtatAnalyse, RegistreAnalyses
-from .masquage import masquage_disponible as _masquage_disponible
+from .dependances import (
+    Services,
+    ServicesAnalyse,
+    cles_ou_erreur,
+    obtenir_services,
+    session_et_analyse,
+)
+from .erreurs import erreur
+from .etat import Analyse, EtatAnalyse
 from .profil import identifiants_session
 from .recalcul import (
     changer_statut,
@@ -37,44 +39,12 @@ from .recalcul import (
 from .travailleur import entree_travailleur
 from .vues import vue_etat, vue_fiche, vue_risque, vue_trouvaille
 
+__all__ = ["ServicesAnalyse", "obtenir_services", "router"]
+
 router = APIRouter()
-
-
-@dataclass
-class ServicesAnalyse:
-    registre: RegistreAnalyses
-    sessions: Any            # AccesSessionsA ou un double
-    lanceur: Any             # LanceurSousProcessus ou un double
-    journal: JournalAnalyse
-    cles: Callable[[], Cles]
-    horloge: Callable[[], datetime]
-    masquage_disponible: Callable[[], bool]
-
-
-_services: ServicesAnalyse | None = None
-_verrou_services = threading.Lock()
-
-
-def obtenir_services() -> ServicesAnalyse:
-    """Services réels, construits au premier appel (remplacés dans les tests)."""
-    global _services
-    with _verrou_services:
-        if _services is None:
-            from app.services.scan_jobs import state_directory
-
-            from .lanceur import LanceurSousProcessus
-            from .sessions_a import AccesSessionsA
-
-            _services = ServicesAnalyse(
-                registre=RegistreAnalyses(), sessions=AccesSessionsA(),
-                lanceur=LanceurSousProcessus(),
-                journal=JournalAnalyse(state_directory() / "analyse" / "decisions.jsonl"),
-                cles=charger_cles, horloge=lambda: datetime.now(UTC),
-                masquage_disponible=_masquage_disponible)
-        return _services
-
-
-Services = Annotated[ServicesAnalyse, Depends(obtenir_services)]
+router.include_router(simulation.router)
+router.include_router(fraude.router)
+router.include_router(evaluations.router)
 
 MESSAGES = {
     "SESSION_ABSENTE": "Session de collecte introuvable.",
@@ -91,24 +61,12 @@ STATUTS = {"SESSION_ABSENTE": 404, "TROUVAILLE_INCONNUE": 404, "ACTION_INCONNUE"
            "MASQUAGE_INDISPONIBLE": 503, "CLES_MANQUANTES": 503}
 
 
-def _erreur(code: str, message: str | None = None) -> JSONResponse:
-    return JSONResponse(status_code=STATUTS.get(code, 409),
-                        content={"error": {"code": code, "message": message or MESSAGES[code]}})
+def _erreur(code: str) -> JSONResponse:
+    return erreur(STATUTS.get(code, 409), code, MESSAGES[code])
 
 
-def _cles(services: ServicesAnalyse) -> Cles | JSONResponse:
-    try:
-        return services.cles()
-    except CleManquante as manque:
-        return _erreur("CLES_MANQUANTES",
-                       f"Variable {manque.variable} absente ou invalide : voir .env.example.")
-
-
-def _session(services: ServicesAnalyse, session_id: str):
-    """(session, analyse). L'analyse d'une session effacée par A est effacée ici."""
-    analyse = services.registre.lire(session_id, session_existe=services.sessions.existe)
-    session = services.sessions.session(session_id)
-    return session, (analyse if session is not None else None)
+_cles = cles_ou_erreur
+_session = session_et_analyse
 
 
 def _analyse_terminee(services: ServicesAnalyse, session_id: str) -> Analyse | JSONResponse:

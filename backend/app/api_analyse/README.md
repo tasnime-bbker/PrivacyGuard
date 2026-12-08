@@ -42,13 +42,56 @@ Un attribut seulement collecté ne devient jamais un identifiant.
 | POST | `/api/analyse/{session}/risque/simuler` | `{"rangs": [...]}` : score si ces actions étaient faites, rien n'est enregistré. |
 | POST | `/api/analyse/{session}/actions/{rang}/fait` | Marque une action comme faite ; recalcule. |
 
+| POST | `/api/simulation/{session}/message` | `{"lang", "autorises"}` : message d'entraînement en aperçu, avec le niveau courant. |
+| POST | `/api/simulation/{session}/{simulation}/resultat` | `{"issue", "indices"?}` : débrief et nouveau niveau. |
+| GET | `/api/simulation/{session}/historique` | Niveau, résultats passés et état de l'accès (`acces`). |
+| POST | `/api/fraude/analyse` | `{"texte", "lang", "session_id"?}` : verdict `FraudVerdict`. |
+| GET | `/api/evaluations` | Mesures enregistrées, critère par critère. |
+| GET | `/api/evaluations/{rapport}` | Texte du rapport (`.md`) d'une mesure du registre. |
+
+`main.py` n'a qu'un routeur à inclure : `app.api_analyse.routes.router` (il contient
+les routeurs de la simulation, de la fraude et des mesures).
+
 Aucune réponse ne contient de valeur en clair, d'URL ni de référence HMAC
 (`identifier_ref`). Un domaine qui ressemble à une donnée personnelle devient
 `site_non_classe`.
 
+### Entraînement
+
+- **Aperçu seulement** : B produit le message (jetons `<USER_…>`, jamais une valeur) et
+  l'affiche dans l'application. Aucun message n'est envoyé d'ici. L'envoi, le
+  remplacement des jetons (`assembler`) et la page du lien relèvent de C.
+- **Accès** : en local (`AUTH_ENABLED=false`), l'aperçu est permis. Avec
+  l'authentification, il faut l'âge vérifié (A, `age_verified`) **et** le consentement
+  (C). Tant que C n'a pas branché le sien (`ServicesSimulation.consentement`), la réponse
+  est 403 `CONSENTEMENT_ABSENT`.
+- **Personnalisation** : la fiche masquée (trouvailles confirmées) et les attributs que
+  l'utilisateur coche (`autorises`). Sans fiche, le message reste générique.
+- **Niveau** : commence à 1 et suit `niveau_suivant`. Il ne baisse jamais en silence :
+  sans scénario possible au niveau courant, la réponse est 409 `AUCUN_SCENARIO`.
+- **Modèle** : il n'écrit que l'objet et une accroche ; sinon, le message vient du
+  gabarit (`generation: "gabarit"`).
+- L'état (niveau, résultats) vit en mémoire et disparaît avec la session de A.
+
+### Vérifier un message
+
+- Refusé (503) si le masquage n'est pas installé : aucun texte ne part vers le modèle.
+- Avec `session_id`, les identifiants de l'utilisateur deviennent des jetons et les
+  trouvailles confirmées indiquent la source probable (`exposure`). Sans session,
+  l'analyse marche quand même.
+- Le texte n'est ni gardé ni journalisé. Limite : 20 000 caractères.
+
+### Mesures
+
+Registre fermé dans `evaluations.py` : pour chaque rapport, le fichier et les critères
+(chemin dans le JSON, comparaison, objectif). Les objectifs viennent du cahier des
+charges ou du pré-enregistrement de la mesure ; un critère « publié sans cible » a
+`objectif: null`. Le détail `cas` / `messages` des rapports ne sort jamais. Un test
+vérifie que chaque critère se lit dans les vrais rapports du dépôt.
+
 ## Codes d'erreur
 
-Forme commune à A : `{"error": {"code": "...", "message": "..."}}`.
+Forme commune à A : `{"error": {"code": "...", "message": "..."}}` (voir `erreurs.py`).
 
 | Code | HTTP | Cas |
 |---|---|---|
@@ -62,6 +105,14 @@ Forme commune à A : `{"error": {"code": "...", "message": "..."}}`.
 | `AUCUNE_CONFIRMATION` | 409 | Aucune trouvaille confirmée : pas de fiche. |
 | `MASQUAGE_INDISPONIBLE` | 503 | Presidio, spaCy ou leurs modèles sont absents : rien n'est lancé. |
 | `CLES_MANQUANTES` | 503 | Clé absente ou invalide ; le message nomme la variable. |
+| `AGE_NON_VERIFIE` | 403 | Entraînement, authentification active, âge non vérifié. |
+| `CONSENTEMENT_ABSENT` | 403 | Entraînement, authentification active, sans consentement (C). |
+| `AUCUN_SCENARIO` | 409 | Aucun scénario au niveau courant avec les attributs cochés. |
+| `SIMULATION_INCONNUE` | 404 | Identifiant de simulation inconnu. |
+| `DEJA_REPONDU` | 409 | La simulation a déjà une réponse. |
+| `INDICES_INVALIDES` | 422 | Une case cochée ne correspond à aucun indice du message. |
+| `RAPPORT_INCONNU` | 404 | Rapport hors du registre. |
+| `RAPPORT_ABSENT` | 404 | Rapport du registre dont le texte manque. |
 
 Codes possibles dans `/etat` → `erreur` : `MASQUAGE_INDISPONIBLE`, `DELAI_DEPASSE`,
 `ANALYSE_ECHOUEE`, `RECALCUL_ECHOUE`.
