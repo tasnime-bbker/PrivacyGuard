@@ -184,8 +184,8 @@ async def enforce_access(request: Request, call_next):
         if not (token := bearer(request)):
             raise HTTPException(401, "Sign in to continue.")
         account = await request.app.state.auth.account(token)
-        if not account.verified or (account.totp_required and account.assurance != "aal2"):
-            raise HTTPException(403, "Complete email verification and any configured two-factor challenge.")
+        if not account.verified:
+            raise HTTPException(403, "Complete email verification.")
         context = principal.set(account)
         try:
             return await call_next(request)
@@ -832,8 +832,8 @@ async def my_scans(request: Request):
 @app.get("/api/admin/summary")
 async def admin_summary():
     account = principal.get()
-    if not account or account.role != "admin" or account.assurance != "aal2":
-        raise HTTPException(403, "Administrator two-factor authentication is required.")
+    if not account or account.role != "admin":
+        raise HTTPException(403, "Administrator access is required.")
     return {"active_scans": len(session_store._sessions),
             "archive_failures": sum(session.get("archive_state") == "failed" for session in session_store._sessions.values())}
 

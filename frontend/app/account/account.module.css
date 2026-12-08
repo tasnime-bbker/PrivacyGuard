@@ -1,0 +1,325 @@
+.main {
+  width: min(1050px, calc(100% - 48px));
+  padding: clamp(32px, 6vw, 76px) 0 56px;
+}
+
+.accessLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  grid-template-areas: "toolkit form";
+  min-height: 560px;
+  border: 2px solid var(--ink);
+  background: #fcfaf3;
+  box-shadow: 7px 7px 0 var(--blue);
+}
+
+.formPanel {
+  grid-area: form;
+  display: grid;
+  align-items: center;
+  padding: clamp(28px, 5vw, 56px) clamp(25px, 5vw, 62px);
+}
+
+.formContent {
+  display: grid;
+  gap: 18px;
+  width: min(100%, 420px);
+  margin-inline: auto;
+}
+
+.modeSelector {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #d8d2c3;
+  background: var(--canvas);
+}
+
+.modeSelector button {
+  min-height: 40px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #56574f;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.modeSelector button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: #fffdf7;
+  color: var(--ink);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.modeSelector button:hover:enabled {
+  color: var(--ink);
+}
+
+.formHeading h1,
+.toolkit h2 {
+  margin: 0;
+  font-family: "Arial Narrow", "Segoe UI", sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.formHeading h1 {
+  font-size: clamp(32px, 4.5vw, 46px);
+}
+
+.formHeading p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.formContent .googleButton {
+  min-height: 48px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: #fffdf7;
+  color: var(--ink);
+}
+
+.formContent .googleButton:hover:enabled {
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.divider {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.divider::before,
+.divider::after {
+  height: 1px;
+  background: #d8d2c3;
+  content: "";
+}
+
+.form,
+.field {
+  display: grid;
+  min-width: 0;
+}
+
+.form {
+  gap: 18px;
+}
+
+.field {
+  gap: 6px;
+}
+
+.field label {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #868378;
+  border-radius: 0;
+  background: #fffdf7;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.fieldHint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.passwordInput {
+  position: relative;
+}
+
+.passwordInput input {
+  padding-inline-end: 68px;
+}
+
+.passwordToggle {
+  position: absolute;
+  inset: 5px 5px 5px auto;
+  min-width: 54px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: #183bab;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passwordToggle:hover:enabled {
+  background: var(--canvas);
+}
+
+.form .submit {
+  min-height: 48px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--blue);
+  color: #fff;
+}
+
+.form .submit:hover:enabled {
+  background: var(--ink);
+  color: #fff;
+}
+
+.formContent button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.accountLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.textButton {
+  justify-self: start;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #183bab;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.formContent :is(button, input):focus-visible,
+.toolkitLink:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.toolkit {
+  grid-area: toolkit;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 34px;
+  padding: clamp(28px, 4.5vw, 52px);
+  border-inline-end: 2px solid var(--ink);
+  background:
+    linear-gradient(150deg, transparent 45%, rgb(36 87 255 / 22%)),
+    var(--ink);
+  color: #fcfaf3;
+}
+
+.toolkitMark {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  margin-bottom: 25px;
+  place-items: center;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 31px;
+  box-shadow: 4px 4px 0 var(--blue);
+}
+
+.toolkit h2 {
+  max-width: 12ch;
+  font-size: clamp(34px, 4.45vw, 50px);
+}
+
+.toolkitList {
+  display: grid;
+  gap: 0;
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toolkitList li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-top: 1px solid rgb(252 250 243 / 22%);
+}
+
+.toolkitList svg,
+.toolkitLink svg {
+  flex-shrink: 0;
+  color: var(--lime);
+  font-size: 20px;
+}
+
+.toolkitLink {
+  display: inline-flex;
+  align-self: start;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  color: #fcfaf3;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.toolkitLink:hover {
+  color: var(--lime);
+}
+
+@media (max-width: 760px) {
+  .main {
+    width: min(520px, calc(100% - 32px));
+    padding: 24px 0 32px;
+  }
+
+  .accessLayout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "form" "toolkit";
+    min-height: 0;
+    box-shadow: 4px 4px 0 var(--blue);
+  }
+
+  .toolkit {
+    gap: 18px;
+    border-top: 2px solid var(--ink);
+    border-inline-end: 0;
+  }
+
+  .toolkitMark {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 16px;
+    font-size: 25px;
+  }
+
+  .toolkit h2 {
+    max-width: none;
+    font-size: 29px;
+  }
+
+  .toolkitList {
+    margin-top: 16px;
+  }
+}
