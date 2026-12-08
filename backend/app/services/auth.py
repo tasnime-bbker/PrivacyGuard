@@ -20,6 +20,8 @@ from pydantic import BaseModel, EmailStr, Field
 
 ACCESS = "pg_access"
 REFRESH = "pg_refresh"
+EMAIL_VERIFIER = "pg_email_verifier"
+EMAIL_CALLBACK = "/api/auth/email/callback"
 GOOGLE_VERIFIER = "pg_google_verifier"
 GOOGLE_CALLBACK = "/api/auth/google/callback"
 router = APIRouter(prefix="/api/auth")
@@ -104,7 +106,7 @@ class SupabaseAuth:
         self.url = os.getenv("SUPABASE_URL", "").rstrip("/")
         self.key = os.getenv("SUPABASE_ANON_KEY", "")
 
-    async def call(self, method, route, *, token=None, body=None, admin=False):
+    async def call(self, method, route, *, token=None, body=None, admin=False, params=None):
         parsed = urlsplit(self.url)
         key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "") if admin else self.key
         if not key or parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.query or parsed.fragment:
@@ -116,7 +118,7 @@ class SupabaseAuth:
             headers["Authorization"] = f"Bearer {token}"
         try:
             async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
-                response = await client.request(method, f"{self.url}/auth/v1{route}", headers=headers, json=body)
+                response = await client.request(method, f"{self.url}/auth/v1{route}", headers=headers, json=body, params=params)
         except httpx.RequestError as error:
             if route == "/signup":
                 logger.warning("Supabase signup connection failed (%s).", type(error).__name__)
@@ -168,9 +170,9 @@ def set_session(response, session):
     response.set_cookie(REFRESH, session["refresh_token"], max_age=7 * 24 * 3600, **options)
 
 
-def _oauth_origin() -> str:
+def _auth_origin() -> str:
     origin = os.getenv("APP_ORIGIN", "http://127.0.0.1:3000").rstrip("/")
-    error = "Set APP_ORIGIN to the address of PrivacyGuard before using Google sign-in."
+    error = "Set APP_ORIGIN to the address of PrivacyGuard."
     try:
         parsed = urlsplit(origin)
     except ValueError:
@@ -180,6 +182,19 @@ def _oauth_origin() -> str:
             or (parsed.scheme != "https" and not (parsed.scheme == "http" and loopback))):
         raise HTTPException(503, error)
     return origin
+
+
+def _pkce_pair() -> tuple[str, str]:
+    verifier = secrets.token_urlsafe(32)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode("ascii").rstrip("=")
+    return verifier, challenge
+
+
+def _account_redirect(origin: str, query: str = "") -> RedirectResponse:
+    return RedirectResponse(
+        f"{origin}/account{query}", status_code=303,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
 
 
 async def _google_enabled(auth: SupabaseAuth) -> bool:
@@ -204,12 +219,18 @@ class Recovery(Code):
 
 
 @router.get("/status")
-async def status(request: Request):
+async def status(request: Request, response: Response):
     if not auth_enabled():
         return {"enabled": False}
     if not (token := bearer(request)):
         return {"enabled": True, "signed_in": False}
-    account = await request.app.state.auth.account(token)
+    try:
+        account = await request.app.state.auth.account(token)
+    except HTTPException as error:
+        if error.status_code != 401 or request.headers.get("authorization"):
+            raise
+        response.delete_cookie(ACCESS)
+        return {"enabled": True, "signed_in": False}
     return {"enabled": True, "signed_in": True, "verified": account.verified, "email": account.email,
             "role": account.role, "age_verified": account.age_verified}
 
@@ -222,12 +243,11 @@ async def providers(request: Request):
 @router.post("/google/start")
 async def start_google(request: Request, response: Response):
     auth = provider(request)
-    origin = _oauth_origin()
+    origin = _auth_origin()
     if not await _google_enabled(auth):
         raise HTTPException(503, "Enable the Google provider in Supabase to sign in with Google.")
 
-    verifier = secrets.token_urlsafe(32)
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode("ascii").rstrip("=")
+    verifier, challenge = _pkce_pair()
     query = urlencode({
         "provider": "google",
         "redirect_to": f"{origin}{GOOGLE_CALLBACK}",
@@ -245,17 +265,15 @@ async def start_google(request: Request, response: Response):
 @router.get("/google/callback")
 async def finish_google(request: Request, code: str | None = None):
     auth = provider(request)
-    origin = _oauth_origin()
-    account_url = f"{origin}/account"
-    headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
-    failed = RedirectResponse(f"{account_url}?google=failed", status_code=303, headers=headers)
+    origin = _auth_origin()
+    failed = _account_redirect(origin, "?google=failed")
     verifier = request.cookies.get(GOOGLE_VERIFIER)
     if not code or not verifier:
         return failed
 
     try:
         session = await auth.call("POST", "/token?grant_type=pkce", body={"auth_code": code, "code_verifier": verifier})
-        response = RedirectResponse(account_url, status_code=303, headers=headers)
+        response = _account_redirect(origin)
         set_session(response, session)
     except HTTPException:
         return failed
@@ -264,9 +282,48 @@ async def finish_google(request: Request, code: str | None = None):
 
 
 @router.post("/signup")
-async def signup(request: Request, payload: Credentials):
-    await provider(request).call("POST", "/signup", body=payload.model_dump())
+async def signup(request: Request, response: Response, payload: Credentials):
+    auth = provider(request)
+    origin = _auth_origin()
+    verifier, challenge = _pkce_pair()
+    result = await auth.call(
+        "POST", "/signup",
+        body={**payload.model_dump(), "code_challenge": challenge, "code_challenge_method": "s256"},
+        params={"redirect_to": f"{origin}{EMAIL_CALLBACK}"},
+    )
+    response.headers["Cache-Control"] = "no-store"
+    if "access_token" in result:
+        set_session(response, result)
+        response.delete_cookie(EMAIL_VERIFIER, path=EMAIL_CALLBACK, secure=origin.startswith("https://"), httponly=True)
+        return {"verification_required": False}
+
+    response.set_cookie(
+        EMAIL_VERIFIER, verifier, max_age=3600, httponly=True, secure=origin.startswith("https://"),
+        samesite="lax", path=EMAIL_CALLBACK,
+    )
     return {"verification_required": True}
+
+
+@router.get("/email/callback")
+async def finish_email_confirmation(request: Request, code: str | None = None):
+    auth = provider(request)
+    origin = _auth_origin()
+    if not code:
+        return _account_redirect(origin, "?confirmation=failed")
+    verifier = request.cookies.get(EMAIL_VERIFIER)
+    if not verifier:
+        return _account_redirect(origin, "?confirmation=signin")
+
+    response = _account_redirect(origin)
+    try:
+        session = await auth.call("POST", "/token?grant_type=pkce", body={"auth_code": code, "code_verifier": verifier})
+        set_session(response, session)
+    except HTTPException:
+        # Supabase confirms the address before redirecting here. An expired or mismatched
+        # browser verifier can prevent session creation, so the user can sign in.
+        return _account_redirect(origin, "?confirmation=signin")
+    response.delete_cookie(EMAIL_VERIFIER, path=EMAIL_CALLBACK, secure=origin.startswith("https://"), httponly=True)
+    return response
 
 
 @router.post("/verify-email")

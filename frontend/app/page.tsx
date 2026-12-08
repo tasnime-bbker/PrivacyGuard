@@ -7,11 +7,11 @@ import { LockClosedRegular } from "@fluentui/react-icons/svg/lock-closed";
 import { MailRegular } from "@fluentui/react-icons/svg/mail";
 import { PuzzlePieceRegular } from "@fluentui/react-icons/svg/puzzle-piece";
 import { ShieldCheckmarkRegular } from "@fluentui/react-icons/svg/shield-checkmark";
-import { AppShell } from "../components/AppShell";
+import { AppShell, SelfCheckOnly } from "../components/AppShell";
 
 const tools = [
   { title: "Exposure self-check", description: "Review your public search results and social profiles.", href: "/check", icon: GlobeSearchRegular },
-  { title: "Message inspector", description: "Review sender details and links in suspicious messages.", href: "/tools#message-inspection", icon: MailRegular },
+  { title: "Message inspector", description: "Check links in suspicious messages for warning signs.", href: "/tools#message-inspection", icon: MailRegular },
   { title: "Password breach check", description: "See whether a password appears in known breaches.", href: "/tools#password-check", icon: LockClosedRegular },
 ];
 
@@ -37,15 +37,16 @@ export default function LandingPage() {
           <nav className="toolkit-panel" id="toolkit" aria-labelledby="tools-heading" tabIndex={-1}>
             <h2 id="tools-heading">Available tools</h2>
             <ul>
-              {tools.map(({ title, description, href, icon: Icon }) => (
-                <li key={href}>
+              {tools.map(({ title, description, href, icon: Icon }) => {
+                const item = <li key={href}>
                   <Link className="toolkit-tool" href={href}>
                     <span className="toolkit-tool-icon"><Icon aria-hidden="true" /></span>
                     <span className="toolkit-tool-copy"><strong>{title}</strong><span>{description}</span></span>
                     <ArrowRightRegular className="toolkit-tool-arrow" aria-hidden="true" />
                   </Link>
-                </li>
-              ))}
+                </li>;
+                return href === "/check" ? <SelfCheckOnly key={href}>{item}</SelfCheckOnly> : item;
+              })}
             </ul>
           </nav>
         </section>

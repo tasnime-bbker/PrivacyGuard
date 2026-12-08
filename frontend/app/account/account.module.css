@@ -60,6 +60,7 @@
 }
 
 .formHeading h1,
+.dashboardIntro h1,
 .toolkit h2 {
   margin: 0;
   font-family: "Arial Narrow", "Segoe UI", sans-serif;
@@ -288,7 +289,257 @@
   color: var(--lime);
 }
 
+.dashboard {
+  display: grid;
+  width: min(1120px, calc(100% - 48px));
+  gap: 24px;
+  padding: clamp(28px, 5vw, 64px) 0 52px;
+}
+
+.dashboardHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 65px);
+  padding: clamp(24px, 4vw, 44px);
+  border: 2px solid var(--ink);
+  background: linear-gradient(150deg, transparent 40%, rgb(36 87 255 / 22%)), var(--ink);
+  color: #fcfaf3;
+  box-shadow: 6px 6px 0 var(--blue);
+}
+
+.dashboardIntro h1 {
+  font-size: clamp(38px, 5.5vw, 65px);
+}
+
+.dashboardIntro p {
+  max-width: 370px;
+  margin: 14px 0 22px;
+  color: #e8e3d6;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.dashboardAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  padding: 10px 14px;
+  border: 1px solid var(--lime);
+  background: var(--lime);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dashboardAction:hover {
+  background: #fcfaf3;
+  border-color: #fcfaf3;
+}
+
+.dashboardAction:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+
+.accountDetails,
+.dashboardPanel {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 27px);
+  background: #fcfaf3;
+  color: var(--ink);
+}
+
+.accountDetails {
+  border: 1px solid #fcfaf3;
+}
+
+.panelHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.panelHeading h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+.accountFacts,
+.adminCounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 20px;
+  margin: 18px 0 0;
+}
+
+.accountFacts > div,
+.adminCounts > div {
+  padding-top: 13px;
+  border-top: 1px solid #d8d2c3;
+}
+
+.accountEmail {
+  grid-column: 1 / -1;
+}
+
+.accountFacts dt,
+.adminCounts dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.accountFacts dd,
+.adminCounts dd {
+  margin: 5px 0 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.accountState {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.accountState::before {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: #ad680e;
+  content: "";
+}
+
+.accountState[data-verified="true"]::before {
+  background: #397124;
+}
+
+.dashboardPanels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.dashboardPanel {
+  border: 1px solid var(--ink);
+}
+
+.archiveNotice {
+  margin: 18px 0 0;
+  padding: 18px;
+  border: 1px solid #d8d2c3;
+  background: var(--surface);
+  line-height: 1.45;
+}
+
+.archiveNotice p,
+.accountData p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.accountRows {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+}
+
+.accountRows > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px 16px;
+  min-height: 58px;
+  padding: 11px 0;
+  border-top: 1px solid #d8d2c3;
+}
+
+.rowDetails {
+  display: grid;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.rowMeta {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.archiveState {
+  text-transform: capitalize;
+}
+
+.accountLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: #183bab;
+  font-size: 14px;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.accountLink:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.accountLink svg {
+  flex-shrink: 0;
+}
+
+.accountData,
+.scheduleActions {
+  margin-top: 13px;
+}
+
+.deleteData {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid #d8d2c3;
+}
+
+.deleteData .deleteButton {
+  min-height: 42px;
+  padding-inline: 5px;
+  color: #9e2723;
+}
+
+.deleteData .deleteButton:hover:enabled {
+  color: #821e1b;
+}
+
+.adminCounts dd {
+  font-size: 26px;
+}
+
 @media (max-width: 760px) {
+  .dashboard {
+    width: min(520px, calc(100% - 32px));
+    gap: 18px;
+    padding: 24px 0 32px;
+  }
+
+  .dashboardHero,
+  .dashboardPanels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboardHero {
+    box-shadow: 4px 4px 0 var(--blue);
+  }
+
   .main {
     width: min(520px, calc(100% - 32px));
     padding: 24px 0 32px;

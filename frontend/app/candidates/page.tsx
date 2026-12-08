@@ -10,6 +10,10 @@ import { CheckStoppedError } from "../../src/api/client";
 import type { Candidate } from "../../src/api/types";
 
 export default function CandidatesPage() {
+  return <AppShell requireSignIn><Candidates /></AppShell>;
+}
+
+function Candidates() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [scraperPlatforms, setScraperPlatforms] = useState<string[]>([]);
@@ -41,7 +45,7 @@ export default function CandidatesPage() {
       }
     } catch (reason) {
       if (reason instanceof CheckStoppedError) markStopRequested();
-      else if (!stopRequestedRef.current) setError(reason instanceof Error && reason.message === "error" ? "error" : "Profile discovery could not be completed.");
+      else if (!stopRequestedRef.current) setError(reason instanceof Error && reason.message ? reason.message : "Profile discovery could not be completed.");
     } finally {
       setLoading(false);
     }
@@ -95,8 +99,7 @@ export default function CandidatesPage() {
   );
 
   return (
-    <AppShell>
-      <main>
+    <main>
         <p className="landing-kicker">PERSONAL REVIEW / ACCOUNT MATCHES</p>
         <Text size={900} weight="semibold" block style={{ fontFamily: "Arial Narrow, Segoe UI", textTransform: "uppercase" }}>Confirm your accounts</Text>
         <p className="check-intro">Review possible matches and confirm your profiles. You can check activity on Facebook, Instagram, and LinkedIn.</p>
@@ -163,7 +166,6 @@ export default function CandidatesPage() {
             </Button>
           </div>
         </div>
-      </main>
-    </AppShell>
+    </main>
   );
 }

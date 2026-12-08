@@ -7,12 +7,15 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services.account_inventory import name_variants
 from app.services.auth import (
     ACCESS,
+    EMAIL_CALLBACK,
+    EMAIL_VERIFIER,
     GOOGLE_CALLBACK,
     GOOGLE_VERIFIER,
     REFRESH,
@@ -21,6 +24,7 @@ from app.services.auth import (
 )
 from app.services.email_checks import EmailChecks
 from app.services.scan_jobs import ScanJobs
+from app.services.session_store import session_store
 
 
 def test_durable_job_leases_backoff_and_change_history(tmp_path, monkeypatch):
@@ -125,6 +129,84 @@ def test_signup_reports_supabase_error_without_leaking_diagnostics(monkeypatch, 
     assert "Private provider diagnostic" not in caplog.text
 
 
+def test_email_signup_link_confirms_and_signs_in_the_signup_browser(monkeypatch):
+    origin = "http://127.0.0.1:3000"
+    credentials = {"email": "sample@example.org", "password": "example-password"}
+    monkeypatch.setenv("APP_ORIGIN", origin)
+    monkeypatch.setenv("AUTH_ENABLED", "true")
+    monkeypatch.setenv("SCAN_ARCHIVE_MODE", "mock")
+    monkeypatch.setenv("SUPABASE_URL", "https://supabase.example.org")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "synthetic-key")
+    async_client = httpx.AsyncClient
+    signup_payload = {}
+    verifier = None
+    exchange_codes = []
+    account_id = str(uuid4())
+
+    def respond(request):
+        match request.url.path:
+            case "/auth/v1/signup":
+                assert request.url.params["redirect_to"] == f"{origin}{EMAIL_CALLBACK}"
+                signup_payload.update(json.loads(request.content))
+                if signup_payload["email"] == "auto@example.org":
+                    return httpx.Response(200, json={"access_token": "auto-access", "refresh_token": "auto-refresh"})
+                return httpx.Response(200, json={"id": account_id})
+            case "/auth/v1/token":
+                assert request.url.params["grant_type"] == "pkce"
+                payload = json.loads(request.content)
+                assert payload["code_verifier"] == verifier
+                exchange_codes.append(payload["auth_code"])
+                if payload["auth_code"] != "email-code":
+                    return httpx.Response(400, json={"error_code": "bad_code_verifier"})
+                return httpx.Response(200, json={"access_token": "email-access", "refresh_token": "email-refresh"})
+            case "/auth/v1/user":
+                assert request.headers["Authorization"] == "Bearer email-access"
+                return httpx.Response(200, json={
+                    "id": account_id, "email": credentials["email"], "email_confirmed_at": "2026-01-01T00:00:00Z",
+                })
+            case _:
+                raise AssertionError(f"Unexpected auth path {request.url.path}")
+
+    monkeypatch.setattr("app.services.auth.httpx.AsyncClient", lambda **options: async_client(
+        transport=httpx.MockTransport(respond), **options,
+    ))
+    with TestClient(app, base_url=origin, follow_redirects=False) as client:
+        expired = client.get(f"{EMAIL_CALLBACK}?error_code=otp_expired")
+        assert expired.headers["Location"] == f"{origin}/account?confirmation=failed"
+        other_browser = client.get(f"{EMAIL_CALLBACK}?code=email-code")
+        assert other_browser.headers["Location"] == f"{origin}/account?confirmation=signin"
+        assert exchange_codes == []
+
+        signup = client.post("/api/auth/signup", headers={"Origin": origin}, json=credentials)
+        assert signup.json() == {"verification_required": True}
+        verifier = client.cookies.get(EMAIL_VERIFIER)
+        assert verifier
+        assert signup_payload == {
+            **credentials,
+            "code_challenge": base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("="),
+            "code_challenge_method": "s256",
+        }
+        assert all(attribute in signup.headers["Set-Cookie"] for attribute in ("HttpOnly", "SameSite=lax", "Max-Age=3600"))
+        assert client.cookies.get(ACCESS) is None
+
+        unmatched = client.get(f"{EMAIL_CALLBACK}?code=unrelated-code")
+        assert unmatched.headers["Location"] == f"{origin}/account?confirmation=signin"
+        assert client.cookies.get(ACCESS) is None
+
+        complete = client.get(f"{EMAIL_CALLBACK}?code=email-code")
+        assert complete.status_code == 303 and complete.headers["Location"] == f"{origin}/account"
+        assert complete.headers["Referrer-Policy"] == "no-referrer"
+        assert client.cookies.get(EMAIL_VERIFIER) is None
+        assert client.cookies.get(ACCESS) == "email-access"
+        assert client.cookies.get(REFRESH) == "email-refresh"
+        assert client.get("/api/auth/status").json()["verified"] is True
+
+        immediate = client.post("/api/auth/signup", json={**credentials, "email": "auto@example.org"})
+        assert immediate.json() == {"verification_required": False}
+        assert client.cookies.get(ACCESS) == "auto-access"
+        assert client.cookies.get(EMAIL_VERIFIER) is None
+
+
 def test_google_sign_in_exchanges_code_and_uses_the_existing_session(monkeypatch):
     origin = "http://127.0.0.1:3000"
     monkeypatch.setenv("APP_ORIGIN", origin)
@@ -197,7 +279,28 @@ def test_google_sign_in_exchanges_code_and_uses_the_existing_session(monkeypatch
         assert client.get("/api/admin/summary").status_code == 403
 
 
-def test_verified_account_can_only_open_its_own_session(monkeypatch):
+def test_rejected_browser_session_returns_to_signed_out_status(monkeypatch):
+    monkeypatch.setenv("AUTH_ENABLED", "true")
+    monkeypatch.setenv("SCAN_ARCHIVE_MODE", "mock")
+
+    async def reject(self, token):
+        raise HTTPException(401, "Invalid authentication session.")
+
+    monkeypatch.setattr(SupabaseAuth, "account", reject)
+    with TestClient(app) as client:
+        client.cookies.set(ACCESS, "expired-session", path="/")
+        status = client.get("/api/auth/status")
+        assert status.json() == {"enabled": True, "signed_in": False}
+        assert status.headers["Set-Cookie"].startswith(f"{ACCESS}=")
+        assert "Max-Age=0" in status.headers["Set-Cookie"]
+        assert client.get("/api/auth/status", headers={"Authorization": "Bearer expired-session"}).status_code == 401
+
+
+@pytest.mark.parametrize(("email", "verification_status"), [
+    ("sample@example.org", "email_verified"),
+    ("alternate@example.org", "self_attestation_required"),
+])
+def test_verified_account_can_only_open_its_own_session(monkeypatch, email, verification_status):
     monkeypatch.setenv("AUTH_ENABLED", "true")
     monkeypatch.setenv("SCAN_ARCHIVE_MODE", "mock")
     primary = Account(str(uuid4()), "sample@example.org", True, "user", False)
@@ -213,11 +316,14 @@ def test_verified_account_can_only_open_its_own_session(monkeypatch):
         assert client.get("/api/admin/summary").status_code == 401
         assert client.get("/api/admin/summary", headers={"Authorization": "Bearer admin"}).status_code == 200
         assert client.get("/api/admin/summary", headers={"Authorization": "Bearer unverified"}).status_code == 403
-        identity = {"name": "Sample Person", "email": primary.email}
+        identity = {"name": "Sample Person", "email": email}
         assert client.post("/api/identity/verify", json=identity).status_code == 401
-        assert client.post("/api/identity/verify", json=identity, headers={"Authorization": "Bearer second"}).status_code == 403
-        created = client.post("/api/identity/verify", json=identity, headers={"Authorization": "Bearer first"})
+        assert client.post("/api/identity/verify", json=identity, headers={"Authorization": "Bearer unverified"}).status_code == 403
+        headers = {"Authorization": "Bearer first"}
+        created = client.post("/api/identity/verify", json=identity, headers=headers)
         assert created.status_code == 200
+        assert created.json()["verification_status"] == verification_status
         session = created.json()["session_id"]
+        assert session_store.get(session)["identity"]["email"] == email
         assert client.get(f"/api/results/{session}", headers={"Authorization": "Bearer second"}).status_code == 404
-        assert client.get(f"/api/results/{session}", headers={"Authorization": "Bearer first"}).status_code == 200
+        assert client.get(f"/api/results/{session}", headers=headers).status_code == 200

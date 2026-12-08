@@ -3,14 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Field, Input, MessageBar, Text } from "@fluentui/react-components";
 import { MailRegular, SearchRegular } from "@fluentui/react-icons";
-import { AppShell } from "../../components/AppShell";
+import { AppShell, useAccountStatus } from "../../components/AppShell";
 import { WorkflowProgress } from "../../components/WorkflowProgress";
 import { api } from "../../src/api";
 import { CheckStoppedError } from "../../src/api/client";
 
 export default function SelfCheckPage() {
+  return <AppShell requireSignIn><SelfCheck /></AppShell>;
+}
+
+function SelfCheck() {
+  const account = useAccountStatus();
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(account?.email ?? "");
+  const isVerifiedEmail = account?.verified && email.trim().toLowerCase() === account.email?.toLowerCase();
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -21,11 +27,6 @@ export default function SelfCheckPage() {
   const stopRequested = useRef(false);
 
   useEffect(() => {
-    fetch("/api/auth/status").then((response) => response.json()).then((status) => {
-      if (!status.enabled) return;
-      if (!status.verified) window.location.assign("/account");
-      else setEmail(status.email);
-    }).catch(() => {});
     fetch("/api/health").then((response) => response.json()).then((health) => {
       setArchiveAvailable(health.services?.archive === "supabase");
     }).catch(() => {});
@@ -53,7 +54,7 @@ export default function SelfCheckPage() {
       if (!stopRequested.current) window.location.assign("/candidates");
     } catch (reason) {
       if (!stopRequested.current && !(reason instanceof CheckStoppedError)) {
-        setError(reason instanceof Error && reason.message === "error" ? "error" : "Profile discovery could not be completed.");
+        setError(reason instanceof Error && reason.message ? reason.message : "Profile discovery could not be completed.");
       }
     } finally {
       setLoading(false);
@@ -61,8 +62,7 @@ export default function SelfCheckPage() {
   }
 
   return (
-    <AppShell>
-      <main>
+    <main>
         <div className="page-grid">
           <section>
             <p className="landing-kicker">PERSONAL REVIEW / INPUT</p>
@@ -70,8 +70,15 @@ export default function SelfCheckPage() {
             <p className="check-intro">Enter your name and email to find possible matching social profiles, then confirm only accounts you control.</p>
             <form onSubmit={runCheck}>
               <div className="ledger">
-                <div className="ledger-row"><span>01 / FULL NAME</span><Field><Input autoComplete="name" required value={name} onChange={(_, data) => setName(data.value)} /></Field><span className="status-stamp">Required</span></div>
-                <div className="ledger-row"><span>02 / EMAIL</span><Field><Input type="email" autoComplete="email" contentBefore={<MailRegular />} required value={email} onChange={(_, data) => setEmail(data.value)} /></Field><span className="status-stamp">Required</span></div>
+                <div className="ledger-row"><span>01 / FULL NAME</span><Field><Input aria-label="Full name" autoComplete="name" required value={name} onChange={(_, data) => setName(data.value)} /></Field><span className="status-stamp">Required</span></div>
+                <div className="ledger-row">
+                  <span>02 / EMAIL</span>
+                  <Field>
+                    <Input aria-label="Email address" type="email" autoComplete="email" contentBefore={<MailRegular />}
+                      required value={email} onChange={(_, data) => setEmail(data.value)} />
+                  </Field>
+                  <span className="status-stamp">{isVerifiedEmail ? "Verified" : "Required"}</span>
+                </div>
               </div>
               <Button type="button" disabled={name.trim().length < 2} onClick={async () => {
                 const response = await fetch("/api/name-variants", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
@@ -90,7 +97,7 @@ export default function SelfCheckPage() {
               <Button appearance="primary" type="submit" icon={<SearchRegular />} disabled={!consent || loading} style={{ marginTop: 20 }}>
                 {loading ? "Starting account review" : "Find my accounts"}
               </Button>
-              {error && <Button type="button" style={{ marginTop: 12 }} disabled={loading} onClick={async () => {
+              {error && session && <Button type="button" style={{ marginTop: 12 }} disabled={loading} onClick={async () => {
                 setLoading(true);
                 setError("");
                 try {
@@ -111,7 +118,6 @@ export default function SelfCheckPage() {
             <p>Enter your own details and confirm only accounts you control.</p>
           </aside>
         </div>
-      </main>
-    </AppShell>
+    </main>
   );
 }

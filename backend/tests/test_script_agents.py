@@ -295,7 +295,9 @@ def test_idcrawl_receives_the_exact_submitted_name_and_browser_flag(monkeypatch,
     assert result["raw_data"]["sections"]["Images"]["items"] == []
 
 
-def test_idcrawl_failure_returns_browser_progress_detail(monkeypatch):
+def test_idcrawl_failure_returns_browser_progress_detail(monkeypatch, tmp_path):
+    monkeypatch.setattr("app.agents.idcrawl_agent._WORKSPACE_ROOT", tmp_path)
+
     async def fake_run(command, root, environment, timeout, progress_file, on_progress, agent_name):
         progress_file.write_text(json.dumps({
             "phase": "paused_for_review",
