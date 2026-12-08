@@ -31,6 +31,7 @@ include = [
     "app/fraud/**/*.py",
     "app/persona/**/*.py",
     "app/simulation_engine/**/*.py",
+    "app/api_analyse/**/*.py",
 ]
 
 [tool.ruff.lint]

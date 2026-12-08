@@ -16,6 +16,7 @@ Noms de champs en anglais, valeurs de codes et commentaires en français.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
@@ -156,6 +157,17 @@ def _no_cleartext(value: str, champ: str) -> str:
     if leak:
         raise ValueError(f"{champ} contient une donnée en clair : refusé")
     return value
+
+
+# UUID canonique (identifiant de compte, utilisateur local nul compris). Le motif de
+# téléphone franchit les tirets et prendrait certains UUID pour un numéro.
+_UUID_RE = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+
+def _opaque_user_id(value: str) -> str:
+    if _UUID_RE.fullmatch(value):
+        return value
+    return _no_cleartext(value, "user_id")
 
 
 def _ordered_scenarios(scenarios: list, champ: str) -> None:
@@ -310,7 +322,7 @@ class RiskAssessment(BaseModel):
     @field_validator("user_id")
     @classmethod
     def _opaque_user(cls, value: str) -> str:
-        return _no_cleartext(value, "user_id")
+        return _opaque_user_id(value)
 
     @field_validator("assessed_at")
     @classmethod
