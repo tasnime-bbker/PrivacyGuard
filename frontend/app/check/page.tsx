@@ -14,10 +14,9 @@ export default function SelfCheckPage() {
 
 function SelfCheck() {
   const account = useAccountStatus();
-  const verifiedEmail = account?.enabled ? account.email : undefined;
   const [name, setName] = useState("");
-  const [enteredEmail, setEnteredEmail] = useState("");
-  const email = verifiedEmail ?? enteredEmail;
+  const [email, setEmail] = useState(account?.email ?? "");
+  const isVerifiedEmail = account?.verified && email.trim().toLowerCase() === account.email?.toLowerCase();
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -72,7 +71,14 @@ function SelfCheck() {
             <form onSubmit={runCheck}>
               <div className="ledger">
                 <div className="ledger-row"><span>01 / FULL NAME</span><Field><Input aria-label="Full name" autoComplete="name" required value={name} onChange={(_, data) => setName(data.value)} /></Field><span className="status-stamp">Required</span></div>
-                <div className="ledger-row"><span>02 / EMAIL</span><Field><Input aria-label="Email address" type="email" autoComplete="email" contentBefore={<MailRegular />} required readOnly={verifiedEmail !== undefined} value={email} onChange={(_, data) => setEnteredEmail(data.value)} /></Field><span className="status-stamp">{verifiedEmail !== undefined ? "Verified" : "Required"}</span></div>
+                <div className="ledger-row">
+                  <span>02 / EMAIL</span>
+                  <Field>
+                    <Input aria-label="Email address" type="email" autoComplete="email" contentBefore={<MailRegular />}
+                      required value={email} onChange={(_, data) => setEmail(data.value)} />
+                  </Field>
+                  <span className="status-stamp">{isVerifiedEmail ? "Verified" : "Required"}</span>
+                </div>
               </div>
               <Button type="button" disabled={name.trim().length < 2} onClick={async () => {
                 const response = await fetch("/api/name-variants", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });

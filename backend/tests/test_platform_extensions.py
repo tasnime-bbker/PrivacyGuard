@@ -24,6 +24,7 @@ from app.services.auth import (
 )
 from app.services.email_checks import EmailChecks
 from app.services.scan_jobs import ScanJobs
+from app.services.session_store import session_store
 
 
 def test_durable_job_leases_backoff_and_change_history(tmp_path, monkeypatch):
@@ -295,7 +296,11 @@ def test_rejected_browser_session_returns_to_signed_out_status(monkeypatch):
         assert client.get("/api/auth/status", headers={"Authorization": "Bearer expired-session"}).status_code == 401
 
 
-def test_verified_account_can_only_open_its_own_session(monkeypatch):
+@pytest.mark.parametrize(("email", "verification_status"), [
+    ("sample@example.org", "email_verified"),
+    ("alternate@example.org", "self_attestation_required"),
+])
+def test_verified_account_can_only_open_its_own_session(monkeypatch, email, verification_status):
     monkeypatch.setenv("AUTH_ENABLED", "true")
     monkeypatch.setenv("SCAN_ARCHIVE_MODE", "mock")
     primary = Account(str(uuid4()), "sample@example.org", True, "user", False)
@@ -311,11 +316,14 @@ def test_verified_account_can_only_open_its_own_session(monkeypatch):
         assert client.get("/api/admin/summary").status_code == 401
         assert client.get("/api/admin/summary", headers={"Authorization": "Bearer admin"}).status_code == 200
         assert client.get("/api/admin/summary", headers={"Authorization": "Bearer unverified"}).status_code == 403
-        identity = {"name": "Sample Person", "email": primary.email}
+        identity = {"name": "Sample Person", "email": email}
         assert client.post("/api/identity/verify", json=identity).status_code == 401
-        assert client.post("/api/identity/verify", json=identity, headers={"Authorization": "Bearer second"}).status_code == 403
-        created = client.post("/api/identity/verify", json=identity, headers={"Authorization": "Bearer first"})
+        assert client.post("/api/identity/verify", json=identity, headers={"Authorization": "Bearer unverified"}).status_code == 403
+        headers = {"Authorization": "Bearer first"}
+        created = client.post("/api/identity/verify", json=identity, headers=headers)
         assert created.status_code == 200
+        assert created.json()["verification_status"] == verification_status
         session = created.json()["session_id"]
+        assert session_store.get(session)["identity"]["email"] == email
         assert client.get(f"/api/results/{session}", headers={"Authorization": "Bearer second"}).status_code == 404
-        assert client.get(f"/api/results/{session}", headers={"Authorization": "Bearer first"}).status_code == 200
+        assert client.get(f"/api/results/{session}", headers=headers).status_code == 200
