@@ -3,6 +3,24 @@
 **Propriétaire : B.** Données **entièrement synthétiques** — jamais de PII réelle.
 Chaque jeu de données est versionné (`_vN`) et accompagné de sa datasheet ci-dessous.
 
+Jeu d'injection de prompt : `injection_v1.json`, datasheet séparée
+[`injection_v1.md`](injection_v1.md).
+
+Jeu d'évaluation de l'analyse de fraude (B7) : `fraude_v1.json`, datasheet séparée
+[`fraude_v1.md`](fraude_v1.md).
+
+Jeux d'évaluation du filtre des catégories particulières de la fiche persona (B4,
+FR-S61) : `persona_redteam_v1.json` et `persona_benin_v1.json`, datasheets séparées
+[`persona_redteam_v1.md`](persona_redteam_v1.md) et [`persona_benin_v1.md`](persona_benin_v1.md).
+Règles persona-v2 : `persona_redteam_v2.json` (40 nouveaux cas, annotés pour la
+définition « révélation »), datasheet [`persona_redteam_v2.md`](persona_redteam_v2.md) ;
+le jeu bénin v1 est réutilisé (lexique inchangé).
+
+Jeu d'évaluation du score d'exposition (B5, FR-S70 et FR-S74) :
+`risque_profils_v1.json` (48 profils fictifs, calibrage 16 / test 32, 120 paires
+d'annotation), datasheet [`risque_profils_v1.md`](risque_profils_v1.md). Généré par
+`eval/metrics/preparer_risque_v1.py` (graine fixe), sans aucun calcul de score.
+
 ## Datasheet — `cases_classification_v1.json`
 
 - **But :** évaluer la classification des trouvailles par le LLM local.

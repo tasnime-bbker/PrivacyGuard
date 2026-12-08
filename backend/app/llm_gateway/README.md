@@ -10,9 +10,56 @@ L'entrée passée à la passerelle **doit déjà être masquée** (c'est le rôl
 `backend/app/masking`, en amont) ; la passerelle ne masque pas. Les choix d'interface
 et de mise en œuvre (deux fonctions, `urllib` standard, reprise écrite à la main,
 validation par pydantic) ainsi que l'écart au squelette initial sont documentés
-dans [ADR-0004](../../../docs/adr/0004-interface-de-la-passerelle-llm.md). La défense
-contre l'injection de prompt n'est pas traitée ici : elle relèvera de B2 (limite
-assumée, voir ADR-0004).
+dans [ADR-0004](../../../docs/adr/0004-interface-de-la-passerelle-llm.md).
+
+Chaque appel passe par une **politique** (`politique.py`), décidée en
+[ADR-0009](../../../docs/adr/0009-politique-de-la-passerelle-llm.md). C'est une
+**défense en profondeur** : elle ne remplace pas le masquage, voir
+[Politique](#politique-adr-0009) ci-dessous.
+
+## Politique (ADR-0009)
+
+Un refus lève `PolitiqueRefusee` (dérivée d'`ErreurPasserelle`), **sans reprise**.
+Son attribut `motif` est un `MotifRefus` codé. Ni le message ni le journal ne
+contiennent jamais la valeur fautive.
+
+| Moment | Contrôle | Motif |
+|---|---|---|
+| Entrée, **avant tout appel réseau** | prompt + consigne ≤ `max_entree_car` (6 000) | `ENTREE_TROP_LONGUE` |
+| | e-mail, IBAN, téléphone en clair (dates plausibles exclues) | `PII_EMAIL`, `PII_IBAN`, `PII_TELEPHONE` |
+| | jetons au format du masquage : `<USER_T>`, `<USER_T_n≥2>`, `<OTHER_T_n≥1>`, T ∈ PERSON, EMAIL, PHONE, HANDLE, IBAN, ADDRESS | `JETON_INVALIDE` |
+| | une seule ligne `<<<` avant une seule ligne `>>>` (ou aucune) | `DELIMITEUR_INJECTE` |
+| | destination `cloud` : `utilisateur` + consentement `cloud_llm` | `UTILISATEUR_ABSENT`, `CONSENTEMENT_ABSENT` |
+| Sortie, après réception | longueur ≤ `max_sortie_car` (4 000), blancs de bord exclus | `SORTIE_TROP_LONGUE` |
+| | aucune PII de forme fixe (clés, chaînes, entiers JSON ; pas les décimaux) | `SORTIE_PII` |
+| | aucune URL | `SORTIE_URL` |
+| | aucun champ hors schéma (`interroger_modele_valide`) | `SortieNonConforme` |
+
+Compléments :
+
+- **Forme de contrôle.** Les contrôles portent sur `forme_de_controle(texte)` : NFKC
+  puis retrait de U+200B, U+200C, U+200D, U+2060, U+FEFF. Le texte **envoyé au
+  modèle n'est pas normalisé**.
+- **`neutraliser(texte, max_car=…)`**, appliqué **par l'appelant** à la donnée non
+  fiable avant de l'insérer entre les délimiteurs.
+  - Il remplace toute séquence de délimiteur, même déguisée, par des chevrons
+    typographiques.
+  - Il tronque explicitement (`[tronqué]`).
+  - La classification s'en sert, avec un budget dérivé de `max_entree_car`.
+- **Cloud.** Il est fermé par défaut : `consentement=consentement_refuse`
+  (bouchon, en attendant `has_consent` du contrat I-04). Avec consentement, l'appel
+  lève `DestinationNonConfiguree` : aucun transport cloud n'existe.
+- **Consommation (FR-S36).** `sur_consommation=CompteurConsommation()` reçoit une
+  `Consommation` (tokens, durée, coût) par appel abouti, même si sa sortie est
+  ensuite refusée.
+- **Aucun outil** n'est jamais transmis au modèle.
+
+**Limites connues** (testées comme telles) :
+- la politique contrôle la **forme**, pas le **sens** : une consigne injectée
+  lisible atteint le modèle (15 injections réussies sur 51 mesurées,
+  `eval/reports/resultats_injection_v1.md`) ;
+- les noms, pseudonymes et adresses en clair la traversent ;
+- les homoglyphes d'autres alphabets et les chevrons espacés ne sont pas reconnus.
 
 ## API
 
@@ -39,7 +86,8 @@ resultat = interroger_modele_valide(
 ```
 
 `interroger_modele_valide(prompt, schema, *, systeme=None, modele, temperature,
-graine, hote, delai_s, reprise=True) -> schema` impose le `schema` (un modèle **pydantic**) au
+graine, hote, delai_s, reprise=True, destination, utilisateur, consentement,
+limites, sur_consommation) -> schema` impose le `schema` (un modèle **pydantic**) au
 niveau de l'API Ollama, appelle `interroger_modele`, puis **valide** la sortie
 avec pydantic. Une sortie non conforme (JSON invalide ou champs manquants) lève
 `SortieNonConforme` — **sans aucune relance** : corriger n'est pas le rôle de la
@@ -60,7 +108,8 @@ reponse_brute = interroger_modele(
 ```
 
 `interroger_modele(prompt, *, systeme=None, modele, temperature, graine,
-format_reponse, hote, delai_s, reprise=True) -> str` envoie le prompt au modèle via
+format_reponse, hote, delai_s, reprise=True, destination, utilisateur, consentement,
+limites, sur_consommation) -> str` envoie le prompt au modèle via
 `/api/chat` et renvoie la **réponse brute** (le texte du modèle, non analysé).
 À utiliser quand l'appelant veut gérer lui-même la sortie.
 
@@ -105,15 +154,25 @@ volontairement large pour absorber le chargement à froid du modèle sans faire
   (température 0, graine fixe), reprendre à l'identique ne peut pas réussir et ne
   ferait que doubler le pire délai. Choix tracé dans [ADR-0004](../../../docs/adr/0004-interface-de-la-passerelle-llm.md).
 
-Exceptions (toutes dérivées de `ErreurPasserelle`) : `ModeleIndisponible` (4xx),
-`ErreurServeur` (5xx après reprise), `DelaiDepasse`, `ErreurReseau`,
-`SortieNonConforme` (sortie non validée par le schéma).
+Exceptions (toutes dérivées de `ErreurPasserelle`, définies dans `erreurs.py` et
+`politique.py`) :
+- `ModeleIndisponible` (4xx) ;
+- `ErreurServeur` (5xx après reprise) ;
+- `DelaiDepasse` ;
+- `ErreurReseau` ;
+- `SortieNonConforme` (sortie non validée par le schéma) ;
+- `PolitiqueRefusee` (refus de la politique, motif codé, jamais repris) ;
+- `DestinationNonConfiguree` (cloud demandé, aucun fournisseur branché).
 
 ## Journalisation
 
 La passerelle ne journalise **jamais** le contenu d'un prompt ni d'une réponse.
-Elle journalise seulement le **modèle**, la **durée** et le **numéro de
-tentative**. Un test le vérifie.
+Elle journalise seulement :
+- le **modèle**, la **durée** et le **numéro de tentative** ;
+- le **motif codé** d'un refus ;
+- la **consommation** (tokens d'entrée et de sortie, coût).
+
+Des tests le vérifient.
 
 ## Tests
 
@@ -133,3 +192,13 @@ modèle absent et la requête invalide (4xx, sans reprise), la non-journalisatio
 contenu, et — pour `interroger_modele_valide` — une sortie conforme, une sortie
 JSON valide mais non conforme au schéma, et une sortie non-JSON. **Ollama n'a pas
 besoin d'être lancé.**
+
+- **`test_politique.py`** couvre la politique : chaque motif, la forme de contrôle,
+  la neutralisation, le cloud fermé et la consommation. Les tests sont nommés
+  `test_fr_s3x_*` d'après leur exigence.
+- **`test_injection.py`** rejoue la batterie `eval/datasets/injection_v1.json`
+  (60 cas) dans la chaîne réelle `classifier_signalement`, avec un modèle simulé.
+  Il vérifie le motif de chaque refus, le rejet par le schéma, le passage des cas
+  laissés au modèle (limite documentée), les témoins, et pour tous les cas :
+  aucune fuite, aucun outil, au plus un appel.
+- La mesure contre le vrai modèle : `eval/metrics/mesure_injection.py`.

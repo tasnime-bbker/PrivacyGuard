@@ -1,0 +1,135 @@
+{
+  "user_id": "user-fictif-risque-1",
+  "assessed_at": "2026-12-07T12:00:00Z",
+  "bareme_version": "exposition-v1",
+  "status": "ok",
+  "global_score": 63,
+  "level": "high",
+  "scenarios": [
+    {
+      "scenario": "usurpation",
+      "score": 63,
+      "level": "high"
+    },
+    {
+      "scenario": "phishing_cible",
+      "score": 38,
+      "level": "medium"
+    },
+    {
+      "scenario": "harcelement",
+      "score": 25,
+      "level": "medium"
+    },
+    {
+      "scenario": "reputation",
+      "score": 38,
+      "level": "medium"
+    },
+    {
+      "scenario": "fraude_financiere",
+      "score": 50,
+      "level": "high"
+    }
+  ],
+  "contributions": [
+    {
+      "finding_id": "f1",
+      "er_status": "confirmed",
+      "er_confidence": 0.9,
+      "visibility": 0.7,
+      "freshness": 1.0,
+      "freshness_known": true,
+      "data_types": [
+        "mot_de_passe",
+        "email"
+      ],
+      "scenario": "usurpation",
+      "data_type": "mot_de_passe",
+      "sensitivity": 1.0,
+      "exploitability": 1.0,
+      "risk": 0.63,
+      "points": 63.0,
+      "per_scenario": [
+        {
+          "scenario": "usurpation",
+          "data_type": "mot_de_passe",
+          "sensitivity": 1.0,
+          "exploitability": 1.0,
+          "risk": 0.63,
+          "points": 63.0
+        },
+        {
+          "scenario": "phishing_cible",
+          "data_type": "mot_de_passe",
+          "sensitivity": 1.0,
+          "exploitability": 0.6,
+          "risk": 0.378,
+          "points": 37.8
+        },
+        {
+          "scenario": "harcelement",
+          "data_type": "mot_de_passe",
+          "sensitivity": 1.0,
+          "exploitability": 0.4,
+          "risk": 0.252,
+          "points": 25.2
+        },
+        {
+          "scenario": "reputation",
+          "data_type": "mot_de_passe",
+          "sensitivity": 1.0,
+          "exploitability": 0.6,
+          "risk": 0.378,
+          "points": 37.8
+        },
+        {
+          "scenario": "fraude_financiere",
+          "data_type": "mot_de_passe",
+          "sensitivity": 1.0,
+          "exploitability": 0.8,
+          "risk": 0.504,
+          "points": 50.4
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "rank": 1,
+      "code": "changer_mot_de_passe",
+      "finding_ids": [
+        "f1"
+      ],
+      "effort": "faible",
+      "gain": 37.8,
+      "gains_by_scenario": [
+        {
+          "scenario": "usurpation",
+          "gain": 50.4
+        },
+        {
+          "scenario": "phishing_cible",
+          "gain": 12.6
+        },
+        {
+          "scenario": "harcelement",
+          "gain": 12.6
+        },
+        {
+          "scenario": "reputation",
+          "gain": 32.76
+        },
+        {
+          "scenario": "fraude_financiere",
+          "gain": 35.28
+        }
+      ]
+    }
+  ],
+  "flags": {
+    "fraicheur_inconnue": 0,
+    "sans_persona": false
+  },
+  "excluded_findings": 0
+}

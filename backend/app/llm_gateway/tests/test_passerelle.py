@@ -166,7 +166,7 @@ def test_le_contenu_nest_jamais_journalise(monkeypatch, caplog) -> None:
     # valeur sensible ne doit apparaître dans les journaux. On passe par une
     # reprise (warning) puis un succès (info) pour couvrir les deux cas de log.
     caplog.set_level(logging.DEBUG)
-    prompt = "PROMPT_SECRET_sahar_bougares"
+    prompt = "PROMPT_SECRET_TEST"
     systeme = "SYSTEME_SECRET_consigne_de_classification"
     reponse = "REPONSE_SECRETE_du_modele"
     _brancher(monkeypatch, [

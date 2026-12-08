@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """Chaîne complète sur les vraies sorties amont (chantier intégration + B5).
 
-Convertit les sorties du pipeline de la collègue (`results.json` + `apify/posts.json`)
-en `RawCapture` via `app.integration`, puis fait tourner la chaîne : **masquage
-(use_gliner=False), classification (Ollama local), résolution d'entité, score de
-risque**. Produit un rapport SANS AUCUNE DONNÉE PERSONNELLE : comptes, taux, noms
-de champs. Les données d'entrée concernent une personne réelle et ne sont jamais
-recopiées ni dans le rapport ni dans le dépôt.
+Convertit les sorties du pipeline de la collègue (`results.json` +
+`apify/<dossier>/posts.json`) en `RawCapture` via `app.integration`, puis fait tourner
+la chaîne : **masquage (use_gliner=False), classification (Ollama local), résolution
+d'entité, score de risque**. Produit un rapport SANS AUCUNE DONNÉE PERSONNELLE :
+comptes, taux, noms de champs. Les données d'entrée concernent une personne réelle et
+ne sont jamais recopiées ni dans le rapport ni dans le dépôt. Aucun texte n'atteint le
+modèle sans être passé par le masquage.
+
+Garde-fous : refus d'écraser un rapport `*_v1` existant sans `--force` ; échec
+explicite si `posts.json` est absent ou présent en plusieurs exemplaires.
 
 Usage (depuis la racine du dépôt) :
-    python eval/metrics/mesure_integration.py --donnees C:/.../donnees-amont
-    python eval/metrics/mesure_integration.py --max-classif 40   # essai rapide
+    python eval/metrics/mesure_integration.py --donnees <dossier-amont> --out <préfixe>
+    PG_DONNEES_AMONT=<dossier-amont> python eval/metrics/mesure_integration.py \
+        --max-classif 40 --out <préfixe>  # essai ; --donnees est obligatoire sans la variable
 
 Noms de variables en anglais quand ils sortent du domaine métier ; commentaires
 en français.
@@ -20,7 +25,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import statistics
+import subprocess
 import sys
 import time
 from collections import Counter
@@ -32,6 +40,8 @@ for _stream in (sys.stdout, sys.stderr):
         _stream.reconfigure(encoding="utf-8")
 
 ROOT = Path(__file__).resolve().parents[2]
+# Variable de repli pour --donnees (aucun chemin par défaut propre à une machine).
+ENV_DONNEES = "PG_DONNEES_AMONT"
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.classification import classifier_signalement  # noqa: E402
@@ -48,11 +58,94 @@ from app.integration import (  # noqa: E402
     resoudre_entite_amont,
     statuts_profils,
 )
-from app.masking import process  # noqa: E402
+from app.masking import mask, process  # noqa: E402
 from app.risk import scorer_risque  # noqa: E402
+
+# v2 : politique de la passerelle (ADR-0009) — diagnostics par FORME, jamais par valeur.
+from pydantic import ValidationError  # noqa: E402
+
+from app.classification.classification import (  # noqa: E402
+    _MAX_TEXTE_CAR,
+    _SYSTEME,
+    _construire_prompt,
+)
+from app.contracts_models.pii import PHONE_RE, find_cleartext_email  # noqa: E402
+from app.llm_gateway import (  # noqa: E402
+    LIMITES_DEFAUT,
+    PolitiqueRefusee,
+    forme_de_controle,
+    verifier_entree,
+)
+from app.llm_gateway.politique import _FORME_JETON, _JETON_VALIDE, _sans_dates  # noqa: E402
 
 _SEUIL_EXPLOITABLE = 10  # < 10 caractères utiles = texte non exploitable (seuil B)
 _MAINTENANT = datetime.now(UTC)
+_RAISON_POLITIQUE = re.compile(r"PolitiqueRefusee \(([A-Z_]+)\)")
+
+
+# --- v2 : diagnostics sans contenu --------------------------------------------
+def motif_validateur(texte: str) -> str:
+    """Pourquoi `MaskedDocument` refuse un texte : e-mail, date (prise pour un
+    téléphone) ou téléphone. Renvoie un CODE, jamais la valeur."""
+    if find_cleartext_email(texte):
+        return "email"
+    if PHONE_RE.search(texte):
+        return "date" if PHONE_RE.search(_sans_dates(texte)) is None else "telephone"
+    return "autre"
+
+
+def formes_jetons_invalides(texte: str) -> list[str]:
+    """Formes des « jetons » hors format : lettres → X, chiffres → 9 (ex. `<X_X>`),
+    préfixe du masquage conservé s'il est présent. Aucune valeur n'est gardée."""
+    formes = []
+    for m in _FORME_JETON.finditer(forme_de_controle(texte)):
+        if _JETON_VALIDE.fullmatch(m.group()):
+            continue
+        prefixe = next((p for p in ("USER_", "OTHER_") if m.group()[1:].startswith(p)), "")
+        reste = m.group()[1 + len(prefixe):-1]
+        formes.append("<" + prefixe + re.sub(r"[A-Z]+", "X", re.sub(r"\d+", "9", reste)) + ">")
+    return formes
+
+
+def mecanisme_repli(raison: str | None) -> tuple[str, str] | None:
+    """(mécanisme, motif codé) d'un repli de classification."""
+    if not raison:
+        return None
+    m = _RAISON_POLITIQUE.search(raison)
+    if m:
+        return "politique", m.group(1)
+    if "SortieNonConforme" in raison:
+        return "schema", "SortieNonConforme"
+    if raison.startswith("catégorie inconnue"):
+        return "schema", "categorie_inconnue"
+    return "erreur", raison.removeprefix("passerelle : ").strip()
+
+
+def controle_politique(texte_masque: str) -> tuple[str | None, float, list[str]]:
+    """Rejoue la politique d'ENTRÉE (neutralisation + contrôles) sur le prompt que la
+    classification construirait — sans appel au modèle. → (motif ou None, durée, formes)."""
+    t0 = time.perf_counter()
+    prompt, _ = _construire_prompt(texte_masque)
+    try:
+        verifier_entree(prompt, _SYSTEME)
+        motif = None
+    except PolitiqueRefusee as exc:
+        motif = exc.motif.value
+    duree = time.perf_counter() - t0
+    formes = formes_jetons_invalides(texte_masque) if motif == "JETON_INVALIDE" else []
+    return motif, duree, formes
+
+
+def _centiles(valeurs: list[float]) -> dict:
+    if not valeurs:
+        return {"n": 0}
+    ordre = sorted(valeurs)
+
+    def c(p: float) -> float:
+        return ordre[max(0, -(-len(ordre) * p // 100) - 1)]
+
+    return {"n": len(ordre), "min": ordre[0], "p50": c(50), "p90": c(90), "p95": c(95),
+            "p99": c(99), "max": ordre[-1]}
 
 
 # --- Profil cible reconstruit depuis les sorties amont -----------------------
@@ -178,12 +271,27 @@ def traiter(caps, identifiers, profil, *, max_classif=None, delai_s=60.0) -> lis
         confiance = 0.0
         repli = None
         t_classif = 0.0
-        if gate_passed and (max_classif is None or n_classif < max_classif):
-            doc = MaskedDocument(text=masque[0], source_capture_id=cap.id, lang=cap.lang)
+        # v2 : contrat MaskedDocument, politique rejouée sur TOUT document admis, longueurs.
+        bloque_validateur = None
+        politique_motif, t_politique, formes = None, None, []
+        len_masque = len(masque[0]) if gate_passed else None
+        repli_meca = None
+        tronque = None
+        doc = None
+        if gate_passed:
+            try:
+                doc = MaskedDocument(text=masque[0], source_capture_id=cap.id, lang=cap.lang)
+            except ValidationError:
+                bloque_validateur = motif_validateur(masque[0])
+            if doc is not None:
+                politique_motif, t_politique, formes = controle_politique(masque[0])
+        if doc is not None and (max_classif is None or n_classif < max_classif):
             t1 = time.perf_counter()
             rc = classifier_signalement(doc, delai_s=delai_s)
             t_classif = time.perf_counter() - t1
             categorie, confiance, repli = rc.categorie, rc.confiance, rc.repli
+            repli_meca = mecanisme_repli(rc.raison) if rc.repli else None
+            tronque = rc.tronque
             n_classif += 1
 
         # 4. Score de risque sous CHAQUE décision (None si rejet ER ou pas de catégorie).
@@ -210,15 +318,26 @@ def traiter(caps, identifiers, profil, *, max_classif=None, delai_s=60.0) -> lis
             "repli": repli, "severity": sev_apres, "risk": risk_apres,
             "severity_avant": sev_avant, "risk_avant": risk_avant,
             "t_mask": t_mask, "t_classif": t_classif, "t_total": t_mask + t_classif,
+            "bloque_validateur": bloque_validateur, "politique_motif": politique_motif,
+            "t_politique": t_politique, "formes_jetons": formes, "len_masque": len_masque,
+            "repli_meca": repli_meca, "tronque": tronque,
         })
     return lignes
 
 
 # --- Sous-question 2a : que fait la classification d'un texte non exploitable ?
-def classifier_textes_vides(caps, *, limite=None, delai_s=60.0) -> Counter:
+def classifier_textes_vides(caps, identifiers, *, limite=None, delai_s=60.0) -> Counter:
     """Force la classification des captures de contenu sans texte exploitable, pour
     montrer ce que le modèle leur attribue (hors chaîne, puisque le portillon les
-    écarterait)."""
+    écarterait).
+
+    Correctif de vie privée : jusqu'ici, le texte BRUT était envoyé au modèle
+    (`MaskedDocument(text=cap.raw_text)` contournait le masquage). Il passe désormais
+    par `mask()` — le masquage SANS le portillon d'occurrence, puisque l'expérience
+    consiste justement à court-circuiter ce portillon. L'expérience est conservée :
+    c'est elle qui montre que le modèle invente une catégorie sur du vide, donc
+    pourquoi le portillon doit rester en amont (ADR-0008, rapport v1).
+    """
     compte: Counter = Counter()
     n = 0
     for amont in caps:
@@ -227,9 +346,19 @@ def classifier_textes_vides(caps, *, limite=None, delai_s=60.0) -> Counter:
             continue
         if limite is not None and n >= limite:
             break
-        doc = MaskedDocument(text=cap.raw_text, source_capture_id=cap.id, lang=cap.lang)
+        texte_masque, _table = mask(cap.raw_text, identifiers, lang=cap.lang, use_gliner=False)
+        try:
+            doc = MaskedDocument(text=texte_masque, source_capture_id=cap.id, lang=cap.lang)
+        except ValidationError:
+            compte["bloque_validateur:" + motif_validateur(texte_masque)] += 1
+            n += 1
+            continue
         rc = classifier_signalement(doc, delai_s=delai_s)
-        compte[("repli→" + rc.categorie.value) if rc.repli else rc.categorie.value] += 1
+        if rc.repli:
+            meca = mecanisme_repli(rc.raison)
+            compte[f"repli→{rc.categorie.value} ({meca[0]}:{meca[1]})"] += 1
+        else:
+            compte[rc.categorie.value] += 1
         n += 1
     return compte
 
@@ -238,10 +367,27 @@ def _pct(n: int, total: int) -> float:
     return round(100.0 * n / total, 1) if total else 0.0
 
 
+def trouver_posts(donnees: Path) -> Path:
+    """Localise l'UNIQUE `posts.json` d'Apify, ou échoue explicitement.
+
+    Le fichier réel vit dans `apify/<dossier temporaire>/posts.json`. Auparavant, une
+    absence donnait silencieusement 0 post, et plusieurs exemplaires étaient départagés
+    au hasard. Le message ne donne que des comptes, aucun chemin de donnée.
+    """
+    apify = donnees / "apify"
+    candidats = sorted(apify.glob("posts.json")) + sorted(apify.glob("*/posts.json"))
+    if len(candidats) != 1:
+        raise SystemExit(
+            f"posts.json attendu exactement une fois sous apify/ (ou apify/<dossier>/) : "
+            f"{len(candidats)} trouvé(s). Rien n'est mesuré."
+        )
+    return candidats[0]
+
+
 def charger(donnees: Path):
+    posts_path = trouver_posts(donnees)  # échoue tôt, avant toute lecture
     data = json.loads((donnees / "results.json").read_text(encoding="utf-8"))
-    posts_path = next((donnees / "apify").glob("*/posts.json"), None)
-    posts = json.loads(posts_path.read_text(encoding="utf-8")) if posts_path else []
+    posts = json.loads(posts_path.read_text(encoding="utf-8"))
     caps = depuis_results_json(data, date_ingestion=_MAINTENANT)
     caps += depuis_posts_apify(
         posts, date_ingestion=_MAINTENANT,
@@ -264,9 +410,11 @@ def construire_rapport(lignes, vides, test_dist, meta) -> dict:
     t_base64 = [x["t_total"] for x in lignes if x["had_base64"]]
 
     top = sorted(scores, key=lambda x: x["risk"], reverse=True)[:10]
+    # v2 : `domain` retiré du top 10 — un domaine peut nommer la personne (site
+    # personnel) ; la catégorie de domaine suffit à l'analyse.
     top_vue = [{
         "rang": i + 1, "severity": x["severity"], "score": x["risk"], "kind": x["kind"],
-        "domain": x["domain"], "domain_category": x["domain_category"],
+        "domain_category": x["domain_category"],
         "categorie": x["categorie"], "er_decision": x["er_apres"],
         "provenance_statut": x["provenance_statut"],
         "source_fuite": x["source_fuite"], "page_active": x["page_active"],
@@ -317,19 +465,130 @@ def construire_rapport(lignes, vides, test_dist, meta) -> dict:
             "classification_mediane_s": round(statistics.median(t_classif), 3) if t_classif else 0.0,
             "base64_moyenne_s": round(statistics.mean(t_base64), 3) if t_base64 else 0.0,
             "n_classifications": len(t_classif),
+            "classification_p95_s": round(_centiles(t_classif)["p95"], 3) if t_classif else 0.0,
+        },
+        "politique_v2": rapport_politique(lignes, classifies),
+    }
+
+
+def rapport_politique(lignes: list[dict], classifies: list[dict]) -> dict:
+    """Section v2 : contrat, politique, longueurs, surcoût — comptes et formes seulement."""
+    admis = [x for x in lignes if x["gate_passed"]]
+    valides = [x for x in admis if x["bloque_validateur"] is None]
+    t_pol = [x["t_politique"] * 1000 for x in valides if x["t_politique"] is not None]
+    longueurs = [x["len_masque"] for x in admis]
+    return {
+        "documents_admis_par_le_portillon": len(admis),
+        "bloques_par_le_validateur_maskeddocument": dict(Counter(
+            x["bloque_validateur"] for x in admis if x["bloque_validateur"])),
+        "politique_entree_rejouee": {
+            "documents_controles": len(valides),
+            "refus_par_motif": dict(Counter(
+                x["politique_motif"] for x in valides if x["politique_motif"])),
+            "formes_jetons_refuses": dict(Counter(f for x in valides for f in x["formes_jetons"])),
+        },
+        "replis_classification": dict(Counter(
+            f"{x['repli_meca'][0]}:{x['repli_meca'][1]}" for x in classifies if x["repli_meca"])),
+        "longueurs_texte_masque": _centiles(longueurs),
+        "budget_texte_classification_car": _MAX_TEXTE_CAR,
+        "limites_passerelle": {"max_entree_car": LIMITES_DEFAUT.max_entree_car,
+                               "max_sortie_car": LIMITES_DEFAUT.max_sortie_car},
+        "admis_au_dela_du_budget": sum(1 for n in longueurs if n > _MAX_TEXTE_CAR),
+        "classifies_tronques": sum(1 for x in classifies if x["tronque"]),
+        "longueurs_brutes_content": _centiles(
+            [x["raw_len"] for x in lignes if x["kind"] == "content"]),
+        "surcout_politique_entree_ms": {
+            "mediane": round(statistics.median(t_pol), 3) if t_pol else 0.0,
+            "p95": round(_centiles(t_pol)["p95"], 3) if t_pol else 0.0,
         },
     }
+
+
+def comparer_v1(rapport: dict, chemin_v1: Path) -> dict | None:
+    """Écarts v2 − v1 sur les COMPTES et temps (jamais de valeur)."""
+    if not chemin_v1.exists():
+        return None
+    v1 = json.loads(chemin_v1.read_text(encoding="utf-8"))
+
+    def ecart(section: str, cle: str):
+        a, b = v1.get(section, {}).get(cle), rapport.get(section, {}).get(cle)
+        return {"v1": a, "v2": b,
+                "ecart": round(b - a, 3) if isinstance(a, (int, float)) and
+                isinstance(b, (int, float)) else None}
+
+    return {
+        "captures": ecart("ingestion", "total"),
+        "admis_portillon": ecart("texte", "gate_passed_total"),
+        "captures_classifiees": ecart("classification", "captures_classifiees"),
+        "repli_other": ecart("classification", "repli_other"),
+        "distribution_reel": {"v1": v1["classification"]["distribution_reel"],
+                              "v2": rapport["classification"]["distribution_reel"]},
+        "textes_vides_forces": {"v1": v1["texte"]["classification_forcee_textes_vides"],
+                                "v2": rapport["texte"]["classification_forcee_textes_vides"]},
+        "classification_mediane_s": ecart("temps", "classification_mediane_s"),
+        "classification_moyenne_s": ecart("temps", "classification_moyenne_s"),
+        "duree_totale_s": {"v1": v1["meta"].get("duree_totale_s"),
+                           "v2": rapport["meta"].get("duree_totale_s")},
+    }
+
+
+def _commit() -> dict:
+    def git(*args: str) -> str | None:
+        try:
+            r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
+                               timeout=10, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    return {"sha": git("rev-parse", "HEAD"),
+            "arbre_modifie": bool(git("status", "--porcelain", "--untracked-files=no"))}
+
+
+def verifier_destination_rapport(out: str, force: bool) -> None:
+    """Refuse d'écraser un rapport de référence `*_v1` existant sans `--force`."""
+    prefixe = Path(out)
+    existants = [p for p in (Path(f"{out}.json"), Path(f"{out}.md")) if p.exists()]
+    if prefixe.name.endswith("_v1") and existants and not force:
+        raise SystemExit(
+            f"refus : {prefixe.name} est un rapport de référence déjà présent "
+            f"({len(existants)} fichier(s)). Choisir un autre --out, ou --force."
+        )
+
+
+def resoudre_donnees(option: str | None) -> Path:
+    """Dossier des données amont : `--donnees`, sinon la variable `PG_DONNEES_AMONT`.
+
+    Aucun chemin par défaut propre à une machine. Le message d'erreur ne cite jamais
+    le chemin fourni (il peut contenir un nom de personne).
+    """
+    valeur = option or os.environ.get(ENV_DONNEES)
+    if not valeur:
+        raise SystemExit(
+            f"données amont non indiquées : passer --donnees <dossier> ou définir la "
+            f"variable d'environnement {ENV_DONNEES}. Rien n'est mesuré."
+        )
+    chemin = Path(valeur)
+    if not chemin.is_dir():
+        source = "--donnees" if option else ENV_DONNEES
+        raise SystemExit(f"données amont introuvables : le dossier donné par {source} "
+                         "n'existe pas. Rien n'est mesuré.")
+    return chemin
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--donnees", default="C:/Users/sahar/Desktop/IGL4/donnees-amont")
+    parser.add_argument("--donnees", default=None,
+                        help=f"dossier des sorties amont (défaut : variable {ENV_DONNEES})")
     parser.add_argument("--max-classif", type=int, default=None)
     parser.add_argument("--out", default=str(ROOT / "eval" / "reports" / "resultats_integration_v1"))
+    parser.add_argument("--force", action="store_true",
+                        help="autorise l'écrasement d'un rapport *_v1 existant")
     args = parser.parse_args(argv)
+    donnees = resoudre_donnees(args.donnees)
+    verifier_destination_rapport(args.out, args.force)  # avant tout calcul
 
-    donnees = Path(args.donnees)
     data, caps = charger(donnees)
     identifiers, profil = construire_profil(data)
     print(f"{len(caps)} captures ; profil : {len(identifiers)} identifiants reconstruits "
@@ -340,7 +599,7 @@ def main(argv=None) -> int:
 
     t0 = time.perf_counter()
     lignes = traiter(caps, identifiers, profil, max_classif=args.max_classif)
-    vides = classifier_textes_vides(caps)
+    vides = classifier_textes_vides(caps, identifiers)
     duree = time.perf_counter() - t0
 
     cases = json.loads((ROOT / "eval" / "datasets" / "cases_classification_v2.json")
@@ -349,15 +608,21 @@ def main(argv=None) -> int:
 
     meta = {
         "date": time.strftime("%Y-%m-%d %H:%M"), "donnees": donnees.name,
+        "commit": _commit(),
         "masquage": "use_gliner=False (couche 2 neuronale désactivée)",
         "modele_classif": "qwen2.5:7b (Ollama local)", "duree_totale_s": round(duree, 1),
+        "max_classif": args.max_classif,
         "categories_contrat": [c.value for c in FindingCategory],
     }
     rapport = construire_rapport(lignes, vides, test_dist, meta)
+    rapport["comparaison_v1"] = comparer_v1(
+        rapport, ROOT / "eval" / "reports" / "resultats_integration_v1.json")
 
     Path(f"{args.out}.json").write_text(
         json.dumps(rapport, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(rapport, ensure_ascii=False, indent=2))
+    # Console : sections de COMPTES seulement (pas le top 10, pas d'identifiant).
+    for section in ("texte", "classification", "temps", "politique_v2", "comparaison_v1"):
+        print(f"--- {section}\n" + json.dumps(rapport[section], ensure_ascii=False, indent=1))
     print(f"\nRapport JSON : {args.out}.json")
     return 0
 

@@ -1,0 +1,329 @@
+{
+  "meta": {
+    "date": "2026-12-07 01:55",
+    "donnees": "donnees-amont",
+    "commit": {
+      "sha": "5451db6f9c91be880e6752acaa7eb22a748a5d3b",
+      "arbre_modifie": true
+    },
+    "masquage": "use_gliner=False (couche 2 neuronale désactivée)",
+    "modele_classif": "qwen2.5:7b (Ollama local)",
+    "duree_totale_s": 830.9,
+    "max_classif": null,
+    "categories_contrat": [
+      "contact",
+      "identity",
+      "photo",
+      "old_account",
+      "leaked_password",
+      "other"
+    ]
+  },
+  "ingestion": {
+    "total": 491,
+    "content": 412,
+    "discovery": 79,
+    "by_domain_category": {
+      "social network": 467,
+      "other website": 13,
+      "people-search / data broker": 11
+    },
+    "source_fuite": 11,
+    "had_base64": 4,
+    "published_at_present_content": 412,
+    "published_at_present_discovery": 0
+  },
+  "texte": {
+    "content_total": 412,
+    "sans_texte_exploitable": 60,
+    "pct_sans_texte": 14.6,
+    "gate_passed_total": 47,
+    "non_exploitables_gated": 60,
+    "classification_forcee_textes_vides": {
+      "identity": 12,
+      "other": 48
+    }
+  },
+  "classification": {
+    "captures_classifiees": 47,
+    "distribution_reel": {
+      "other": 37,
+      "identity": 6,
+      "contact": 4
+    },
+    "repli_other": 0,
+    "distribution_test_48": {
+      "contact": 8,
+      "old_account": 8,
+      "leaked_password": 8,
+      "identity": 8,
+      "photo": 8,
+      "other": 8
+    }
+  },
+  "entite": {
+    "avant_distribution": {
+      "rejete": 489,
+      "a_revoir": 2
+    },
+    "apres_distribution": {
+      "a_revoir": 414,
+      "rejete": 77
+    },
+    "avant_content": {
+      "rejete": 412
+    },
+    "apres_content": {
+      "a_revoir": 412
+    }
+  },
+  "risque": {
+    "avant_captures_scorees": 2,
+    "avant_distribution_severity": {
+      "medium": 2
+    },
+    "apres_captures_scorees": 20,
+    "apres_distribution_severity": {
+      "low": 17,
+      "medium": 3
+    },
+    "top10": [
+      {
+        "rang": 1,
+        "severity": "medium",
+        "score": 0.3931,
+        "kind": "content",
+        "domain_category": "social network",
+        "categorie": "identity",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 2,
+        "severity": "medium",
+        "score": 0.36,
+        "kind": "discovery",
+        "domain_category": "social network",
+        "categorie": "identity",
+        "er_decision": "a_revoir",
+        "provenance_statut": null,
+        "source_fuite": false,
+        "page_active": false,
+        "has_published_at": false
+      },
+      {
+        "rang": 3,
+        "severity": "medium",
+        "score": 0.36,
+        "kind": "discovery",
+        "domain_category": "social network",
+        "categorie": "identity",
+        "er_decision": "a_revoir",
+        "provenance_statut": null,
+        "source_fuite": false,
+        "page_active": false,
+        "has_published_at": false
+      },
+      {
+        "rang": 4,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 5,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 6,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 7,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 8,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 9,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      },
+      {
+        "rang": 10,
+        "severity": "low",
+        "score": 0.1344,
+        "kind": "content",
+        "domain_category": "social network",
+        "categorie": "other",
+        "er_decision": "a_revoir",
+        "provenance_statut": "needs_confirmation",
+        "source_fuite": false,
+        "page_active": true,
+        "has_published_at": true
+      }
+    ]
+  },
+  "temps": {
+    "par_capture_moyenne_s": 0.868,
+    "par_capture_mediane_s": 0.001,
+    "classification_moyenne_s": 8.663,
+    "classification_mediane_s": 8.802,
+    "base64_moyenne_s": 7.053,
+    "n_classifications": 47,
+    "classification_p95_s": 10.245
+  },
+  "politique_v2": {
+    "documents_admis_par_le_portillon": 47,
+    "bloques_par_le_validateur_maskeddocument": {},
+    "politique_entree_rejouee": {
+      "documents_controles": 47,
+      "refus_par_motif": {},
+      "formes_jetons_refuses": {}
+    },
+    "replis_classification": {},
+    "longueurs_texte_masque": {
+      "n": 47,
+      "min": 13,
+      "p50": 51,
+      "p90": 397,
+      "p95": 671,
+      "p99": 1312,
+      "max": 1312
+    },
+    "budget_texte_classification_car": 4073,
+    "limites_passerelle": {
+      "max_entree_car": 6000,
+      "max_sortie_car": 4000
+    },
+    "admis_au_dela_du_budget": 0,
+    "classifies_tronques": 0,
+    "longueurs_brutes_content": {
+      "n": 412,
+      "min": 0,
+      "p50": 17,
+      "p90": 440,
+      "p95": 1296,
+      "p99": 1822,
+      "max": 2738
+    },
+    "surcout_politique_entree_ms": {
+      "mediane": 3.67,
+      "p95": 6.208
+    }
+  },
+  "comparaison_v1": {
+    "captures": {
+      "v1": 491,
+      "v2": 491,
+      "ecart": 0
+    },
+    "admis_portillon": {
+      "v1": 47,
+      "v2": 47,
+      "ecart": 0
+    },
+    "captures_classifiees": {
+      "v1": 47,
+      "v2": 47,
+      "ecart": 0
+    },
+    "repli_other": {
+      "v1": 0,
+      "v2": 0,
+      "ecart": 0
+    },
+    "distribution_reel": {
+      "v1": {
+        "other": 36,
+        "identity": 6,
+        "contact": 5
+      },
+      "v2": {
+        "other": 37,
+        "identity": 6,
+        "contact": 4
+      }
+    },
+    "textes_vides_forces": {
+      "v1": {
+        "identity": 12,
+        "other": 48
+      },
+      "v2": {
+        "identity": 12,
+        "other": 48
+      }
+    },
+    "classification_mediane_s": {
+      "v1": 7.467,
+      "v2": 8.802,
+      "ecart": 1.335
+    },
+    "classification_moyenne_s": {
+      "v1": 7.579,
+      "v2": 8.663,
+      "ecart": 1.084
+    },
+    "duree_totale_s": {
+      "v1": 743.0,
+      "v2": 830.9
+    }
+  }
+}

@@ -1,0 +1,431 @@
+{
+  "$defs": {
+    "ContributionErStatus": {
+      "description": "Statut ER d'une trouvaille retenue (Q3) : confirmée ou à revoir, rien d'autre.",
+      "enum": [
+        "confirmed",
+        "to_review"
+      ],
+      "title": "ContributionErStatus",
+      "type": "string"
+    },
+    "RiskAction": {
+      "additionalProperties": false,
+      "description": "Action recommandée (FR-S74) : gain recalculé, effort, trouvailles visées.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/RiskActionCode"
+        },
+        "effort": {
+          "$ref": "#/$defs/RiskEffort"
+        },
+        "finding_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Finding Ids",
+          "type": "array"
+        },
+        "gain": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 100.0,
+          "title": "Gain",
+          "type": "number"
+        },
+        "gains_by_scenario": {
+          "items": {
+            "$ref": "#/$defs/ScenarioGain"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "title": "Gains By Scenario",
+          "type": "array"
+        },
+        "rank": {
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rank",
+        "code",
+        "finding_ids",
+        "effort",
+        "gain",
+        "gains_by_scenario"
+      ],
+      "title": "RiskAction",
+      "type": "object"
+    },
+    "RiskActionCode": {
+      "description": "Actions de réduction (FR-S74), vocabulaire fermé.",
+      "enum": [
+        "changer_mot_de_passe",
+        "demander_dereferencement",
+        "supprimer_compte",
+        "demander_effacement"
+      ],
+      "title": "RiskActionCode",
+      "type": "string"
+    },
+    "RiskContribution": {
+      "additionalProperties": false,
+      "description": "Trouvaille retenue, ses facteurs et sa part du score (FR-S71, FR-S72).",
+      "properties": {
+        "data_type": {
+          "$ref": "#/$defs/RiskDataType"
+        },
+        "data_types": {
+          "items": {
+            "$ref": "#/$defs/RiskDataType"
+          },
+          "minItems": 1,
+          "title": "Data Types",
+          "type": "array"
+        },
+        "er_confidence": {
+          "maximum": 1.0,
+          "minimum": 0.5,
+          "title": "Er Confidence",
+          "type": "number"
+        },
+        "er_status": {
+          "$ref": "#/$defs/ContributionErStatus"
+        },
+        "exploitability": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Exploitability",
+          "type": "number"
+        },
+        "finding_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "freshness": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Freshness",
+          "type": "number"
+        },
+        "freshness_known": {
+          "title": "Freshness Known",
+          "type": "boolean"
+        },
+        "per_scenario": {
+          "items": {
+            "$ref": "#/$defs/ScenarioContribution"
+          },
+          "maxItems": 5,
+          "minItems": 5,
+          "title": "Per Scenario",
+          "type": "array"
+        },
+        "points": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Points",
+          "type": "number"
+        },
+        "risk": {
+          "maximum": 0.99,
+          "minimum": 0.0,
+          "title": "Risk",
+          "type": "number"
+        },
+        "scenario": {
+          "$ref": "#/$defs/RiskScenario"
+        },
+        "sensitivity": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Sensitivity",
+          "type": "number"
+        },
+        "visibility": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Visibility",
+          "type": "number"
+        }
+      },
+      "required": [
+        "finding_id",
+        "er_status",
+        "er_confidence",
+        "visibility",
+        "freshness",
+        "freshness_known",
+        "data_types",
+        "scenario",
+        "data_type",
+        "sensitivity",
+        "exploitability",
+        "risk",
+        "points",
+        "per_scenario"
+      ],
+      "title": "RiskContribution",
+      "type": "object"
+    },
+    "RiskDataType": {
+      "description": "Type de donnée exposée, qui porte la sensibilité et l'exploitabilité.",
+      "enum": [
+        "mot_de_passe",
+        "identite",
+        "photo",
+        "coordonnee",
+        "ancien_compte",
+        "autre",
+        "nom",
+        "email",
+        "telephone",
+        "pseudo",
+        "ville",
+        "employeur",
+        "etablissement",
+        "centre_interet",
+        "service_utilise"
+      ],
+      "title": "RiskDataType",
+      "type": "string"
+    },
+    "RiskEffort": {
+      "description": "Effort demandé à l'utilisateur, ordonné.",
+      "enum": [
+        "faible",
+        "moyen",
+        "eleve"
+      ],
+      "title": "RiskEffort",
+      "type": "string"
+    },
+    "RiskFlags": {
+      "additionalProperties": false,
+      "description": "Indicateurs de qualité de l'évaluation.",
+      "properties": {
+        "fraicheur_inconnue": {
+          "minimum": 0,
+          "title": "Fraicheur Inconnue",
+          "type": "integer"
+        },
+        "sans_persona": {
+          "title": "Sans Persona",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "fraicheur_inconnue",
+        "sans_persona"
+      ],
+      "title": "RiskFlags",
+      "type": "object"
+    },
+    "RiskLevel": {
+      "description": "Niveau lisible d'un score entier.",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "RiskLevel",
+      "type": "string"
+    },
+    "RiskScenario": {
+      "description": "Les 5 scénarios d'exploitation de FR-S70, dans l'ordre du contrat.",
+      "enum": [
+        "usurpation",
+        "phishing_cible",
+        "harcelement",
+        "reputation",
+        "fraude_financiere"
+      ],
+      "title": "RiskScenario",
+      "type": "string"
+    },
+    "RiskStatus": {
+      "description": "État de l'évaluation.",
+      "enum": [
+        "ok",
+        "partiel",
+        "vide"
+      ],
+      "title": "RiskStatus",
+      "type": "string"
+    },
+    "ScenarioContribution": {
+      "additionalProperties": false,
+      "description": "Risque d'une trouvaille pour un scénario : le type le plus exploitable.",
+      "properties": {
+        "data_type": {
+          "$ref": "#/$defs/RiskDataType"
+        },
+        "exploitability": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Exploitability",
+          "type": "number"
+        },
+        "points": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Points",
+          "type": "number"
+        },
+        "risk": {
+          "maximum": 0.99,
+          "minimum": 0.0,
+          "title": "Risk",
+          "type": "number"
+        },
+        "scenario": {
+          "$ref": "#/$defs/RiskScenario"
+        },
+        "sensitivity": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Sensitivity",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scenario",
+        "data_type",
+        "sensitivity",
+        "exploitability",
+        "risk",
+        "points"
+      ],
+      "title": "ScenarioContribution",
+      "type": "object"
+    },
+    "ScenarioGain": {
+      "additionalProperties": false,
+      "description": "Baisse du score d'un scénario si l'action est faite.",
+      "properties": {
+        "gain": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Gain",
+          "type": "number"
+        },
+        "scenario": {
+          "$ref": "#/$defs/RiskScenario"
+        }
+      },
+      "required": [
+        "scenario",
+        "gain"
+      ],
+      "title": "ScenarioGain",
+      "type": "object"
+    },
+    "ScenarioScore": {
+      "additionalProperties": false,
+      "description": "Score d'un scénario (FR-S70).",
+      "properties": {
+        "level": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "scenario": {
+          "$ref": "#/$defs/RiskScenario"
+        },
+        "score": {
+          "maximum": 99,
+          "minimum": 0,
+          "title": "Score",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scenario",
+        "score",
+        "level"
+      ],
+      "title": "ScenarioScore",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Évaluation d'exposition d'un utilisateur (I-11, partie risque, GET /risk).",
+  "properties": {
+    "actions": {
+      "items": {
+        "$ref": "#/$defs/RiskAction"
+      },
+      "title": "Actions",
+      "type": "array"
+    },
+    "assessed_at": {
+      "format": "date-time",
+      "title": "Assessed At",
+      "type": "string"
+    },
+    "bareme_version": {
+      "pattern": "^exposition-v\\d+(\\.\\d+)?$",
+      "title": "Bareme Version",
+      "type": "string"
+    },
+    "contributions": {
+      "items": {
+        "$ref": "#/$defs/RiskContribution"
+      },
+      "title": "Contributions",
+      "type": "array"
+    },
+    "excluded_findings": {
+      "minimum": 0,
+      "title": "Excluded Findings",
+      "type": "integer"
+    },
+    "flags": {
+      "$ref": "#/$defs/RiskFlags"
+    },
+    "global_score": {
+      "maximum": 99,
+      "minimum": 0,
+      "title": "Global Score",
+      "type": "integer"
+    },
+    "level": {
+      "$ref": "#/$defs/RiskLevel"
+    },
+    "scenarios": {
+      "items": {
+        "$ref": "#/$defs/ScenarioScore"
+      },
+      "maxItems": 5,
+      "minItems": 5,
+      "title": "Scenarios",
+      "type": "array"
+    },
+    "status": {
+      "$ref": "#/$defs/RiskStatus"
+    },
+    "user_id": {
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "assessed_at",
+    "bareme_version",
+    "status",
+    "global_score",
+    "level",
+    "scenarios",
+    "contributions",
+    "actions",
+    "flags",
+    "excluded_findings"
+  ],
+  "title": "RiskAssessment",
+  "type": "object"
+}
