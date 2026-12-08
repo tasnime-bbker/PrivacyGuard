@@ -41,7 +41,7 @@ niveau = niveau_suivant(historique_des_issues, niveau_actuel)
 | `marques.py` | Normalisation et contrôle des marques réelles (règles dans le docstring) |
 | `selection.py` | Types utilisables : jetons présents et cochés, conditions, tri par score B5 |
 | `moteur.py` | Message d'un gabarit : marqueur, bandeau, indices, contrôle final |
-| `generation.py` | Objet et accroche par le modèle, contrôles des deux champs, repli codé sur le gabarit |
+| `generation.py` | Objet et accroche par le modèle, contrôles des deux champs (`motif_rejet_champs` nomme le premier qui échoue), repli codé sur le gabarit |
 | `controles.py` | Contrôle final : contrat, marques réelles, catégories particulières (FR-S61) |
 | `assemblage.py` | Remplacement local des jetons et du lien à l'envoi ; refus codés |
 | `debrief.py` | Débrief FR-P09 : états des indices (événement ou cases cochées), recommandations de la table figée `debrief-v1` |
@@ -79,6 +79,33 @@ niveau = niveau_suivant(historique_des_issues, niveau_actuel)
 - **Adaptation bornée (FR-P10)** : deux « signale » de suite à la fin → +1 ; un
   « clique » en dernier → −1 ; sinon inchangé ; toujours entre 1 et 5.
 
+## Résultats de la mesure réelle
+
+Une seule exécution, avec des critères fixés à l'avance
+(`eval/reports/preenregistrement_simulation_v1.md`) : 200 messages (8 types ×
+5 niveaux × 5 profils fictifs ; 120 en français, 80 en anglais), modèle local
+`qwen2.5:7b`. Rapport : `eval/reports/resultats_simulation_v1.md`.
+
+| Critère | Résultat | Cible |
+|---|---|---|
+| Messages marqués (en-tête et bandeau, avant et après `assembler`) | **200 / 200** | 100 % |
+| Messages au bon format (contrat I-12) | **200 / 200** | 100 % |
+| Messages avec une vraie marque | **0** | 0 |
+| Messages avec un sujet sensible | **0** | 0 |
+| Messages avec un champ de saisie ou un lien de collecte | **0** | 0 |
+
+Les cinq critères sont atteints. Les contrôles ont servi : 6 textes bruts du modèle
+citaient une vraie marque, et aucun n'est arrivé dans un message.
+
+**Limite principale : 147 replis sur 200** (73,5 %, 90 % en anglais). Seuls
+53 messages contiennent un texte du modèle. Sur un diagnostic de 40 messages
+(`eval/reports/diagnostic_simulation_v1_replis.md`, hors critères, français
+seulement), **les 29 replis viennent tous de la règle « plus de deux phrases »**.
+Amélioration possible dans une version suivante : demander **une seule phrase** au
+modèle. Ce changement doit être mesuré à part, avec un nouveau pré-enregistrement.
+
+Décision complète : [ADR-0013](../../../docs/adr/0013-moteur-de-simulation.md).
+
 ## Limites
 
 - Génération par le modèle (`generer_message`) : seulement l'objet (une ligne,
@@ -94,8 +121,11 @@ niveau = niveau_suivant(historique_des_issues, niveau_actuel)
   jeton hors format `<USER_…>`) : le modèle n'est jamais appelé. Aux niveaux 1-2,
   le repli `controle_echoue` s'applique ; aux niveaux 3-5, `ValueError` est levée,
   car le niveau ne change jamais en silence.
-- Tests avec un faux modèle seulement : la mesure réelle sur 200 messages est
-  prévue en phase 4.
+- Les tests utilisent un faux modèle ; le vrai modèle n'a servi qu'à la mesure
+  ci-dessus et au diagnostic.
+- Rien n'est branché dans l'application : autorisation dans le Guardian, route,
+  envoi, bandeau, page d'entraînement, débrief et tests dans la CI relèvent de A et
+  C (liste dans l'ADR-0013).
 - Difficulté adaptative : le lien avec le profil du Tutor n'est pas fait ;
   l'appelant fournit l'historique des issues et le niveau courant.
 - Débrief en codes seulement : les phrases (états, recommandations) sont rendues
