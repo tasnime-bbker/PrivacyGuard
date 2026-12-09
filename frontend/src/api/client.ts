@@ -66,6 +66,7 @@ function mapCandidate(value: unknown): Candidate {
     profile: string(item.profile, "candidate profile"),
     imageUrl: typeof item.image_url === "string" ? item.image_url : undefined,
     avatarDataUrl: typeof item.avatar_data_url === "string" ? item.avatar_data_url : undefined,
+    facebookVerified: item.facebook_verified === true,
     displayName: typeof item.display_name === "string" ? item.display_name : undefined,
     headline: typeof item.headline === "string" ? item.headline : undefined,
     confidence,
@@ -241,10 +242,13 @@ function mapSearchDiagnostics(body: Record<string, unknown>): SearchDiagnostics 
 
 export const liveClient: ApiClient = {
   async verifyIdentity(input) {
-    const body = record(await request("/identity/verify", { method: "POST", body: JSON.stringify(input) }));
+    const { useTestEmail, ...identity } = input;
+    const body = record(await request("/identity/verify", {
+      method: "POST", body: JSON.stringify({ ...identity, use_test_email: useTestEmail }),
+    }));
     const sessionId = string(body.session_id, "session id");
     window.sessionStorage.setItem(sessionKey, sessionId);
-    window.sessionStorage.setItem(identityKey, JSON.stringify(input));
+    window.sessionStorage.setItem(identityKey, JSON.stringify(identity));
     window.sessionStorage.removeItem(confirmationKey);
     return { verificationStatus: string(body.verification_status, "verification status"), sessionId };
   },
@@ -319,14 +323,39 @@ export const liveClient: ApiClient = {
       lockedPlatformIds: stringArray(body.locked_platform_ids),
       scraperPlatformIds: stringArray(body.scraper_platform_ids),
       incomplete: body.state === "partial",
+      facebookVerificationRequired: body.facebook_verification_required === true,
+      localTesting: body.local_testing === true,
     };
   },
 
-  async confirmCandidates(candidateIds, authorizedScopeConfirmed) {
+  async startFacebookVerification(candidateId) {
+    const body = record(await request("/candidates/facebook/start", {
+      method: "POST", body: JSON.stringify({ session_id: readSession(), candidate_id: candidateId }),
+    }));
+    return string(body.authorization_url, "Facebook authorization URL");
+  },
+
+  async facebookVerificationStatus(candidateId) {
+    const body = record(await request(
+      "/session/" + encodeURIComponent(readSession()) + "/facebook-verification/" + encodeURIComponent(candidateId),
+      { cache: "no-store" },
+    ));
+    return {
+      status: string(body.status, "Facebook verification status"),
+      message: typeof body.message === "string" ? body.message : "",
+    };
+  },
+
+  async confirmCandidates(candidateIds, authorizedScopeConfirmed, skipFacebookForTesting = false) {
     if (!authorizedScopeConfirmed) throw new Error("Confirm the authorized search scope before selecting accounts.");
     const body = record(await request("/candidates/confirm", {
       method: "POST",
-      body: JSON.stringify({ session_id: readSession(), candidate_ids: candidateIds, authorized_scope_confirmed: authorizedScopeConfirmed }),
+      body: JSON.stringify({
+        session_id: readSession(),
+        candidate_ids: candidateIds,
+        authorized_scope_confirmed: authorizedScopeConfirmed,
+        skip_facebook_verification_for_testing: skipFacebookForTesting,
+      }),
     }));
     const confirmation: StoredConfirmation = {
       urls: stringArray(body.confirmed_urls),

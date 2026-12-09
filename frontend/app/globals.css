@@ -427,6 +427,6 @@ html.dark textarea::placeholder {
   .page-grid, .field-grid, .toolkit-hero { grid-template-columns: 1fr; }
   .ledger-row { grid-template-columns: 1fr auto; padding: 12px 0; }
   .candidate-row { grid-template-columns: 28px 56px minmax(0, 1fr); gap: 12px; }
-  .candidate-row .status-stamp { grid-column: 3; justify-self: start; }
+  .candidate-row-actions { grid-column: 3; justify-self: start; }
   .action-row { flex-direction: column; align-items: stretch; }
 }

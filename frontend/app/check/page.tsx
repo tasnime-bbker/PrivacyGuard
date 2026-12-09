@@ -14,13 +14,16 @@ export default function SelfCheckPage() {
   const { tr } = useI18n();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
+  const [authReady, setAuthReady] = useState(false);
+  const [localTesting, setLocalTesting] = useState(false);
+  const [useTestEmail, setUseTestEmail] = useState(false);
   const [consent, setConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [session, setSession] = useState("");
   const [cloudArchive, setCloudArchive] = useState(false);
   const [archiveAvailable, setArchiveAvailable] = useState(false);
-  const [variants, setVariants] = useState<string[]>([]);
   const stopRequested = useRef(false);
 
   // Integrated HIBP k-anonymity password breach check
@@ -30,21 +33,27 @@ export default function SelfCheckPage() {
 
   useEffect(() => {
     fetch("/api/auth/status", { credentials: "include" })
-      .then((response) => response.json())
-      .then((status) => {
-        if (status.enabled && (!status.verified || status.requires_totp)) {
-          window.location.assign("/account");
-        } else if (status.email) {
-          setEmail((prev) => prev || status.email);
-        }
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not check account status.");
+        return response.json();
       })
-      .catch(() => {});
+      .then((status) => {
+        if (status.enabled && (!status.verified || !status.email || status.requires_totp)) {
+          window.location.assign("/account");
+          return;
+        }
+        if (status.enabled) {
+          setVerifiedEmail(status.email);
+          setEmail(status.email);
+        }
+        setAuthReady(true);
+      })
+      .catch(() => setError(tr("Impossible de vérifier votre compte.", "Could not check your PrivacyGuard account.")));
 
     apiClient
       .me()
       .then((me) => {
         if (me.display_name) setName((prev) => prev || me.display_name);
-        if (me.email) setEmail((prev) => prev || me.email);
       })
       .catch(() => {});
 
@@ -52,6 +61,7 @@ export default function SelfCheckPage() {
       .then((response) => response.json())
       .then((health) => {
         setArchiveAvailable(health.services?.archive === "supabase");
+        setLocalTesting(health.local_testing === true);
       })
       .catch(() => {});
   }, []);
@@ -100,12 +110,13 @@ export default function SelfCheckPage() {
 
   async function runCheck(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!authReady || loading) return;
     setLoading(true);
     setError("");
     setSession("");
     stopRequested.current = false;
     try {
-      const { sessionId } = await api.verifyIdentity({ name, email });
+      const { sessionId } = await api.verifyIdentity({ name, email, useTestEmail });
       setSession(sessionId);
       if (archiveAvailable) {
         const response = await fetch(`/api/session/${encodeURIComponent(sessionId)}/consent`, {
@@ -123,8 +134,8 @@ export default function SelfCheckPage() {
     } catch (reason) {
       if (!stopRequested.current && !(reason instanceof CheckStoppedError)) {
         setError(
-          reason instanceof Error && reason.message === "error"
-            ? "error"
+          reason instanceof Error
+            ? reason.message
             : tr("La découverte de profils n'a pas abouti.", "Profile discovery could not be completed.")
         );
       }
@@ -157,6 +168,7 @@ export default function SelfCheckPage() {
                   <span>01 / {tr("NOM COMPLET", "FULL NAME")}</span>
                   <Field>
                     <Input
+                      aria-label={tr("Nom complet", "Full name")}
                       autoComplete="name"
                       required
                       value={name}
@@ -169,48 +181,34 @@ export default function SelfCheckPage() {
                   <span>02 / EMAIL</span>
                   <Field>
                     <Input
+                      aria-label={tr("E-mail", "Email")}
                       type="email"
                       autoComplete="email"
                       contentBefore={<MailRegular />}
                       required
+                      readOnly={!authReady || Boolean(verifiedEmail && !useTestEmail)}
                       value={email}
                       onChange={(_, data) => setEmail(data.value)}
                     />
                   </Field>
-                  <span className="status-stamp">{tr("Requis", "Required")}</span>
+                  <span className="status-stamp">
+                    {verifiedEmail && !useTestEmail ? tr("Vérifié", "Verified") : tr("Requis", "Required")}
+                  </span>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  disabled={name.trim().length < 2}
-                  onClick={async () => {
-                    const response = await fetch("/api/name-variants", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ name }),
-                    });
-                    if (response.ok) {
-                      setVariants((await response.json()).variants.filter((variant: string) => variant !== name));
-                    }
+              {localTesting && verifiedEmail && (
+                <Checkbox
+                  size="medium"
+                  checked={useTestEmail}
+                  label={tr("Utiliser un autre e-mail pour le test local", "Use a different email for local testing")}
+                  onChange={(_, data) => {
+                    const enabled = data.checked === true;
+                    setUseTestEmail(enabled);
+                    if (!enabled) setEmail(verifiedEmail);
                   }}
-                >
-                  {tr("Suggérer des variantes orthographiques", "Suggest alternate spellings")}
-                </Button>
-                {variants.map((variant) => (
-                  <Button
-                    key={variant}
-                    type="button"
-                    onClick={() => {
-                      setName(variant);
-                      setVariants([]);
-                    }}
-                  >
-                    {variant}
-                  </Button>
-                ))}
-              </div>
+                />
+              )}
 
               <Checkbox
                 className="consent-check"
@@ -244,7 +242,7 @@ export default function SelfCheckPage() {
                   appearance="primary"
                   type="submit"
                   icon={<SearchRegular />}
-                  disabled={!consent || loading}
+                  disabled={!authReady || !consent || loading}
                 >
                   {loading
                     ? tr("Recherche & Découverte en cours...", "Starting account review")

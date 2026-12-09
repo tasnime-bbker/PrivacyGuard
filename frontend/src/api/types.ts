@@ -4,6 +4,7 @@ export type Candidate = {
   profile: string;
   imageUrl?: string;
   avatarDataUrl?: string;
+  facebookVerified: boolean;
   displayName?: string;
   headline?: string;
   confidence: number;
@@ -103,6 +104,7 @@ export type IdentityInput = {
   name: string;
   email: string;
   phone?: string;
+  useTestEmail?: boolean;
 };
 
 export type ApiClient = {
@@ -115,8 +117,17 @@ export type ApiClient = {
   downloadWorkbook(): Promise<Blob>;
   downloadResultsJson(): Promise<Blob>;
   downloadInstagramImages(): Promise<Blob>;
-  discoverCandidates(authorizedScope: boolean, retry?: boolean): Promise<{ candidates: Candidate[]; lockedPlatformIds: string[]; scraperPlatformIds: string[]; incomplete: boolean }>;
-  confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
+  discoverCandidates(authorizedScope: boolean, retry?: boolean): Promise<{
+    candidates: Candidate[];
+    lockedPlatformIds: string[];
+    scraperPlatformIds: string[];
+    incomplete: boolean;
+    facebookVerificationRequired: boolean;
+    localTesting: boolean;
+  }>;
+  startFacebookVerification(candidateId: string): Promise<string>;
+  facebookVerificationStatus(candidateId: string): Promise<{ status: string; message: string }>;
+  confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean, skipFacebookForTesting?: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
   searchPlatforms(allowedPlatformIds: string[]): Promise<PlatformAgentRun[]>;
   searchDorks(): Promise<SearchSource[]>;
   getResults(sessionId: string): Promise<{ results: unknown[]; sources: string[] }>;
