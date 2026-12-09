@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import { TexteMasque } from "../Jeton";
-import { date, nomSite, pourcent } from "../format";
+import { date, nombre, nomSite, pourcent } from "../format";
 import { libelle } from "../libelles";
 import { CONSEIL_ATTRIBUT, CONSEIL_CATEGORIE, PROTECTION } from "./conseils";
 import type { CarteTableau, Dossier, Tableau } from "./donnees";
@@ -74,7 +74,7 @@ function DetailCarte({ carte, dossier, tableau, onOuvrir }: {
             ["Statut", libelle("statutTrouvaille", t.statut)],
             ["Observée le", date(t.observeeLe)],
             ...(t.publieeLe ? [["Publiée le", date(t.publieeLe)] as [string, ReactNode]] : []),
-            ["Poids dans le score", d.points > 0 ? `${d.points} points` : "ne compte pas dans le score"],
+            ["Poids dans le score", d.points > 0 ? `${nombre(d.points)} points` : "ne compte pas dans le score"],
           ]} />
           {carte.aVerifier && (
             <p><Link href="/espace/donnees">Confirmer sur « Mes données exposées »</Link></p>
@@ -85,7 +85,7 @@ function DetailCarte({ carte, dossier, tableau, onOuvrir }: {
                 <ul>
                   {d.actions.map((a) => (
                     <li key={a.rang}>
-                      {`${libelle("action", a.code)} — effort ${libelle("effort", a.effort).toLowerCase()}, −${a.gain} pts`}
+                      {`${libelle("action", a.code)} — effort ${libelle("effort", a.effort).toLowerCase()}, −${nombre(a.gain)} pts`}
                     </li>
                   ))}
                 </ul>

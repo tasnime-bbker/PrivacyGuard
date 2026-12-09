@@ -43,12 +43,12 @@
   --attention-texte: #713f12;
 
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 20px;
   width: 100%;
-  max-width: 1280px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 24px max(16px, 2vw) 64px;
+  padding: 20px 12px 64px;
   box-sizing: border-box;
   color: var(--ink);
   font-family: "Inter", "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -158,7 +158,7 @@
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1.5;
-  overflow-wrap: anywhere;
+  white-space: nowrap; /* jamais coupé au milieu d'un mot : « Pas d'objectif fixé » tient sur une ligne */
 }
 .badge[data-ton="low"] { background: var(--low-fond); color: var(--low-texte); }
 .badge[data-ton="medium"] { background: var(--medium-fond); color: var(--medium-texte); }
@@ -327,7 +327,7 @@ td .ligneBoutons { margin: 0; }
 
 .actionsCles { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
 .actionsCles li { padding-left: 2px; }
-.actionsCles li b { display: block; }
+.actionsCles .gain { display: block; font-size: 13.5px; }
 
 /* --- Chiffres clés (Qualité) -------------------------------------------------------- */
 .chiffresCles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -566,3 +566,9 @@ td .ligneBoutons { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .barreRemplie, .progression span, .bouton, .menu a { transition: none; }
 }
+
+/* --- Score en haut de « Mes données exposées » --------------------------------------- */
+.scoreLigne { margin: 0; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.blocScore[data-principal] .carte { border: 2px solid var(--brand); box-shadow: 4px 4px 0 var(--shadow-offset); }
+.blocScore[data-principal] .scoreLigne { font-size: 28px; }
+.sansCoupure { white-space: nowrap; }

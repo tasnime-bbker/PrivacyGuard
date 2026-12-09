@@ -74,7 +74,7 @@ export function Qualite() {
         {(rapports) => (
           <>
             <Resume rapports={rapports} />
-            <div className={styles.grille} data-colonnes="2">
+            <div className={styles.grille} data-colonnes="1">
               {rapports.map((r) => <CarteRapport key={r.id} rapport={r} />)}
             </div>
           </>
@@ -116,7 +116,7 @@ function CarteRapport({ rapport: r }: { rapport: Rapport }) {
                 <tr key={c.libelle}>
                   <td>{c.libelle}</td>
                   <td>{valeur(c.valeur, c.unite)}</td>
-                  <td>{objectif(c)}</td>
+                  <td><span className={styles.sansCoupure}>{objectif(c)}</span></td>
                   <td><EtatCritere critere={c} /></td>
                 </tr>
               ))}

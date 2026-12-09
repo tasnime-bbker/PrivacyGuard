@@ -1,15 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ErreurApi, decider, etatAnalyse, lancerAnalyse, sessionCourante, trouvailles } from "../../../src/api/analyse";
-import type { Bilan, Decision, EtatAnalyse, Trouvaille } from "../../../src/api/analyseTypes";
+import { ErreurApi, decider, etatAnalyse, lancerAnalyse, risque, sessionCourante, trouvailles } from "../../../src/api/analyse";
+import type { Bilan, Decision, EtatAnalyse, Evaluation, Trouvaille } from "../../../src/api/analyseTypes";
 import { Badge, BadgeNiveau } from "../Badge";
 import { Carte } from "../Carte";
 import { EnTetePage } from "../EnTete";
 import { ErreurOuEtape, Requete, Vide, enErreurApi, useRequete } from "../Etats";
 import { TexteMasque } from "../Jeton";
 import styles from "../espace.module.css";
-import { nomSite, pluriel, pourcent } from "../format";
+import { nombre, nomSite, pluriel, pourcent } from "../format";
 import { libelle } from "../libelles";
 
 /** Intervalle de suivi d'une analyse en cours. */
@@ -159,6 +160,26 @@ function Probabilite({ valeur }: { valeur: number }) {
   );
 }
 
+/** Score courant, en haut de la page ; devient le message principal quand tout est vérifié. */
+function BlocScore({ evaluation: e, toutVerifie }: { evaluation: Evaluation; toutVerifie: boolean }) {
+  return (
+    <div className={styles.blocScore} data-principal={toutVerifie || undefined}>
+      <Carte titre={toutVerifie ? "Tout est vérifié — voici votre risque" : "Votre score"}>
+        <p className={styles.scoreLigne}>{`Votre score : ${nombre(e.score)} / 100 (${libelle("niveau", e.niveau)})`}</p>
+        <p className={styles.discret}>
+          {toutVerifie
+            ? "Toutes vos décisions sont prises en compte : voyez maintenant d'où vient ce score et comment le faire baisser."
+            : "Il est recalculé après chaque « C'est moi » ou « Pas moi »."}
+        </p>
+        <p className={styles.ligneBoutons}>
+          <Link className={styles.bouton} data-variante="primary" data-taille={toutVerifie ? "grand" : undefined}
+            href="/espace/risque">Voir mon risque</Link>
+        </p>
+      </Carte>
+    </div>
+  );
+}
+
 function Tableau({ session, initiales, classement }: {
   session: string; initiales: Trouvaille[]; classement: EtatAnalyse["classement"];
 }) {
@@ -166,6 +187,19 @@ function Tableau({ session, initiales, classement }: {
   const [annonce, setAnnonce] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupee, setOccupee] = useState<string | null>(null);
+  const [score, setScore] = useState<Evaluation | null>(null);
+
+  /** Recharge le score ; s'il est indisponible, le bloc n'est simplement pas montré. */
+  const chargerScore = useCallback(async () => {
+    try {
+      const r = await risque(session);
+      setScore(r ? r.evaluation : null);
+    } catch {
+      setScore(null);
+    }
+  }, [session]);
+
+  useEffect(() => { void chargerScore(); }, [chargerScore]);
 
   async function choisir(t: Trouvaille, decision: Decision) {
     setOccupee(t.id);
@@ -173,6 +207,7 @@ function Tableau({ session, initiales, classement }: {
     try {
       const mise = await decider(session, t.id, decision);
       setListe((l) => l.map((x) => (x.id === mise.id ? mise : x)));
+      await chargerScore();
       setAnnonce(decision === "moi" ? "Confirmé : le score sera recalculé."
         : t.nomSeul ? "Homonyme : trouvaille retirée, elle ne compte nulle part."
           : "Écarté : ne compte plus dans le score.");
@@ -194,6 +229,7 @@ function Tableau({ session, initiales, classement }: {
 
   return (
     <>
+      {score && <BlocScore evaluation={score} toutVerifie={aVerifier === 0} />}
       {classement && classement !== "ok" && <p className={styles.bandeau} role="note">{BANDEAUX[classement]}</p>}
       <Carte titre="Informations trouvées" note={pluriel(visibles.length, "élément")}>
         <p className={styles.compteur} data-reste={aVerifier > 0 || undefined}>

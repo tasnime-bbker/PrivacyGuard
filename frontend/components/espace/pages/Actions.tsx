@@ -9,7 +9,7 @@ import { Carte } from "../Carte";
 import { EnTetePage } from "../EnTete";
 import { Requete, enErreurApi, useRequete } from "../Etats";
 import styles from "../espace.module.css";
-import { nomSite } from "../format";
+import { nombre, nomSite } from "../format";
 import { libelle } from "../libelles";
 
 async function charger() {
@@ -106,7 +106,7 @@ function Plan({ session, initial, trouvailles: liste }: { session: string; initi
                       <tr key={a.rang}>
                         <td><span>{nom}</span>{sources(a) && <span className={styles.sousTexte}>{sources(a)}</span>}</td>
                         <td><Badge ton="neutral">{libelle("effort", a.effort)}</Badge></td>
-                        <td><b className={styles.gain}>{`−${a.gain}`}</b></td>
+                        <td><b className={styles.gain}>{`−${nombre(a.gain)}`}</b></td>
                         <td>
                           <div className={styles.ligneBoutons}>
                             <button type="button" className={styles.bouton} aria-label={`Simuler : ${nom}`}

@@ -9,6 +9,7 @@ import { EnTetePage } from "../EnTete";
 import { Chargement, ErreurOuEtape, enErreurApi } from "../Etats";
 import { Jauge } from "../Jauge";
 import styles from "../espace.module.css";
+import { nombre } from "../format";
 import { libelle } from "../libelles";
 
 const LIMITE = 20000;
@@ -122,7 +123,7 @@ function ContenuVerdict({ verdict: v }: { verdict: Verdict }) {
           {v.signaux.map((s) => (
             <li key={s.nom}>
               <span><span>{libelle("signal", s.nom)}</span><span className={styles.sousTexte}>{s.explication}</span></span>
-              <b>{`+${s.points}`}</b>
+              <b>{`+${nombre(s.points)}`}</b>
             </li>
           ))}
         </ul>

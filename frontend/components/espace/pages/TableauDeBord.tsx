@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useId, type ReactNode } from "react";
 import { ErreurApi, historiqueSimulation, risque, sessionCourante, trouvailles } from "../../../src/api/analyse";
-import type { HistoriqueSimulation, Risque, Trouvaille } from "../../../src/api/analyseTypes";
+import type { Action, HistoriqueSimulation, Risque, Trouvaille } from "../../../src/api/analyseTypes";
 import { BadgeNiveau } from "../Badge";
 import { Barre } from "../Barre";
 import { Carte } from "../Carte";
@@ -11,12 +11,17 @@ import { Courbe } from "../Courbe";
 import { EnTetePage } from "../EnTete";
 import { Requete, useRequete } from "../Etats";
 import styles from "../espace.module.css";
-import { pluriel } from "../format";
+import { nombre, nomSite, pluriel } from "../format";
 import { libelle } from "../libelles";
+import { risqueVu } from "../memoire";
 
 type Donnees =
   | { lancee: false }
-  | { lancee: true; risque: Risque; trouvailles: Trouvaille[]; simulations: HistoriqueSimulation | null };
+  | {
+    lancee: true; risque: Risque; trouvailles: Trouvaille[]; simulations: HistoriqueSimulation | null;
+    /** La page « Mon risque » a déjà été ouverte pendant cette session. */
+    risqueVu: boolean;
+  };
 
 async function charger(): Promise<Donnees> {
   const session = sessionCourante();
@@ -26,7 +31,7 @@ async function charger(): Promise<Donnees> {
       trouvailles(session),
       historiqueSimulation(session).catch(() => null), // facultatif : la page reste utile sans lui
     ]);
-    return { lancee: true, risque: r, trouvailles: t, simulations };
+    return { lancee: true, risque: r, trouvailles: t, simulations, risqueVu: risqueVu(session) };
   } catch (e) {
     // Pas encore d'analyse : ce n'est pas une erreur, c'est l'étape 1 du parcours.
     if (e instanceof ErreurApi && e.code === "ANALYSE_NON_LANCEE") return { lancee: false };
@@ -56,7 +61,7 @@ export function etapeCourante(d: Donnees): number {
   if (!d.lancee) return 0;
   if (d.trouvailles.some(aVerifier)) return 1;
   if (d.risque.evaluation.actions.length === 0) return -1;
-  return d.risque.actionsFaites.length > 0 ? 3 : 2;
+  return d.risque.actionsFaites.length > 0 || d.risqueVu ? 3 : 2;
 }
 
 function Parcours({ courante }: { courante: number }) {
@@ -88,6 +93,21 @@ function Parcours({ courante }: { courante: number }) {
         : <p className={styles.explication}>Parcours terminé : toutes vos trouvailles sont vérifiées et le plan d'action est traité.</p>}
     </Carte>
   );
+}
+
+/** Actions du plan, avec les sites visés ; deux actions identiques (même code, mêmes sites)
+ *  n'en font qu'une, dont le gain est la somme. Ordre : celui du plan (rang le plus petit). */
+export function actionsDistinctes(actions: Action[], liste: Trouvaille[]) {
+  const sitesDe = new Map(liste.map((t) => [t.id, nomSite(t.domaine)]));
+  const groupes = new Map<string, { action: Action; sites: string[]; gain: number; nombre: number }>();
+  for (const a of [...actions].sort((x, y) => x.rang - y.rang)) {
+    const sites = [...new Set(a.trouvailles.map((id) => sitesDe.get(id)).filter((s): s is string => !!s))].sort();
+    const cle = `${a.code}|${sites.join(",")}`;
+    const existant = groupes.get(cle);
+    if (existant) groupes.set(cle, { ...existant, gain: existant.gain + a.gain, nombre: existant.nombre + 1 });
+    else groupes.set(cle, { action: a, sites, gain: a.gain, nombre: 1 });
+  }
+  return [...groupes.values()];
 }
 
 function Indicateur({ libelle: nom, valeur, grand, children }: {
@@ -139,6 +159,7 @@ function Synthese({ risque: r, trouvailles: t, simulations }: {
   const restantes = t.filter(aVerifier).length;
   const ordonnees = [...e.actions].sort((a, b) => a.rang - b.rang);
   const premiere = ordonnees[0];
+  const principales = actionsDistinctes(e.actions, t).slice(0, 3);
   const signales = simulations?.resultats.filter((s) => s.issue === "signale").length ?? 0;
   return (
     <>
@@ -157,10 +178,12 @@ function Synthese({ risque: r, trouvailles: t, simulations }: {
             ? <p className={styles.discret}>Aucune action à faire pour l'instant.</p>
             : (
               <ol className={styles.actionsCles}>
-                {ordonnees.slice(0, 3).map((a) => (
-                  <li key={a.rang}>
-                    <b>{libelle("action", a.code)}</b>
-                    <span className={styles.gain}>{`−${a.gain} pts`}</span>
+                {principales.map((g) => (
+                  <li key={g.action.rang}>
+                    <b>{libelle("action", g.action.code)}</b>
+                    {g.sites.length > 0 && <span>{` — ${g.sites.join(", ")}`}</span>}
+                    {g.nombre > 1 && <span>{` × ${g.nombre}`}</span>}
+                    <span className={styles.gain}>{`−${nombre(g.gain)} pts`}</span>
                   </li>
                 ))}
               </ol>
@@ -175,7 +198,7 @@ function Synthese({ risque: r, trouvailles: t, simulations }: {
           <p className={styles.kpiDetail}>{`dont ${confirmees} confirmée${confirmees > 1 ? "s" : ""}`}</p>
         </Indicateur>
         <Indicateur libelle="Actions restantes" valeur={e.actions.length}>
-          {premiere && <p className={styles.kpiDetail}>{`la première : −${premiere.gain} pts`}</p>}
+          {premiere && <p className={styles.kpiDetail}>{`la première : −${nombre(premiere.gain)} pts`}</p>}
         </Indicateur>
         <Indicateur libelle="Simulations repérées" valeur={simulations === null ? "Indisponible"
           : simulations.resultats.length === 0 ? "Aucune" : `${signales} / ${simulations.resultats.length}`}>

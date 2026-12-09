@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { risque, sessionCourante, trouvailles } from "../../../src/api/analyse";
 import type { Evaluation, Trouvaille } from "../../../src/api/analyseTypes";
 import { Barre } from "../Barre";
@@ -10,6 +11,7 @@ import { Jauge } from "../Jauge";
 import styles from "../espace.module.css";
 import { date, nomSite, pluriel } from "../format";
 import { libelle } from "../libelles";
+import { marquerRisqueVu } from "../memoire";
 
 async function charger() {
   const session = sessionCourante();
@@ -52,6 +54,14 @@ function notes(e: Evaluation): string[] {
 
 export function Risque() {
   const requete = useRequete(charger, (d) => d.evaluation.statut === "vide");
+  // Ouvrir cette page termine l'étape « Voir mon risque » du parcours (tableau de bord).
+  useEffect(() => {
+    try {
+      marquerRisqueVu(sessionCourante());
+    } catch {
+      // pas de session : rien à retenir, la page l'explique déjà
+    }
+  }, []);
   return (
     <div className={styles.page}>
       <EnTetePage titre="Mon risque" sousTitre="D'où vient votre score d'exposition" aide={{
