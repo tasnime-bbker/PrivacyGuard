@@ -48,6 +48,17 @@ def find_cleartext_iban(text: str) -> str | None:
     return match.group(0) if match else None
 
 
+# UUID canonique (identifiant de compte, utilisateur local nul compris). PHONE_RE
+# franchit les tirets et prendrait certains UUID pour un numéro : les contrats qui
+# contrôlent un `user_id` acceptent d'abord cette forme exacte.
+UUID_RE = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+
+def is_canonical_uuid(text: str) -> bool:
+    """Vrai si `text` est exactement un UUID canonique (8-4-4-4-12)."""
+    return UUID_RE.fullmatch(text) is not None
+
+
 def contains_cleartext_pii(text: str) -> str | None:
     """Renvoie la première donnée en clair trouvée (e-mail ou téléphone), ou None."""
     return find_cleartext_email(text) or find_cleartext_phone(text)

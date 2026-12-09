@@ -34,6 +34,7 @@ from .agents.platform_agents import (
     SCRAPER_PLATFORMS, filter_linkedin_post_records, linkedin_interaction_row, linkedin_post_comment_rows,
     run_platforms, stop_linkedin_runs,
 )
+from .api_analyse.routes import router as analyse_router
 from .services.preview_cleaner import clean_previews
 from .services.auth import SupabaseAuth, auth_enabled, bearer, limits, local_client, principal, router as auth_router, validate_local_flags
 from .services.account_inventory import account_inventory, name_variants
@@ -195,6 +196,7 @@ app.include_router(c_tutor.router)
 app.include_router(c_simulation.router)
 app.include_router(c_fraud.router)
 app.include_router(c_compliance.router)
+app.include_router(analyse_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5173", "chrome-extension://*"],

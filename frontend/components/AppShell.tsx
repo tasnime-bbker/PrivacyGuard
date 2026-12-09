@@ -14,6 +14,7 @@ import {
   Lock,
   Sun,
   Moon,
+  LayoutDashboard,
 } from "lucide-react";
 import { apiClient, getStoredToken, setStoredToken, type UserProfile } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
@@ -127,6 +128,12 @@ export function AppShell({
       label: tr("Tuteur Vie Privée", "Privacy Tutor"),
       active: inTutor,
       icon: GraduationCap,
+    },
+    {
+      href: "/espace/tableau-de-bord",
+      label: tr("Mon espace d'analyse", "My analysis"),
+      active: pathname.startsWith("/espace"),
+      icon: LayoutDashboard,
     },
     {
       href: "/account",

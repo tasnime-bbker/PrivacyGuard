@@ -60,3 +60,15 @@
   pour B5 ; le jeu et les feuilles restent prêts. `--jumeaux` : contrôle de cohérence
   sans humain, sur les 8 paires jumelles (sens du moteur contre sens attendu fixé
   dans le jeu) ; exécuté une fois, `eval/reports/resultats_risque_v1_jumeaux.md`.
+- **`mesure_simulation.py`** — simulation d'hameçonnage (B6, FR-P05 à FR-P07) sur
+  200 messages (8 types × 5 niveaux × 5 personas de `simulation_personas_v1.json`,
+  120 FR et 80 EN) par la vraie chaîne `app.simulation_engine.generer_message` et la
+  vraie passerelle : marquage avant et après `assembler()`, contrat I-12, marques
+  réelles, catégories particulières, éléments de collecte, taux de repli par motif,
+  durée par message, et comptes des sorties brutes du modèle attrapées par les
+  contrôles, avec, pour chaque repli `controle_echoue`, le code du premier contrôle de
+  B6 qui a rejeté la sortie (`MOTIFS_REJET`). Rapport sans aucun texte du modèle.
+  Nécessite Ollama ; préchauffage hors résultats ; refus d'écraser sans `--force` ;
+  `--limite N` exige `--out` et produit un diagnostic marqué « hors critères ». Modèle
+  injectable (tests avec un faux modèle). La mesure unique suit le pré-enregistrement
+  [`../reports/preenregistrement_simulation_v1.md`](../reports/preenregistrement_simulation_v1.md).
