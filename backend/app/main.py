@@ -36,7 +36,7 @@ from .agents.platform_agents import (
 )
 from .api_analyse.routes import router as analyse_router
 from .services.preview_cleaner import clean_previews
-from .services.auth import SupabaseAuth, auth_enabled, bearer, limits, local_client, principal, router as auth_router, validate_local_flags
+from .services.auth import SupabaseAuth, app_origins, auth_enabled, bearer, limits, local_client, principal, router as auth_router, validate_local_flags
 from .services.account_inventory import account_inventory, name_variants
 from .services import facebook_ownership, guardian
 from .services.email_checks import EmailChecks
@@ -199,7 +199,7 @@ app.include_router(c_compliance.router)
 app.include_router(analyse_router)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5173", "chrome-extension://*"],
+    allow_origins=c_settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -225,7 +225,7 @@ async def enforce_access(request: Request, call_next):
                 raise HTTPException(403, "Local mode is accessible from localhost only.")
             return await call_next(request)
         origin = request.headers.get("origin")
-        if origin and request.method not in {"GET", "HEAD", "OPTIONS"} and origin != os.getenv("APP_ORIGIN", "http://127.0.0.1:3000"):
+        if origin and request.method not in {"GET", "HEAD", "OPTIONS"} and origin not in app_origins():
             raise HTTPException(403, "Request origin is not allowed.")
         if not path.startswith("/api/") or path == "/api/health" or path.startswith("/api/auth/") or path.startswith("/api/v1/") or request.method == "OPTIONS":
             return await call_next(request)
@@ -560,13 +560,13 @@ def facebook_candidate(session: dict, candidate_id: str) -> dict:
 
 
 @app.post("/api/candidates/facebook/start")
-async def start_facebook_verification(payload: FacebookVerificationStart, response: Response):
+async def start_facebook_verification(payload: FacebookVerificationStart, request: Request, response: Response):
     if not (account := principal.get()):
         raise HTTPException(401, "Sign in to verify a Facebook candidate.")
     session = active_session(payload.session_id)
     candidate = facebook_candidate(session, payload.candidate_id)
     limits.check(("facebook_ownership", account.id), 12, 900)
-    attempt, url = facebook_ownership.begin(payload.session_id, candidate)
+    attempt, url = facebook_ownership.begin(payload.session_id, candidate, request)
     session.setdefault("facebook_attempts", {})[payload.candidate_id] = attempt
     response.headers["Cache-Control"] = "no-store"
     return {"authorization_url": url}

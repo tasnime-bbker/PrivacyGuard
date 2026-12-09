@@ -1,4 +1,6 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
+import { apiBaseForPage } from "./api-base";
+
+const API_BASE = apiBaseForPage(process.env.NEXT_PUBLIC_API_URL || "", "");
 const TOKEN_KEY = "pg_access_token";
 
 export function getStoredToken(): string | null {

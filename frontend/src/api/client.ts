@@ -1,6 +1,7 @@
 import type { ApiClient, Candidate, ExposureFinding, PlatformAgentRun, SearchDiagnostics, SearchSource, WorkflowProgress } from "./types";
+import { apiBaseForPage } from "../lib/api-base";
 
-const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api";
+const apiBase = apiBaseForPage(process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api", "/api");
 const sessionKey = "privacyGuardSession";
 const identityKey = "privacyGuardIdentity";
 const confirmationKey = "privacyGuardConfirmation";

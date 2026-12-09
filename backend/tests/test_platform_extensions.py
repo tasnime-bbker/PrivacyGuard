@@ -129,10 +129,12 @@ def test_signup_reports_supabase_error_without_leaking_diagnostics(monkeypatch, 
     assert "Private provider diagnostic" not in caplog.text
 
 
-def test_email_signup_link_confirms_and_signs_in_the_signup_browser(monkeypatch):
-    origin = "http://127.0.0.1:3000"
+@pytest.mark.parametrize("origin", ["http://127.0.0.1:3000", "https://localhost:3000"])
+def test_email_signup_link_confirms_and_signs_in_the_signup_browser(monkeypatch, origin):
     credentials = {"email": "sample@example.org", "password": "example-password"}
-    monkeypatch.setenv("APP_ORIGIN", origin)
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("APP_ORIGIN", "http://127.0.0.1:3000")
+    monkeypatch.setenv("APP_HTTPS_ORIGIN", "https://localhost:3000")
     monkeypatch.setenv("AUTH_ENABLED", "true")
     monkeypatch.setenv("SCAN_ARCHIVE_MODE", "mock")
     monkeypatch.setenv("SUPABASE_URL", "https://supabase.example.org")
@@ -187,6 +189,7 @@ def test_email_signup_link_confirms_and_signs_in_the_signup_browser(monkeypatch)
             "code_challenge_method": "s256",
         }
         assert all(attribute in signup.headers["Set-Cookie"] for attribute in ("HttpOnly", "SameSite=lax", "Max-Age=3600"))
+        assert ("; Secure" in signup.headers["Set-Cookie"]) == origin.startswith("https:")
         assert client.cookies.get(ACCESS) is None
 
         unmatched = client.get(f"{EMAIL_CALLBACK}?code=unrelated-code")
@@ -207,9 +210,11 @@ def test_email_signup_link_confirms_and_signs_in_the_signup_browser(monkeypatch)
         assert client.cookies.get(EMAIL_VERIFIER) is None
 
 
-def test_google_sign_in_exchanges_code_and_uses_the_existing_session(monkeypatch):
-    origin = "http://127.0.0.1:3000"
-    monkeypatch.setenv("APP_ORIGIN", origin)
+@pytest.mark.parametrize("origin", ["http://127.0.0.1:3000", "https://localhost:3000"])
+def test_google_sign_in_exchanges_code_and_uses_the_existing_session(monkeypatch, origin):
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("APP_ORIGIN", "http://127.0.0.1:3000")
+    monkeypatch.setenv("APP_HTTPS_ORIGIN", "https://localhost:3000")
     monkeypatch.setenv("AUTH_ENABLED", "true")
     monkeypatch.setenv("SCAN_ARCHIVE_MODE", "mock")
     monkeypatch.setenv("SUPABASE_URL", "https://supabase.example.org")
@@ -255,6 +260,7 @@ def test_google_sign_in_exchanges_code_and_uses_the_existing_session(monkeypatch
         verifier = client.cookies.get(GOOGLE_VERIFIER)
         assert verifier
         assert all(attribute in start.headers["Set-Cookie"] for attribute in ("HttpOnly", "SameSite=lax", "Max-Age=600"))
+        assert ("; Secure" in start.headers["Set-Cookie"]) == origin.startswith("https:")
         consent = urlsplit(start.json()["url"])
         assert consent.hostname == "supabase.example.org" and consent.path == "/auth/v1/authorize"
         assert parse_qs(consent.query) == {

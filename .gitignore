@@ -8,6 +8,7 @@
 *.pem
 *.p12
 *.pfx
+certificates/
 secrets/
 infra/vault/data/
 infra/vault/*.hcl.local

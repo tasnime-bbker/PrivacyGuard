@@ -7,7 +7,6 @@ import { AppShell } from "../../components/AppShell";
 import { WorkflowProgress } from "../../components/WorkflowProgress";
 import { api } from "../../src/api";
 import { CheckStoppedError } from "../../src/api/client";
-import { apiClient } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
 
 export default function SelfCheckPage() {
@@ -49,13 +48,6 @@ export default function SelfCheckPage() {
         setAuthReady(true);
       })
       .catch(() => setError(tr("Impossible de vérifier votre compte.", "Could not check your PrivacyGuard account.")));
-
-    apiClient
-      .me()
-      .then((me) => {
-        if (me.display_name) setName((prev) => prev || me.display_name);
-      })
-      .catch(() => {});
 
     fetch("/api/health")
       .then((response) => response.json())
@@ -169,7 +161,7 @@ export default function SelfCheckPage() {
                   <Field>
                     <Input
                       aria-label={tr("Nom complet", "Full name")}
-                      autoComplete="name"
+                      autoComplete="off"
                       required
                       value={name}
                       onChange={(_, data) => setName(data.value)}

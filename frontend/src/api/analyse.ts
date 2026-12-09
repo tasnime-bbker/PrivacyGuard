@@ -2,8 +2,9 @@
 // `/api/fraude` et `/api/evaluations`. Même style que le client de A (`client.ts`),
 // sans le modifier : `fetch`, conversion vérifiée de chaque réponse, erreurs typées.
 import * as T from "./analyseTypes";
+import { apiBaseForPage } from "../lib/api-base";
 
-const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api";
+const apiBase = apiBaseForPage(process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api", "/api");
 const cleSession = "privacyGuardSession";
 
 /** Erreur d'appel : `code` du backend (forme `{error:{code,message}}`) ou code local. */

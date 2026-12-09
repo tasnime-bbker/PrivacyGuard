@@ -17,6 +17,8 @@ from app.services.session_store import session_store
 
 PROFILE = "https://www.facebook.com/example.identity"
 FACEBOOK_ID = "567890"
+HTTP_ORIGIN = "http://127.0.0.1:3000"
+HTTPS_ORIGIN = "https://localhost:3000"
 PRIMARY = {"Authorization": "Bearer primary"}
 SECONDARY = {"Authorization": "Bearer secondary"}
 
@@ -32,7 +34,8 @@ def picture_bytes(reverse=False):
 @pytest.fixture
 def account_client(monkeypatch, tmp_path):
     monkeypatch.setenv("APP_ENV", "local")
-    monkeypatch.setenv("APP_ORIGIN", "http://127.0.0.1:3000")
+    monkeypatch.setenv("APP_ORIGIN", HTTP_ORIGIN)
+    monkeypatch.setenv("APP_HTTPS_ORIGIN", HTTPS_ORIGIN)
     monkeypatch.setenv("AUTH_ENABLED", "true")
     monkeypatch.setenv("GUARDIAN_ENABLED", "false")
     monkeypatch.setenv("SCAN_ARCHIVE_MODE", "mock")
@@ -40,7 +43,7 @@ def account_client(monkeypatch, tmp_path):
     monkeypatch.setenv("PRIVACYGUARD_STATE_DIR", str(tmp_path))
     monkeypatch.setenv("FACEBOOK_APP_ID", "123456")
     monkeypatch.setenv("FACEBOOK_APP_SECRET", "fake-app-secret")
-    monkeypatch.setenv("FACEBOOK_REDIRECT_URI", "http://127.0.0.1:3000/auth/facebook/callback")
+    monkeypatch.setenv("FACEBOOK_REDIRECT_URI", f"{HTTP_ORIGIN}/auth/facebook/callback")
     monkeypatch.setenv("FACEBOOK_PROFILE_BINDINGS", json.dumps({PROFILE: FACEBOOK_ID}))
     monkeypatch.setattr(session_results, "_ROOT", tmp_path)
     accounts = {
@@ -54,7 +57,7 @@ def account_client(monkeypatch, tmp_path):
         return accounts[token]
 
     monkeypatch.setattr(SupabaseAuth, "account", account)
-    with TestClient(app, base_url="http://127.0.0.1:3000") as client:
+    with TestClient(app, base_url=HTTP_ORIGIN) as client:
         yield client
 
 
@@ -77,7 +80,7 @@ def scan(client, headers=PRIMARY):
     return session_id
 
 
-def start(client, session_id, headers=PRIMARY):
+def start(client, session_id, headers=PRIMARY, *, origin=HTTP_ORIGIN):
     response = client.post("/api/candidates/facebook/start", headers=headers, json={
         "session_id": session_id, "candidate_id": "facebook-candidate",
     })
@@ -86,6 +89,7 @@ def start(client, session_id, headers=PRIMARY):
     assert authorization.hostname == "www.facebook.com"
     assert authorization.path == "/v21.0/dialog/oauth"
     params = parse_qs(authorization.query)
+    assert params["redirect_uri"] == [f"{origin}/auth/facebook/callback"]
     assert params["scope"] == ["public_profile"]
     assert params["response_type"] == ["code"]
     state = params["state"][0]
@@ -104,7 +108,7 @@ def confirm(client, session_id, skip=False):
     })
 
 
-def graph_stub(monkeypatch, *, provider_id=FACEBOOK_ID, name="José Álvarez", silhouette=False, reverse=False):
+def graph_stub(monkeypatch, *, provider_id=FACEBOOK_ID, name="José Álvarez", silhouette=False, reverse=False, origin=HTTP_ORIGIN):
     async_client = httpx.AsyncClient
     calls = []
 
@@ -113,6 +117,7 @@ def graph_stub(monkeypatch, *, provider_id=FACEBOOK_ID, name="José Álvarez", s
         if request.url.path == "/v21.0/oauth/access_token":
             assert request.url.host == "graph.facebook.com"
             assert request.url.params["code"] == "fake-code"
+            assert request.url.params["redirect_uri"] == f"{origin}/auth/facebook/callback"
             return httpx.Response(200, json={"access_token": "fake-token"})
         if request.url.path == "/v21.0/me":
             assert request.url.params["fields"] == "id,name,picture.type(large)"
@@ -131,19 +136,22 @@ def graph_stub(monkeypatch, *, provider_id=FACEBOOK_ID, name="José Álvarez", s
     return calls
 
 
-def test_facebook_oauth_binds_candidate_and_rejects_replay_and_reuse(account_client, monkeypatch):
+@pytest.mark.parametrize("origin", [HTTP_ORIGIN, HTTPS_ORIGIN])
+def test_facebook_oauth_binds_candidate_and_rejects_replay_and_reuse(account_client, monkeypatch, origin):
     client = account_client
-    calls = graph_stub(monkeypatch)
+    calls = graph_stub(monkeypatch, origin=origin)
     session_id = scan(client)
     assert confirm(client, session_id).status_code == 403
-    state = start(client, session_id)
+    primary = {**PRIMARY, "Origin": origin}
+    secondary = {**SECONDARY, "Origin": origin}
+    state = start(client, session_id, primary, origin=origin)
     assert complete(client, state, SECONDARY).status_code == 404
     tampered = json.loads(state)
     tampered["csrfToken"] += "!"
     assert complete(client, json.dumps(tampered)).status_code == 400
     assert calls == []
 
-    result = complete(client, state)
+    result = complete(client, state, primary)
     assert result.status_code == 200 and result.json() == {"verified": True}
     assert complete(client, state).status_code == 400
     candidates = client.post("/api/discovery/idcrawl", headers=PRIMARY, json={
@@ -155,8 +163,8 @@ def test_facebook_oauth_binds_candidate_and_rejects_replay_and_reuse(account_cli
     assert confirm(client, session_id).status_code == 200
 
     other_session = scan(client, SECONDARY)
-    other_state = start(client, other_session, SECONDARY)
-    rejected = complete(client, other_state, SECONDARY)
+    other_state = start(client, other_session, secondary, origin=origin)
+    rejected = complete(client, other_state, secondary)
     assert rejected.status_code == 409
     status = client.get(f"/api/session/{other_session}/facebook-verification/facebook-candidate", headers=SECONDARY)
     assert status.json()["status"] == "failed"

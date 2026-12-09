@@ -16,7 +16,7 @@ from io import BytesIO
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from PIL import Image, ImageOps
 
 from .auth import _auth_origin
@@ -54,7 +54,7 @@ class Attempt:
     message: str = ""
 
 
-def settings() -> Settings:
+def settings(request: Request | None = None) -> Settings:
     app_id = os.getenv("FACEBOOK_APP_ID", "").strip()
     secret = os.getenv("FACEBOOK_APP_SECRET", "").strip()
     redirect = os.getenv("FACEBOOK_REDIRECT_URI", "").strip()
@@ -69,7 +69,7 @@ def settings() -> Settings:
         raise HTTPException(503, "FACEBOOK_APP_ID must be the numeric App ID from the Meta dashboard.")
     if redirect != f"{_auth_origin()}/auth/facebook/callback":
         raise HTTPException(503, "Set FACEBOOK_REDIRECT_URI to APP_ORIGIN followed by /auth/facebook/callback.")
-    return Settings(app_id, secret, redirect)
+    return Settings(app_id, secret, f"{_auth_origin(request)}/auth/facebook/callback")
 
 
 def profile_key(url: str) -> str:
@@ -110,8 +110,8 @@ def expected_id_for_profile(profile: str) -> str:
     return bindings[profile]
 
 
-def begin(session_id: str, candidate: dict) -> tuple[Attempt, str]:
-    config = settings()
+def begin(session_id: str, candidate: dict, request: Request | None = None) -> tuple[Attempt, str]:
+    config = settings(request)
     try:
         target = profile_key(candidate["profile"])
     except ValueError:
