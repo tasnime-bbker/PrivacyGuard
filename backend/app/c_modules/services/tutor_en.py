@@ -14,13 +14,30 @@ THEMES_EN = [
 ]
 
 MODULES_GUIDE_EN = [
-    {"key": "self_check", "label": "Self-Search", "href": "/check", "description": "Detect public web exposures and password breaches."},
-    {"key": "letters", "label": "GDPR Letters & Deadlines (30d)", "href": "/letters", "description": "GDPR Art. 15–21, Law 2004-63, 1-month deadline, and live page verification."},
-    {"key": "reports", "label": "Reports & Escalation", "href": "/reports", "description": "6 incident paths, verified directory, and INPDP/CNIL escalation after 30 days."},
-    {"key": "forms", "label": "Form Analyzer", "href": "/forms", "description": "Data minimization (Art. 5), dark patterns, and zero-value collection."},
-    {"key": "simulation", "label": "Phishing Training Lab", "href": "/tutor?tab=training", "description": "Hands-on drills, debriefing, and anti-phishing reflexes."},
-    {"key": "fraud", "label": "Fraud Inspector", "href": "/fraud", "description": "Suspicious fragment pinpointing, link defanging, and post-click emergency steps."},
-    {"key": "legal", "label": "Legal Framework & DPIA", "href": "/tutor#legal-training", "description": "Processing register, DPIA, Decree-Law 2022-54, and governance."},
+    {
+        "key": "self_search",
+        "label": "Self-Search & Data",
+        "href": "/check",
+        "description": "OSINT digital footprint, public breach detection, and k-anonymity password checks.",
+    },
+    {
+        "key": "letters_reports",
+        "label": "GDPR Letters & Reports",
+        "href": "/letters",
+        "description": "GDPR Art. 15–21, Law 2004-63, 30-day DPO tracking, 6 reporting paths & INPDP/CNIL escalation.",
+    },
+    {
+        "key": "fraud_inspector",
+        "label": "Fraud Inspector, Forms & Lab",
+        "href": "/fraud",
+        "description": "Phishing forensics (SPF/DMARC), SMS/D17, Web Form Red Flags (Art. 5/7), and Phishing Simulator.",
+    },
+    {
+        "key": "systems_network_security",
+        "label": "Systems, Network Security & DPIA",
+        "href": "",
+        "description": "Strong passwords, FIDO2 Passkeys, device encryption, Wi-Fi/DNS security, social hardening & DPIA.",
+    },
 ]
 
 LESSONS_EN: dict[str, dict[str, Any]] = {

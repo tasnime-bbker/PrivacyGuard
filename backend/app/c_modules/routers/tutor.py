@@ -29,42 +29,59 @@ THEMES = [
 
 
 MODULES_GUIDE = [
-    {"key": "self_check", "label": "Auto-vérification", "href": "/check", "description": "Détection d'expositions publiques sur le web."},
-    {"key": "letters", "label": "Lettres RGPD & Délais (30j)", "href": "/letters", "description": "RGPD Art. 15–21, Loi 2004-63, délai d'un mois et vérification sur site."},
-    {"key": "reports", "label": "Signalements & Escalade", "href": "/reports", "description": "6 cas de signalement direct, annuaire vérifié et escalade INPDP/CNIL après 30j."},
-    {"key": "forms", "label": "Analyseur de Formulaires", "href": "/forms", "description": "Minimisation (Art. 5), dark patterns et confidentialité sans collecte."},
-    {"key": "simulation", "label": "Entraînement Phishing", "href": "/tutor?tab=training", "description": "Mises en situation pratiques, débriefing et réflexes anti-hameçonnage."},
-    {"key": "fraud", "label": "Inspecteur de Fraude", "href": "/fraud", "description": "Analyse SPF/DMARC, homoglyphes et réflexe d'urgence après clic."},
-    {"key": "legal", "label": "Cadre Légal & DPIA", "href": "/tutor#legal-training", "description": "Registre de traitements, DPIA, Décret-loi 2022-54 et gouvernance."},
+    {
+        "key": "self_search",
+        "label": "Self-Search & Données",
+        "href": "/check",
+        "description": "Empreinte OSINT, détection d'expositions publiques et contrôle k-anonymat des mots de passe.",
+    },
+    {
+        "key": "letters_reports",
+        "label": "Lettres RGPD & Signalements",
+        "href": "/letters",
+        "description": "RGPD Art. 15–21, Loi 2004-63, délai légal de 30 jours, 6 cas de signalement et escalade INPDP/CNIL.",
+    },
+    {
+        "key": "fraud_inspector",
+        "label": "Inspecteur Fraude, Formulaires & Lab",
+        "href": "/fraud",
+        "description": "Analyse SPF/DMARC, SMS/D17, signaux rouges des formulaires (Art. 5/7) et simulateur de phishing.",
+    },
+    {
+        "key": "systems_network_security",
+        "label": "Sécurité des Systèmes, Réseaux & DPIA",
+        "href": "",
+        "description": "Mots de passe forts, MFA/Passkeys FIDO2, chiffrement appareils, Wi-Fi/DNS, réseaux sociaux et DPIA.",
+    },
 ]
 
 MODULE_META = {m["key"]: m for m in MODULES_GUIDE}
 
 LESSON_MODULE_MAP = {
-    "lesson-passwords-01": ("fraud", ["Un mot de passe unique bloque l'effet domino après une fuite.", "Utiliser un gestionnaire chiffré (Bitwarden, KeePassXC)."]),
-    "lesson-passwords-02": ("self_check", ["Le SHA-1 est calculé localement ; seuls 5 caractères préfixes sont envoyés.", "Aucune exposition de votre mot de passe en clair."]),
-    "lesson-passwords-03": ("fraud", ["Les SMS sont exposés au SIM swapping.", "Préférez TOTP ou Passkey FIDO2 liée au domaine."]),
-    "lesson-phishing-01": ("simulation", ["Repérer les 3 leviers : urgence artificielle, fausse autorité, action sensible.", "Vérifier via l'application officielle, jamais via le lien reçu."]),
-    "lesson-phishing-02": ("fraud", ["Inspecter les domaines sosies (p0ste-tn) et le punycode (xn--).", "Comparer From et Reply-To, vérifier SPF/DKIM/DMARC."]),
-    "lesson-phishing-03": ("fraud", ["Changer le mot de passe depuis un appareil sain.", "Révoquer les sessions actives et conserver le .eml pour signaler."]),
-    "lesson-rgpd-01": ("letters", ["La loi tunisienne 2004-63 garantit accès, opposition et effacement.", "L'INPDP est l'autorité de contrôle compétente en Tunisie."]),
-    "lesson-rgpd-02": ("letters", ["La lettre s'adresse directement au DPO / responsable du site exposant vos données.", "Le délai de 30 jours court à partir de l'envoi : c'est le délai légal laissé au destinataire pour agir."]),
-    "lesson-rgpd-03": ("reports", ["Si aucune réponse ou refus après 30 jours, la lettre devient expirée et éligible à l'escalade.", "Rassembler votre demande initiale, l'URL concernée et les dates clés pour saisir l'INPDP ou la CNIL.", "Dans Signalements, cliquer sur « Copier le texte », « Télécharger .txt » ou « Envoyer par Email » vers l'INPDP (contact@inpdp.nat.tn / https://www.inpdp.nat.tn/)."]),
-    "lesson-rgpd-04": ("letters", ["Art. 15 : obtenir copie des données ; Art. 16 : corriger ; Art. 17 : effacer ; Art. 21 : s'opposer ; Déréférencement : retirer des moteurs.", "Utiliser le bouton Re-vérifier pour ouvrir le lien source et contrôler si la partie vous concernant apparaît encore."]),
-    "lesson-reports-01": ("reports", ["Lettre RGPD = demande amiable/légale au site ou à l'entreprise avec un délai de 30 jours.", "Signalement = saisine directe d'une autorité (INPDP, CNIL, TunCERT, Cybercriminalité) ou d'une plateforme (Meta, Google) via email, .txt ou portail officiel."]),
-    "lesson-reports-02": ("reports", ["Urgence immédiate (sans attendre 30j) : usurpation d'identité, contenu intime non consenti, cyberharcèlement, fuite de données ou fraude active.", "Escalade post-lettre : utilisée après expiration des 30 jours d'une lettre restée sans réponse satisfaisante."]),
-    "lesson-min-01": ("forms", ["Article 5 RGPD : la collecte doit être proportionnelle à la finalité.", "Refuser les champs excessifs (CIN, date de naissance pour une newsletter)."]),
-    "lesson-min-02": ("forms", ["Le consentement doit être libre, spécifique et actif.", "Méfiance face aux cases pré-cochées et au confirm-shaming."]),
-    "lesson-min-03": ("forms", ["Un alias par service trace l'origine d'un spam ou d'une fuite.", "Facilite le cloisonnement de votre identité en ligne."]),
-    "lesson-osint-01": ("self_check", ["Nom + ville + employeur suffisent à bâtir un hameçonnage crédible.", "Réduire les attributs publics diminue le ciblage."]),
-    "lesson-osint-02": ("self_check", ["Prioriser la suppression des comptes anciens ayant subi une fuite.", "Demander le déréférencement des pages encore indexées."]),
-    "lesson-osint-03": ("self_check", ["Vérifier son identité empêche l'utilisation malveillante contre des tiers.", "Principe de protection personnelle uniquement."]),
-    "lesson-dev-01": ("legal", ["Chiffrement complet du disque contre le vol physique.", "Mises à jour de sécurité automatiques."]),
-    "lesson-dev-02": ("forms", ["L'analyse de formulaires ne lit que les labels/structures, jamais input.value.", "Principe du moindre privilège sur les extensions."]),
-    "lesson-dev-03": ("legal", ["Chiffrement HTTPS et DNS sur HTTPS (DoH) sur Wi-Fi public.", "Éviter les connexions bancaires sans réseau fiable ou VPN."]),
-    "lesson-soc-01": ("simulation", ["Désactiver l'indexation moteur et masquer ses contacts sur les réseaux.", "Restreindre la liste d'amis limite les attaques sur vos proches."]),
-    "lesson-soc-02": ("reports", ["Avant de bloquer un usurpateur ou harceleur : noter l'URL exacte, la date et le contenu.", "Rédiger un signalement puis l'envoyer à la plateforme et aux autorités."]),
-    "lesson-soc-03": ("legal", ["Auditer son export RGPD (Meta, Google) révèle les données conservées.", "Révoquer les permissions OAuth inutilisées."]),
+    "lesson-passwords-01": ("systems_network_security", "", ["Un mot de passe unique bloque l'effet domino après une fuite.", "Utiliser un gestionnaire chiffré (Bitwarden, KeePassXC)."]),
+    "lesson-passwords-02": ("self_search", "/check", ["Le SHA-1 est calculé localement ; seuls 5 caractères préfixes sont envoyés.", "Aucune exposition de votre mot de passe en clair."]),
+    "lesson-passwords-03": ("systems_network_security", "", ["Les SMS sont exposés au SIM swapping.", "Préférez TOTP ou Passkey FIDO2 liée au domaine."]),
+    "lesson-phishing-01": ("fraud_inspector", "/fraud", ["Repérer les 3 leviers : urgence artificielle, fausse autorité, action sensible.", "Vérifier via l'application officielle, jamais via le lien reçu."]),
+    "lesson-phishing-02": ("fraud_inspector", "/fraud", ["Inspecter les domaines sosies (p0ste-tn) et le punycode (xn--).", "Comparer From et Reply-To, vérifier SPF/DKIM/DMARC."]),
+    "lesson-phishing-03": ("fraud_inspector", "/fraud", ["Changer le mot de passe depuis un appareil sain.", "Révoquer les sessions actives et conserver le .eml pour signaler."]),
+    "lesson-rgpd-01": ("letters_reports", "/letters", ["La loi tunisienne 2004-63 garantit accès, opposition et effacement.", "L'INPDP est l'autorité de contrôle compétente en Tunisie."]),
+    "lesson-rgpd-02": ("letters_reports", "/letters", ["La lettre s'adresse directement au DPO / responsable du site exposant vos données.", "Le délai de 30 jours court à partir de l'envoi : c'est le délai légal laissé au destinataire pour agir."]),
+    "lesson-rgpd-03": ("letters_reports", "/reports", ["Si aucune réponse ou refus après 30 jours, la lettre devient expirée et éligible à l'escalade.", "Rassembler votre demande initiale, l'URL concernée et les dates clés pour saisir l'INPDP ou la CNIL.", "Dans Signalements, cliquer sur « Copier le texte », « Télécharger .txt » ou « Envoyer par Email » vers l'INPDP (contact@inpdp.nat.tn)."]),
+    "lesson-rgpd-04": ("letters_reports", "/letters", ["Art. 15 : obtenir copie des données ; Art. 16 : corriger ; Art. 17 : effacer ; Art. 21 : s'opposer ; Déréférencement : retirer des moteurs.", "Utiliser le bouton Re-vérifier pour ouvrir le lien source et contrôler si la partie vous concernant apparaît encore."]),
+    "lesson-reports-01": ("letters_reports", "/reports", ["Lettre RGPD = demande amiable/légale au site ou à l'entreprise avec un délai de 30 jours.", "Signalement = saisine directe d'une autorité (INPDP, CNIL, TunCERT, Cybercriminalité) ou d'une plateforme (Meta, Google) via email, .txt ou portail officiel."]),
+    "lesson-reports-02": ("letters_reports", "/reports", ["Urgence immédiate (sans attendre 30j) : usurpation d'identité, contenu intime non consenti, cyberharcèlement, fuite de données ou fraude active.", "Escalade post-lettre : utilisée après expiration des 30 jours d'une lettre restée sans réponse satisfaisante."]),
+    "lesson-min-01": ("fraud_inspector", "/fraud", ["Article 5 RGPD : la collecte doit être proportionnelle à la finalité.", "Refuser les champs excessifs (CIN, date de naissance pour une newsletter)."]),
+    "lesson-min-02": ("fraud_inspector", "/fraud", ["Le consentement doit être libre, spécifique et actif.", "Méfiance face aux cases pré-cochées et au confirm-shaming."]),
+    "lesson-min-03": ("systems_network_security", "", ["Un alias par service trace l'origine d'un spam ou d'une fuite.", "Facilite le cloisonnement de votre identité en ligne."]),
+    "lesson-osint-01": ("self_search", "/check", ["Nom + ville + employeur suffisent à bâtir un hameçonnage crédible.", "Réduire les attributs publics diminue le ciblage."]),
+    "lesson-osint-02": ("self_search", "/check", ["Prioriser la suppression des comptes anciens ayant subi une fuite.", "Demander le déréférencement des pages encore indexées."]),
+    "lesson-osint-03": ("self_search", "/check", ["Vérifier son identité empêche l'utilisation malveillante contre des tiers.", "Principe de protection personnelle uniquement."]),
+    "lesson-dev-01": ("systems_network_security", "", ["Chiffrement complet du disque contre le vol physique.", "Mises à jour de sécurité automatiques."]),
+    "lesson-dev-02": ("fraud_inspector", "/fraud", ["L'analyse de formulaires ne lit que les labels/structures, jamais input.value.", "Principe du moindre privilège sur les extensions."]),
+    "lesson-dev-03": ("systems_network_security", "", ["Chiffrement HTTPS et DNS sur HTTPS (DoH) sur Wi-Fi public.", "Éviter les connexions bancaires sans réseau fiable ou VPN."]),
+    "lesson-soc-01": ("systems_network_security", "", ["Désactiver l'indexation moteur et masquer ses contacts sur les réseaux.", "Restreindre la liste d'amis limite les attaques sur vos proches."]),
+    "lesson-soc-02": ("letters_reports", "/reports", ["Avant de bloquer un usurpateur ou harceleur : noter l'URL exacte, la date et le contenu.", "Rédiger un signalement puis l'envoyer à la plateforme et aux autorités."]),
+    "lesson-soc-03": ("systems_network_security", "", ["Auditer son export RGPD (Meta, Google) révèle les données conservées.", "Révoquer les permissions OAuth inutilisées."]),
 }
 
 EXTRA_QUIZZES: dict[str, list[tuple[str, list[str], int, str]]] = {
@@ -306,7 +323,7 @@ def _build_catalogue() -> list[dict[str, Any]]:
 
     lessons = []
     for lid, theme, level, dur, title, summary, content, src_name, src_url, q_txt, q_opts, q_ans in raw:
-        m_key, key_points = LESSON_MODULE_MAP.get(lid, ("legal", []))
+        m_key, action_href, key_points = LESSON_MODULE_MAP.get(lid, ("systems_network_security", "", []))
         m_info = MODULE_META.get(m_key, MODULES_GUIDE[0])
         quiz_items = [
             {
@@ -328,7 +345,7 @@ def _build_catalogue() -> list[dict[str, Any]]:
             "theme": theme,
             "module_key": m_key,
             "module_label": m_info["label"],
-            "module_href": m_info["href"],
+            "module_href": action_href,
             "level": level,
             "language": "fr",
             "available_languages": ["fr", "en", "ar"],
