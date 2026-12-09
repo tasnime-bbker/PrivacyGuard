@@ -121,6 +121,7 @@ h1, h2, h3, h4 {
 
 .topnav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .topnav a {
+  white-space: nowrap;
   border: 1.5px solid transparent;
   border-radius: 12px;
   padding: 7px 13px;
