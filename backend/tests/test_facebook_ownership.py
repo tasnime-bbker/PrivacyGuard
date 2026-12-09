@@ -97,9 +97,10 @@ def complete(client, state, headers=PRIMARY):
     return client.post("/api/candidates/facebook/complete", headers=headers, json={"state": state, "code": "fake-code"})
 
 
-def confirm(client, session_id):
+def confirm(client, session_id, skip=False):
     return client.post("/api/candidates/confirm", headers=PRIMARY, json={
         "session_id": session_id, "candidate_ids": ["facebook-candidate"], "authorized_scope_confirmed": True,
+        "skip_facebook_verification_for_testing": skip,
     })
 
 
@@ -175,3 +176,21 @@ def test_facebook_rejects_invalid_identity_or_photo(account_client, monkeypatch,
     assert response.status_code == expected_status
     assert expected_error in response.json()["error"]["message"]
     assert confirm(account_client, session_id).status_code == 403
+
+
+def test_local_testing_switches_are_enforced_by_the_server(account_client, monkeypatch):
+    client = account_client
+    session_id = scan(client)
+    alternate_identity = {"name": "José Álvarez", "email": "alternate@example.org"}
+    assert client.post("/api/identity/verify", headers=PRIMARY, json=alternate_identity).status_code == 403
+    alternate_identity["use_test_email"] = True
+    assert client.post("/api/identity/verify", headers=PRIMARY, json=alternate_identity).status_code == 200
+    assert confirm(client, session_id, skip=True).status_code == 200
+
+    monkeypatch.setenv("APP_ENV", "production")
+    assert client.get("/api/health").json()["local_testing"] is False
+    assert client.post("/api/identity/verify", headers=PRIMARY, json=alternate_identity).status_code == 403
+    assert confirm(client, session_id, skip=True).status_code == 403
+    assert client.post("/api/search/platforms", headers=PRIMARY, json={
+        "session_id": session_id, "allowed_platform_ids": ["Facebook"],
+    }).status_code == 403

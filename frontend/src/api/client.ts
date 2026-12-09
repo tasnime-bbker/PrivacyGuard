@@ -242,10 +242,13 @@ function mapSearchDiagnostics(body: Record<string, unknown>): SearchDiagnostics 
 
 export const liveClient: ApiClient = {
   async verifyIdentity(input) {
-    const body = record(await request("/identity/verify", { method: "POST", body: JSON.stringify(input) }));
+    const { useTestEmail, ...identity } = input;
+    const body = record(await request("/identity/verify", {
+      method: "POST", body: JSON.stringify({ ...identity, use_test_email: useTestEmail }),
+    }));
     const sessionId = string(body.session_id, "session id");
     window.sessionStorage.setItem(sessionKey, sessionId);
-    window.sessionStorage.setItem(identityKey, JSON.stringify(input));
+    window.sessionStorage.setItem(identityKey, JSON.stringify(identity));
     window.sessionStorage.removeItem(confirmationKey);
     return { verificationStatus: string(body.verification_status, "verification status"), sessionId };
   },
@@ -321,6 +324,7 @@ export const liveClient: ApiClient = {
       scraperPlatformIds: stringArray(body.scraper_platform_ids),
       incomplete: body.state === "partial",
       facebookVerificationRequired: body.facebook_verification_required === true,
+      localTesting: body.local_testing === true,
     };
   },
 
@@ -342,11 +346,16 @@ export const liveClient: ApiClient = {
     };
   },
 
-  async confirmCandidates(candidateIds, authorizedScopeConfirmed) {
+  async confirmCandidates(candidateIds, authorizedScopeConfirmed, skipFacebookForTesting = false) {
     if (!authorizedScopeConfirmed) throw new Error("Confirm the authorized search scope before selecting accounts.");
     const body = record(await request("/candidates/confirm", {
       method: "POST",
-      body: JSON.stringify({ session_id: readSession(), candidate_ids: candidateIds, authorized_scope_confirmed: authorizedScopeConfirmed }),
+      body: JSON.stringify({
+        session_id: readSession(),
+        candidate_ids: candidateIds,
+        authorized_scope_confirmed: authorizedScopeConfirmed,
+        skip_facebook_verification_for_testing: skipFacebookForTesting,
+      }),
     }));
     const confirmation: StoredConfirmation = {
       urls: stringArray(body.confirmed_urls),

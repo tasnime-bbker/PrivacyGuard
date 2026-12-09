@@ -104,6 +104,7 @@ export type IdentityInput = {
   name: string;
   email: string;
   phone?: string;
+  useTestEmail?: boolean;
 };
 
 export type ApiClient = {
@@ -122,10 +123,11 @@ export type ApiClient = {
     scraperPlatformIds: string[];
     incomplete: boolean;
     facebookVerificationRequired: boolean;
+    localTesting: boolean;
   }>;
   startFacebookVerification(candidateId: string): Promise<string>;
   facebookVerificationStatus(candidateId: string): Promise<{ status: string; message: string }>;
-  confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
+  confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean, skipFacebookForTesting?: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
   searchPlatforms(allowedPlatformIds: string[]): Promise<PlatformAgentRun[]>;
   searchDorks(): Promise<SearchSource[]>;
   getResults(sessionId: string): Promise<{ results: unknown[]; sources: string[] }>;

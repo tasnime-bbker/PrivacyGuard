@@ -76,6 +76,7 @@ class IdentityRequest(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     phone: str | None = None
+    use_test_email: bool = False
 
     @field_validator("name")
     @classmethod
@@ -93,6 +94,7 @@ class ConfirmationRequest(BaseModel):
     session_id: str
     candidate_ids: list[str] = Field(min_length=1)
     authorized_scope_confirmed: bool
+    skip_facebook_verification_for_testing: bool = False
 
 
 class FacebookVerificationStart(BaseModel):
@@ -251,9 +253,22 @@ async def validation_error_handler(_, exc: RequestValidationError):
 
 
 @app.get("/api/health")
-async def health():
+async def health(request: Request):
     archive = getattr(app.state, "archive", None)
-    return {"status": "ok", "services": {"fastapi": "ok", "session_store": "memory", "serper": "mock" if os.getenv("PUBLIC_SEARCH_MODE") == "mock" or not os.getenv("SEARCH_API_KEY") else "configured", "archive": "supabase" if archive and archive.remote else "mock"}}
+    return {"status": "ok", "local_testing": local_testing_allowed(request),
+            "services": {"fastapi": "ok", "session_store": "memory", "serper": "mock" if os.getenv("PUBLIC_SEARCH_MODE") == "mock" or not os.getenv("SEARCH_API_KEY") else "configured", "archive": "supabase" if archive and archive.remote else "mock"}}
+
+
+def local_testing_allowed(request: Request) -> bool:
+    hosts = {"127.0.0.1", "localhost", "::1"}
+    if request.client and request.client.host == "testclient":
+        hosts |= {"test", "testserver"}
+    try:
+        origin_host = urlparse(os.getenv("APP_ORIGIN", "http://127.0.0.1:3000")).hostname
+    except ValueError:
+        return False
+    return (os.getenv("APP_ENV", "local") == "local" and local_client(request)
+            and request.url.hostname in hosts and origin_host in hosts)
 
 
 async def archive_session(session_id: str, session: dict[str, Any]) -> None:
@@ -429,13 +444,17 @@ async def stop_session(session_id: str):
 
 
 @app.post("/api/identity/verify")
-async def verify_identity(payload: IdentityRequest):
+async def verify_identity(payload: IdentityRequest, request: Request):
     account = principal.get()
+    if payload.use_test_email and not local_testing_allowed(request):
+        raise HTTPException(403, "The email testing option is available on localhost only.")
     if account and payload.phone:
         raise HTTPException(403, "Remove the phone number to continue.")
     email_verified = account is not None and payload.email.casefold() == account.email.casefold()
+    if account and not email_verified and not payload.use_test_email:
+        raise HTTPException(403, "Use the verified email from your PrivacyGuard account.")
     session_id = str(uuid4())
-    session = session_store.create(session_id, payload.model_dump())
+    session = session_store.create(session_id, payload.model_dump(exclude={"use_test_email"}))
     if account:
         session.update(owner_id=account.id, owner_email=account.email, verified=True)
     update_progress(session, "ready", "Identity details recorded for this local session", 0)
@@ -475,7 +494,7 @@ async def safe_inspect(payload: InspectRequest):
 
 
 @app.post("/api/discovery/idcrawl")
-async def discover(payload: DiscoveryRequest):
+async def discover(payload: DiscoveryRequest, request: Request):
     if not payload.authorized_scope:
         raise HTTPException(403, "Confirm that you are checking your own accounts.")
     session = active_session(payload.session_id)
@@ -498,6 +517,7 @@ async def discover(payload: DiscoveryRequest):
         "locked_platform_ids": sorted(platforms),
         "scraper_platform_ids": sorted(platforms & SCRAPER_PLATFORMS),
         "facebook_verification_required": auth_enabled(),
+        "local_testing": local_testing_allowed(request),
         "state": session["discovery_state"],
     }
 
@@ -602,7 +622,7 @@ async def facebook_verification_status(session_id: str, candidate_id: str, respo
 
 
 @app.post("/api/candidates/confirm")
-async def confirm_candidates(payload: ConfirmationRequest):
+async def confirm_candidates(payload: ConfirmationRequest, request: Request):
     if not payload.authorized_scope_confirmed:
         raise HTTPException(403, "Confirm that each selected account is yours.")
     session = active_session(payload.session_id)
@@ -616,12 +636,16 @@ async def confirm_candidates(payload: ConfirmationRequest):
         raise HTTPException(400, "A selected account is not available any more. Only confirmed accounts are kept; run a new self-check to choose again.")
 
     selected = [by_id[candidate_id] for candidate_id in dict.fromkeys(payload.candidate_ids)]
+    skip_facebook = payload.skip_facebook_verification_for_testing
+    if skip_facebook and not local_testing_allowed(request):
+        raise HTTPException(403, "Skipping Facebook verification is available on localhost only.")
     if auth_enabled():
-        facebook_ownership.require_verified(session, selected)
+        facebook_ownership.require_verified(session, selected, testing=skip_facebook)
     session.setdefault("consents", {}).setdefault("social_scrape", True)
     filtered = filter_idcrawl_data(session.get("idcrawl_data", {}), selected)
     prune_session_files(payload.session_id, filtered)
     session["selected_candidates"] = selected
+    session["skip_facebook_verification_for_testing"] = skip_facebook
     session["selected_platforms"] = sorted({candidate["platform"] for candidate in selected} & SCRAPER_PLATFORMS)
     session["candidates"] = selected
     session["idcrawl_data"] = filtered
@@ -636,7 +660,7 @@ async def confirm_candidates(payload: ConfirmationRequest):
 
 
 @app.post("/api/search/platforms")
-async def search_platforms(payload: PlatformSearchRequest):
+async def search_platforms(payload: PlatformSearchRequest, request: Request):
     session = active_session(payload.session_id)
     guardian.check("social_scrape", session)
     selected = session.get("selected_candidates", [])
@@ -647,7 +671,8 @@ async def search_platforms(payload: PlatformSearchRequest):
 
     runnable = [candidate for candidate in selected if candidate["platform"] in requested_platforms]
     if auth_enabled():
-        facebook_ownership.require_verified(session, runnable)
+        testing = session.get("skip_facebook_verification_for_testing") and local_testing_allowed(request)
+        facebook_ownership.require_verified(session, runnable, testing=testing)
     task = start_task(session, "platforms", lambda: collect_platforms(session, runnable, sorted(requested_platforms), payload.session_id))
     return {"runs": await wait_for_task(session, task)}
 
@@ -697,6 +722,8 @@ async def enqueue_scan(request: Request, payload: JobRequest):
     selected = [row for row in session.get("selected_candidates", []) if row["platform"] in SCRAPER_PLATFORMS]
     if not selected or not session.get("consents", {}).get("social_scrape"):
         raise HTTPException(400, "Confirm and authorize your social profiles first.")
+    if session["identity"]["email"].casefold() != account.email.casefold():
+        raise HTTPException(403, "Use your verified account email to schedule a scan.")
     facebook_ownership.require_verified(session, selected)
     job_id = str(uuid4())
     template = {"identity": session["identity"], "owner_email": session.get("owner_email", session["identity"]["email"]),
@@ -737,7 +764,8 @@ async def run_jobs(application: FastAPI):
             template = archive.decrypt(owner, entry["payload"], f"job:{entry['id']}")
             user = await application.state.auth.call("GET", f"/admin/users/{owner}", admin=True)
             owner_email = template.get("owner_email", template["identity"]["email"])
-            if not user.get("email_confirmed_at") or user.get("email", "").casefold() != owner_email.casefold():
+            if (not user.get("email_confirmed_at") or user.get("email", "").casefold() != owner_email.casefold()
+                    or template["identity"]["email"].casefold() != owner_email.casefold()):
                 jobs.finish(entry, retry=False)
                 continue
             selected = template["selected_candidates"]

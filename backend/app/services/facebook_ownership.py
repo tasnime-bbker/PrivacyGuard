@@ -266,6 +266,6 @@ def is_verified(session: dict, candidate: dict) -> bool:
         return False
 
 
-def require_verified(session: dict, candidates: list[dict]) -> None:
-    if any(row["platform"] == "Facebook" and not is_verified(session, row) for row in candidates):
+def require_verified(session: dict, candidates: list[dict], *, testing: bool = False) -> None:
+    if not testing and any(row["platform"] == "Facebook" and not is_verified(session, row) for row in candidates):
         raise HTTPException(403, "Verify each selected Facebook profile before checking it.")

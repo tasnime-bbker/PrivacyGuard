@@ -66,7 +66,7 @@ Add the independently confirmed profile URL and app-scoped account ID for each t
 FACEBOOK_PROFILE_BINDINGS={"https://www.facebook.com/your.test.profile":"YOUR_APP_SCOPED_NUMERIC_ID"}
 ```
 
-Sign in with a verified PrivacyGuard account before selecting a Facebook candidate. Verification requires the ID binding, a matching normalized name, and a matching non-default profile photo. Scheduled Facebook scans also require ownership verification.
+Sign in with a verified PrivacyGuard account before selecting a Facebook candidate. Verification requires the ID binding, a matching normalized name, and a matching non-default profile photo. The local preview offers separate checkboxes for skipping Facebook verification and testing a different email. The backend accepts those options only on localhost with `APP_ENV=local`. Scheduled scans require the account's verified email and any required Facebook verification.
 
 ## Integration
 

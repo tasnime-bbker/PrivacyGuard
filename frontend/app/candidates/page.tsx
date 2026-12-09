@@ -22,6 +22,8 @@ export default function CandidatesPage() {
   const [incomplete, setIncomplete] = useState(false);
   const [stopRequested, setStopRequested] = useState(false);
   const [facebookRequired, setFacebookRequired] = useState(false);
+  const [localTesting, setLocalTesting] = useState(false);
+  const [skipFacebookForTesting, setSkipFacebookForTesting] = useState(false);
   const [openingFacebook, setOpeningFacebook] = useState(false);
   const [verifyingFacebook, setVerifyingFacebook] = useState<string | null>(null);
   const stopRequestedRef = useRef(false);
@@ -49,10 +51,12 @@ export default function CandidatesPage() {
       setScraperPlatforms(result.scraperPlatformIds);
       setIncomplete(result.incomplete);
       setFacebookRequired(result.facebookVerificationRequired);
+      setLocalTesting(result.localTesting);
       if (retry) {
         closeFacebookPopup();
         setSelected([]);
         setConfirmed(false);
+        setSkipFacebookForTesting(false);
       }
     } catch (reason) {
       if (reason instanceof CheckStoppedError) markStopRequested();
@@ -153,7 +157,7 @@ export default function CandidatesPage() {
     setRunning(true);
     setError("");
     try {
-      const confirmation = await api.confirmCandidates(selected, confirmed);
+      const confirmation = await api.confirmCandidates(selected, confirmed, skipFacebookForTesting);
       if (stopRequestedRef.current) return;
       const publicSearch = api.searchExposure(true).catch(() => {});
       if (confirmation.allowedPlatformIds.length) {
@@ -195,7 +199,7 @@ export default function CandidatesPage() {
   const hasScraperSelection = candidates.some(
     (candidate) => selected.includes(candidate.id) && scraperPlatforms.includes(candidate.platform)
   );
-  const needsFacebookVerification = facebookRequired && candidates.some(
+  const needsFacebookVerification = facebookRequired && !skipFacebookForTesting && candidates.some(
     (candidate) => candidate.platform === "Facebook" && selected.includes(candidate.id) && !candidate.facebookVerified
   );
 
@@ -246,6 +250,21 @@ export default function CandidatesPage() {
               <section className="candidate-platform" key={platform} aria-label={platform}>
                 <div className="candidate-platform-heading">
                   <h2>{platform}</h2>
+                  {platform === "Facebook" && facebookRequired && localTesting && (
+                    <Checkbox
+                      checked={skipFacebookForTesting}
+                      disabled={running}
+                      label={tr("Ignorer la vérification pour le test local", "Skip verification for local testing")}
+                      onChange={(_, data) => {
+                        const skip = data.checked === true;
+                        setSkipFacebookForTesting(skip);
+                        if (skip) {
+                          closeFacebookPopup();
+                          setError("");
+                        }
+                      }}
+                    />
+                  )}
                   {!scraperPlatforms.includes(platform) && (
                     <span className="status-stamp">{tr("Correspondance profil", "Profile match")}</span>
                   )}
@@ -303,7 +322,7 @@ export default function CandidatesPage() {
                             <Button
                               size="small"
                               icon={<ShieldCheckmarkRegular />}
-                              disabled={!selected.includes(candidate.id) || openingFacebook || running || stopRequested}
+                              disabled={!selected.includes(candidate.id) || skipFacebookForTesting || openingFacebook || running || stopRequested}
                               onClick={() => void verifyFacebook(candidate)}
                             >
                               {verifyingFacebook === candidate.id

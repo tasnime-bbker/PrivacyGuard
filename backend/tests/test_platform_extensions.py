@@ -301,6 +301,8 @@ def test_rejected_browser_session_returns_to_signed_out_status(monkeypatch):
     ("alternate@example.org", "self_attestation_required"),
 ])
 def test_verified_account_can_only_open_its_own_session(monkeypatch, email, verification_status):
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("APP_ORIGIN", "http://127.0.0.1:3000")
     monkeypatch.setenv("AUTH_ENABLED", "true")
     monkeypatch.setenv("SCAN_ARCHIVE_MODE", "mock")
     primary = Account(str(uuid4()), "sample@example.org", True, "user", False)
@@ -320,6 +322,9 @@ def test_verified_account_can_only_open_its_own_session(monkeypatch, email, veri
         assert client.post("/api/identity/verify", json=identity).status_code == 401
         assert client.post("/api/identity/verify", json=identity, headers={"Authorization": "Bearer unverified"}).status_code == 403
         headers = {"Authorization": "Bearer first"}
+        if email != primary.email:
+            assert client.post("/api/identity/verify", json=identity, headers=headers).status_code == 403
+            identity["use_test_email"] = True
         created = client.post("/api/identity/verify", json=identity, headers=headers)
         assert created.status_code == 200
         assert created.json()["verification_status"] == verification_status
