@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { Button, Field, Input, MessageBar } from "@fluentui/react-components";
-import { UserCheck, ShieldCheck, Trash2, Save, Plus, X, ArrowRight, LogOut } from "lucide-react";
+import { UserCheck, Trash2, Save, Plus, X, Download } from "lucide-react";
 import { AppShell } from "../../components/AppShell";
 import { apiClient, setStoredToken, type UserProfile } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
@@ -37,7 +36,7 @@ async function supabaseAuthCall<T>(route: string, body?: Record<string, string>)
 }
 
 export default function AccountPage() {
-  const { tr, setLocale: setAppLocale } = useI18n();
+  const { tr } = useI18n();
   const { pushToast } = useToast();
 
   const [account, setAccount] = useState<AccountStatus>({ enabled: false });
@@ -49,24 +48,15 @@ export default function AccountPage() {
   const [signupBirthYear, setSignupBirthYear] = useState("2000");
   const [code, setCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [factor, setFactor] = useState<{ id: string; uri?: string }>();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
 
-  // CRUD state for personal account data
+  // Essential personal account data (name & emails only — GDPR data minimization)
   const [displayName, setDisplayName] = useState("");
-  const [birthYear, setBirthYear] = useState("");
-  const [prefLocale, setPrefLocale] = useState<"fr" | "en">("fr");
-  const [phone, setPhone] = useState("");
-  const [city, setCity] = useState("");
-  const [employer, setEmployer] = useState("");
-  const [school, setSchool] = useState("");
   const [secondaryEmails, setSecondaryEmails] = useState<string[]>([]);
   const [newSecondaryEmail, setNewSecondaryEmail] = useState("");
-  const [socialHandles, setSocialHandles] = useState<string[]>([]);
-  const [newHandle, setNewHandle] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [scans, setScans] = useState<Scan[]>([]);
@@ -76,14 +66,7 @@ export default function AccountPage() {
   const hydrateFormFromProfile = (me: UserProfile) => {
     setProfile(me);
     setDisplayName(me.display_name || "");
-    setBirthYear(me.birth_year ? String(me.birth_year) : "");
-    setPrefLocale(me.locale === "en" ? "en" : "fr");
-    setPhone(me.phone || "");
-    setCity(me.city || "");
-    setEmployer(me.employer || "");
-    setSchool(me.school || "");
     setSecondaryEmails(me.secondary_emails || []);
-    setSocialHandles(me.social_handles || []);
   };
 
   async function loadAccount() {
@@ -94,10 +77,6 @@ export default function AccountPage() {
         supabaseAuthCall<{ google?: boolean }>("providers")
           .then((p) => setGoogleEnabled(Boolean(p?.google)))
           .catch(() => {});
-      }
-      if (status.requires_totp) {
-        const { factors } = await supabaseAuthCall<{ factors: { id: string; status: string }[] }>("totp");
-        setFactor(factors.find((item) => item.status === "verified"));
       }
     } catch {
       setAccount({ enabled: false });
@@ -170,17 +149,9 @@ export default function AccountPage() {
     try {
       const updated = await apiClient.updateMe({
         display_name: displayName,
-        locale: prefLocale,
-        birth_year: birthYear ? Number(birthYear) : undefined,
-        phone,
-        city,
-        employer,
-        school,
         secondary_emails: secondaryEmails,
-        social_handles: socialHandles,
       });
       hydrateFormFromProfile(updated);
-      setAppLocale(prefLocale);
       pushToast(tr("Données personnelles mises à jour", "Personal account data saved"), "success");
     } catch (err) {
       pushToast(err instanceof Error ? err.message : tr("Erreur de sauvegarde", "Save failed"), "error");
@@ -449,15 +420,15 @@ export default function AccountPage() {
           </section>
         ) : (
           <div className="grid lg:grid-cols-3 gap-6 items-start">
-            {/* LEFT 2 COLS: PERSONAL ACCOUNT CRUD */}
+            {/* LEFT 2 COLS: ESSENTIAL PERSONAL ACCOUNT DATA */}
             <form
               onSubmit={handleSaveProfile}
-              className="lg:col-span-2 rounded-3xl border-2 border-slate-900 bg-white p-6 shadow-[5px_5px_0_#12151f] space-y-5"
+              className="lg:col-span-2 rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-6 shadow-[5px_5px_0_#0f766e] space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2 m-0">
-                  <UserCheck className="w-5 h-5 text-[#2457FF]" />
-                  {tr("Profil & Coordonnées personnelles", "Personal Profile & Identifiers")}
+                  <UserCheck className="w-5 h-5 text-[#0f766e] dark:text-teal-400" />
+                  {tr("Profil & Identité", "Personal Profile")}
                 </h2>
                 <span className="status-stamp">{profile?.email || account.email}</span>
               </div>
@@ -477,66 +448,18 @@ export default function AccountPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {tr("Année de naissance (vérification 18+)", "Birth year (18+ gate)")}
+                    {tr("Adresse email principale", "Primary email")}
                   </label>
                   <input
-                    type="number"
-                    min={1920}
-                    max={2026}
-                    value={birthYear}
-                    onChange={(e) => setBirthYear(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {tr("Téléphone", "Phone number")}
-                  </label>
-                  <input
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+216 20 000 000"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {tr("Ville", "City")}
-                  </label>
-                  <input
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="Tunis"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {tr("Employeur / Entreprise", "Employer / Organization")}
-                  </label>
-                  <input
-                    type="text"
-                    value={employer}
-                    onChange={(e) => setEmployer(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    {tr("École / Université", "School / University")}
-                  </label>
-                  <input
-                    type="text"
-                    value={school}
-                    onChange={(e) => setSchool(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm"
+                    type="email"
+                    disabled
+                    value={profile?.email || account.email || ""}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-100 text-sm text-slate-500 cursor-not-allowed"
                   />
                 </div>
               </div>
 
-              {/* CRUD list: Secondary Emails */}
+              {/* Secondary Emails */}
               <div className="space-y-2 pt-2 border-t border-slate-100">
                 <label className="block text-xs font-bold text-slate-700">
                   {tr("Emails secondaires à surveiller", "Secondary emails to monitor")}
@@ -545,13 +468,13 @@ export default function AccountPage() {
                   {secondaryEmails.map((em) => (
                     <span
                       key={em}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-xs font-medium text-indigo-900"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-xs font-medium text-teal-900"
                     >
                       {em}
                       <button
                         type="button"
                         onClick={() => setSecondaryEmails((prev) => prev.filter((x) => x !== em))}
-                        className="text-indigo-600 hover:text-rose-600 cursor-pointer"
+                        className="text-[#0f766e] hover:text-rose-600 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -582,65 +505,7 @@ export default function AccountPage() {
                 </div>
               </div>
 
-              {/* CRUD list: Social Handles */}
-              <div className="space-y-2 pt-2 border-t border-slate-100">
-                <label className="block text-xs font-bold text-slate-700">
-                  {tr("Pseudonymes & comptes sociaux", "Usernames & social handles")}
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {socialHandles.map((h) => (
-                    <span
-                      key={h}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-300 text-xs font-medium text-slate-800"
-                    >
-                      {h}
-                      <button
-                        type="button"
-                        onClick={() => setSocialHandles((prev) => prev.filter((x) => x !== h))}
-                        className="text-slate-500 hover:text-rose-600 cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-                <div className="flex gap-2 max-w-md">
-                  <input
-                    type="text"
-                    value={newHandle}
-                    onChange={(e) => setNewHandle(e.target.value)}
-                    placeholder="@mon_pseudo"
-                    className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const val = newHandle.trim();
-                      if (val && !socialHandles.includes(val)) {
-                        setSocialHandles([...socialHandles, val]);
-                        setNewHandle("");
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-900 bg-white hover:bg-slate-100 text-xs font-bold cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> {tr("Ajouter", "Add")}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-semibold text-slate-600">{tr("Langue :", "Language:")}</span>
-                  <select
-                    value={prefLocale}
-                    onChange={(e) => setPrefLocale(e.target.value === "en" ? "en" : "fr")}
-                    className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
-                  >
-                    <option value="fr">Français</option>
-                    <option value="en">English</option>
-                  </select>
-                </div>
-
+              <div className="flex justify-end pt-3 border-t border-slate-100">
                 <button
                   type="submit"
                   disabled={savingProfile}
@@ -652,96 +517,8 @@ export default function AccountPage() {
               </div>
             </form>
 
-            {/* RIGHT COL: SECURITY, MFA, EXPORTS & ACCOUNT DELETION */}
+            {/* RIGHT COL: EXPORTS, SCANS & GDPR DELETION */}
             <aside className="space-y-4">
-              <div className="rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-5 shadow-[5px_5px_0_#c7f241] space-y-3">
-                <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2 m-0">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  {tr("Statut & Sécurité", "Status & Security")}
-                </h3>
-                <div className="text-xs space-y-1.5 text-slate-700">
-                  <div>
-                    {tr("Âge 18+ :", "18+ Gate:")}{" "}
-                    <strong>{(profile?.age_verified || account.age_verified) ? tr("Vérifié", "Verified") : tr("Non vérifié", "Pending")}</strong>
-                  </div>
-                  <div>
-                    {tr("Rôle :", "Role:")} <strong className="uppercase">{profile?.role || account.role || "user"}</strong>
-                  </div>
-                </div>
-
-                {account.enabled && account.verified && !account.requires_totp && !factor && (
-                  <Button
-                    disabled={busy}
-                    onClick={() => void perform(async () => setFactor(await supabaseAuthCall("totp", {})))}
-                  >
-                    {tr("Configurer 2FA (TOTP)", "Set up two-factor authentication")}
-                  </Button>
-                )}
-
-                {factor && (
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void perform(async () => {
-                        await supabaseAuthCall("totp/verify", { factor_id: factor.id, code });
-                        setFactor(undefined);
-                        setCode("");
-                        await loadAccount();
-                      });
-                    }}
-                    className="space-y-2 pt-2 border-t border-slate-200"
-                  >
-                    {factor.uri && (
-                      <p className="text-xs">
-                        <a href={factor.uri} className="text-[#0f766e] dark:text-teal-400 underline">
-                          {tr("Ouvrir dans l'application d'authentification", "Open in authenticator app")}
-                        </a>
-                      </p>
-                    )}
-                    <Field label={tr("Code à 6 chiffres", "Authenticator code")}>
-                      <Input inputMode="numeric" required value={code} onChange={(_, data) => setCode(data.value)} />
-                    </Field>
-                    <Button appearance="primary" type="submit" disabled={busy}>
-                      {tr("Vérifier", "Verify")}
-                    </Button>
-                  </form>
-                )}
-
-                <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
-                  <Link
-                    href="/check"
-                    className="inline-flex items-center justify-between px-3 py-2 rounded-xl bg-[#0f1722] dark:bg-teal-500 text-white dark:text-slate-950 text-xs font-bold hover:bg-[#0f766e] transition-colors"
-                  >
-                    <span>{tr("Lancer Self-Search pré-rempli", "Launch pre-filled Self-Search")}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                  {account.enabled && account.verified && !account.requires_totp && (
-                    <a
-                      href="/api/me/export"
-                      className="inline-flex items-center justify-between px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800 hover:bg-slate-100"
-                    >
-                      <span>{tr("Exporter mes archives JSON", "Export my account data")}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setStoredToken(null);
-                      await Promise.allSettled([
-                        apiClient.logout(),
-                        fetch("/api/auth/logout", { method: "POST", credentials: "include" }),
-                      ]);
-                      window.location.assign("/");
-                    }}
-                    className="inline-flex items-center justify-between px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-600 hover:border-rose-600 hover:text-white text-xs font-bold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer"
-                  >
-                    <span>{tr("Se déconnecter", "Sign out")}</span>
-                    <LogOut className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
               {scans.length > 0 && (
                 <div className="rounded-2xl border border-slate-300 bg-white p-4 space-y-2">
                   <h4 className="font-bold text-xs uppercase text-slate-600 m-0">{tr("Scans archivés", "Archived scans")}</h4>
@@ -789,11 +566,20 @@ export default function AccountPage() {
                 </div>
               )}
 
-              {/* DANGER ZONE: PURGE / DELETE ACCOUNT */}
+              {/* GDPR EXPORT & DELETION */}
               <div className="rounded-3xl border border-rose-200 bg-rose-50/70 p-5 space-y-2.5">
                 <h3 className="font-extrabold text-xs uppercase tracking-wider text-rose-900 m-0">
-                  {tr("Zone de suppression (RGPD)", "Deletion & Purge (GDPR)")}
+                  {tr("Contrôle & Suppression (RGPD)", "Data Control & Deletion (GDPR)")}
                 </h3>
+                {account.enabled && account.verified && (
+                  <a
+                    href="/api/me/export"
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {tr("Exporter mes données (JSON)", "Export my account data")}
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={handlePurgeActivity}
