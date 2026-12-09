@@ -383,6 +383,34 @@ def simuler_action(
     return _evaluation(user_id, maintenant, apres, exclues, types_persona is None, bareme)
 
 
+def simuler_actions(
+    user_id: str,
+    entrees: Sequence[EntreeRisque],
+    actions: Sequence[RiskAction],
+    *,
+    types_persona: Mapping[str, Collection[PersonaAttributeKind]] | None,
+    horloge: Callable[[], datetime],
+    bareme: BaremeExposition = BAREME_EXPOSITION_V1,
+) -> RiskAssessment:
+    """Évaluation après plusieurs actions, appliquées dans l'ordre donné.
+
+    Une action qui vise une trouvaille déjà retirée par une action précédente est
+    sans effet. Une action qui vise une trouvaille jamais retenue est refusée.
+    """
+    maintenant = horloge()
+    _verifier(user_id, entrees, maintenant)
+    retenues, exclues = _retenir(entrees, types_persona, maintenant, bareme)
+    connus = {r.finding_id for r in retenues}
+    for action in actions:
+        if not set(action.finding_ids) <= connus:
+            raise ValueError("action sur une trouvaille non retenue")
+        presentes = {r.finding_id for r in retenues}
+        cibles = set(action.finding_ids) & presentes
+        if cibles:
+            retenues = _appliquer(retenues, bareme.actions[action.code], cibles)
+    return _evaluation(user_id, maintenant, retenues, exclues, types_persona is None, bareme)
+
+
 def types_depuis_persona(fiche: PersonaSheet) -> dict[str, frozenset[PersonaAttributeKind]]:
     """Types d'attribut de la fiche persona, par trouvaille qui les prouve."""
     par_trouvaille: dict[str, set[PersonaAttributeKind]] = {}
@@ -396,5 +424,6 @@ __all__ = [
     "EntreeRisque",
     "evaluer_risque",
     "simuler_action",
+    "simuler_actions",
     "types_depuis_persona",
 ]

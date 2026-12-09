@@ -7,7 +7,9 @@ import json
 import logging
 import os
 import re
+import secrets
 import sys
+import time
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from io import BytesIO
@@ -32,10 +34,11 @@ from .agents.platform_agents import (
     SCRAPER_PLATFORMS, filter_linkedin_post_records, linkedin_interaction_row, linkedin_post_comment_rows,
     run_platforms, stop_linkedin_runs,
 )
+from .api_analyse.routes import router as analyse_router
 from .services.preview_cleaner import clean_previews
-from .services.auth import SupabaseAuth, auth_enabled, bearer, local_client, principal, router as auth_router, validate_local_flags
+from .services.auth import SupabaseAuth, app_origins, auth_enabled, bearer, limits, local_client, principal, router as auth_router, validate_local_flags
 from .services.account_inventory import account_inventory, name_variants
-from .services import guardian
+from .services import facebook_ownership, guardian
 from .services.email_checks import EmailChecks
 from .services.raw_capture import RawCaptureV2, raw_captures
 from .services.results_page import results_page
@@ -74,6 +77,7 @@ class IdentityRequest(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     phone: str | None = None
+    use_test_email: bool = False
 
     @field_validator("name")
     @classmethod
@@ -91,6 +95,17 @@ class ConfirmationRequest(BaseModel):
     session_id: str
     candidate_ids: list[str] = Field(min_length=1)
     authorized_scope_confirmed: bool
+    skip_facebook_verification_for_testing: bool = False
+
+
+class FacebookVerificationStart(BaseModel):
+    session_id: str = Field(max_length=64)
+    candidate_id: str = Field(max_length=64)
+
+
+class FacebookVerificationFinish(BaseModel):
+    state: str = Field(min_length=1, max_length=512)
+    code: str | None = Field(default=None, max_length=4096)
 
 
 class PlatformSearchRequest(BaseModel):
@@ -181,9 +196,10 @@ app.include_router(c_tutor.router)
 app.include_router(c_simulation.router)
 app.include_router(c_fraud.router)
 app.include_router(c_compliance.router)
+app.include_router(analyse_router)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5173", "chrome-extension://*"],
+    allow_origins=c_settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -209,7 +225,7 @@ async def enforce_access(request: Request, call_next):
                 raise HTTPException(403, "Local mode is accessible from localhost only.")
             return await call_next(request)
         origin = request.headers.get("origin")
-        if origin and request.method not in {"GET", "HEAD", "OPTIONS"} and origin != os.getenv("APP_ORIGIN", "http://127.0.0.1:3000"):
+        if origin and request.method not in {"GET", "HEAD", "OPTIONS"} and origin not in app_origins():
             raise HTTPException(403, "Request origin is not allowed.")
         if not path.startswith("/api/") or path == "/api/health" or path.startswith("/api/auth/") or path.startswith("/api/v1/") or request.method == "OPTIONS":
             return await call_next(request)
@@ -239,9 +255,22 @@ async def validation_error_handler(_, exc: RequestValidationError):
 
 
 @app.get("/api/health")
-async def health():
+async def health(request: Request):
     archive = getattr(app.state, "archive", None)
-    return {"status": "ok", "services": {"fastapi": "ok", "session_store": "memory", "serper": "mock" if os.getenv("PUBLIC_SEARCH_MODE") == "mock" or not os.getenv("SEARCH_API_KEY") else "configured", "archive": "supabase" if archive and archive.remote else "mock"}}
+    return {"status": "ok", "local_testing": local_testing_allowed(request),
+            "services": {"fastapi": "ok", "session_store": "memory", "serper": "mock" if os.getenv("PUBLIC_SEARCH_MODE") == "mock" or not os.getenv("SEARCH_API_KEY") else "configured", "archive": "supabase" if archive and archive.remote else "mock"}}
+
+
+def local_testing_allowed(request: Request) -> bool:
+    hosts = {"127.0.0.1", "localhost", "::1"}
+    if request.client and request.client.host == "testclient":
+        hosts |= {"test", "testserver"}
+    try:
+        origin_host = urlparse(os.getenv("APP_ORIGIN", "http://127.0.0.1:3000")).hostname
+    except ValueError:
+        return False
+    return (os.getenv("APP_ENV", "local") == "local" and local_client(request)
+            and request.url.hostname in hosts and origin_host in hosts)
 
 
 async def archive_session(session_id: str, session: dict[str, Any]) -> None:
@@ -417,13 +446,17 @@ async def stop_session(session_id: str):
 
 
 @app.post("/api/identity/verify")
-async def verify_identity(payload: IdentityRequest):
+async def verify_identity(payload: IdentityRequest, request: Request):
     account = principal.get()
+    if payload.use_test_email and not local_testing_allowed(request):
+        raise HTTPException(403, "The email testing option is available on localhost only.")
     if account and payload.phone:
         raise HTTPException(403, "Remove the phone number to continue.")
     email_verified = account is not None and payload.email.casefold() == account.email.casefold()
+    if account and not email_verified and not payload.use_test_email:
+        raise HTTPException(403, "Use the verified email from your PrivacyGuard account.")
     session_id = str(uuid4())
-    session = session_store.create(session_id, payload.model_dump())
+    session = session_store.create(session_id, payload.model_dump(exclude={"use_test_email"}))
     if account:
         session.update(owner_id=account.id, owner_email=account.email, verified=True)
     update_progress(session, "ready", "Identity details recorded for this local session", 0)
@@ -463,7 +496,7 @@ async def safe_inspect(payload: InspectRequest):
 
 
 @app.post("/api/discovery/idcrawl")
-async def discover(payload: DiscoveryRequest):
+async def discover(payload: DiscoveryRequest, request: Request):
     if not payload.authorized_scope:
         raise HTTPException(403, "Confirm that you are checking your own accounts.")
     session = active_session(payload.session_id)
@@ -478,9 +511,15 @@ async def discover(payload: DiscoveryRequest):
     candidates = session["candidates"]
     platforms = {candidate["platform"] for candidate in candidates}
     return {
-        "candidates": candidates,
+        "candidates": [
+            {**candidate, "facebook_verified": True}
+            if candidate["platform"] == "Facebook" and facebook_ownership.is_verified(session, candidate) else candidate
+            for candidate in candidates
+        ],
         "locked_platform_ids": sorted(platforms),
         "scraper_platform_ids": sorted(platforms & SCRAPER_PLATFORMS),
+        "facebook_verification_required": auth_enabled(),
+        "local_testing": local_testing_allowed(request),
         "state": session["discovery_state"],
     }
 
@@ -512,12 +551,83 @@ async def collect_candidates(session: dict[str, Any], session_id: str) -> None:
         update_progress(session, "discovery_complete", f"IDCrawl found {len(discovery['candidates'])} social profiles", 100, "IDCrawl", "complete")
 
 
+def facebook_candidate(session: dict, candidate_id: str) -> dict:
+    candidate = next((row for row in session.get("candidates", [])
+                      if row["id"] == candidate_id and row["platform"] == "Facebook"), None)
+    if candidate is None:
+        raise HTTPException(404, "This Facebook candidate is no longer available.")
+    return candidate
+
+
+@app.post("/api/candidates/facebook/start")
+async def start_facebook_verification(payload: FacebookVerificationStart, request: Request, response: Response):
+    if not (account := principal.get()):
+        raise HTTPException(401, "Sign in to verify a Facebook candidate.")
+    session = active_session(payload.session_id)
+    candidate = facebook_candidate(session, payload.candidate_id)
+    limits.check(("facebook_ownership", account.id), 12, 900)
+    attempt, url = facebook_ownership.begin(payload.session_id, candidate, request)
+    session.setdefault("facebook_attempts", {})[payload.candidate_id] = attempt
+    response.headers["Cache-Control"] = "no-store"
+    return {"authorization_url": url}
+
+
+@app.post("/api/candidates/facebook/complete")
+async def finish_facebook_verification(payload: FacebookVerificationFinish):
+    if not (account := principal.get()):
+        raise HTTPException(401, "Sign in to verify a Facebook candidate.")
+    session_id, candidate_id = facebook_ownership.state_subject(payload.state)
+    session = active_session(session_id)
+    candidate = facebook_candidate(session, candidate_id)
+    attempts = session.get("facebook_attempts", {})
+    attempt = attempts.get(candidate_id)
+    if (attempt is None or attempt.status != "pending" or attempt.expires_at <= time.monotonic()
+            or not secrets.compare_digest(attempt.state.encode(), payload.state.encode())):
+        raise HTTPException(400, "Facebook verification expired or was already used. Start a new verification.")
+    attempt.status = "checking"
+    try:
+        if not payload.code:
+            raise HTTPException(400, "Facebook sign-in was canceled or denied.")
+        facebook_id = await facebook_ownership.verify_account(attempt, payload.code, candidate)
+        if (active_session(session_id) is not session or attempts.get(candidate_id) is not attempt
+                or facebook_candidate(session, candidate_id)["profile"] != candidate["profile"]):
+            raise HTTPException(409, "The Facebook verification changed. Start a new verification.")
+        facebook_ownership.claim(attempt.settings.app_id, facebook_id, account.id, attempt.profile)
+        session.setdefault("facebook_verifications", {})[candidate_id] = {
+            "app_id": attempt.settings.app_id, "facebook_app_scoped_id": facebook_id, "profile": candidate["profile"],
+        }
+    except HTTPException as error:
+        attempt.status = "failed"
+        attempt.message = str(error.detail)
+        raise
+    except asyncio.CancelledError:
+        attempt.status = "failed"
+        attempt.message = "Facebook verification was interrupted. Start a new verification."
+        raise
+    attempt.status = "verified"
+    return {"verified": True}
+
+
+@app.get("/api/session/{session_id}/facebook-verification/{candidate_id}")
+async def facebook_verification_status(session_id: str, candidate_id: str, response: Response):
+    session = active_session(session_id)
+    candidate = facebook_candidate(session, candidate_id)
+    response.headers["Cache-Control"] = "no-store"
+    if facebook_ownership.is_verified(session, candidate):
+        return {"status": "verified"}
+    attempt = session.get("facebook_attempts", {}).get(candidate_id)
+    if attempt is None:
+        return {"status": "idle"}
+    if attempt.status == "pending" and attempt.expires_at <= time.monotonic():
+        return {"status": "failed", "message": "Facebook verification expired. Start a new verification."}
+    return {"status": attempt.status, "message": attempt.message}
+
+
 @app.post("/api/candidates/confirm")
-async def confirm_candidates(payload: ConfirmationRequest):
+async def confirm_candidates(payload: ConfirmationRequest, request: Request):
     if not payload.authorized_scope_confirmed:
         raise HTTPException(403, "Confirm that each selected account is yours.")
     session = active_session(payload.session_id)
-    session.setdefault("consents", {}).setdefault("social_scrape", True)
     discovery = session.get("tasks", {}).get("discovery")
     if discovery is not None and not discovery.done():
         raise HTTPException(400, "Wait for profile discovery to finish before confirming accounts.")
@@ -528,9 +638,16 @@ async def confirm_candidates(payload: ConfirmationRequest):
         raise HTTPException(400, "A selected account is not available any more. Only confirmed accounts are kept; run a new self-check to choose again.")
 
     selected = [by_id[candidate_id] for candidate_id in dict.fromkeys(payload.candidate_ids)]
+    skip_facebook = payload.skip_facebook_verification_for_testing
+    if skip_facebook and not local_testing_allowed(request):
+        raise HTTPException(403, "Skipping Facebook verification is available on localhost only.")
+    if auth_enabled():
+        facebook_ownership.require_verified(session, selected, testing=skip_facebook)
+    session.setdefault("consents", {}).setdefault("social_scrape", True)
     filtered = filter_idcrawl_data(session.get("idcrawl_data", {}), selected)
     prune_session_files(payload.session_id, filtered)
     session["selected_candidates"] = selected
+    session["skip_facebook_verification_for_testing"] = skip_facebook
     session["selected_platforms"] = sorted({candidate["platform"] for candidate in selected} & SCRAPER_PLATFORMS)
     session["candidates"] = selected
     session["idcrawl_data"] = filtered
@@ -545,7 +662,7 @@ async def confirm_candidates(payload: ConfirmationRequest):
 
 
 @app.post("/api/search/platforms")
-async def search_platforms(payload: PlatformSearchRequest):
+async def search_platforms(payload: PlatformSearchRequest, request: Request):
     session = active_session(payload.session_id)
     guardian.check("social_scrape", session)
     selected = session.get("selected_candidates", [])
@@ -555,6 +672,9 @@ async def search_platforms(payload: PlatformSearchRequest):
         raise HTTPException(403, "Select and confirm your own accounts before running platform agents.")
 
     runnable = [candidate for candidate in selected if candidate["platform"] in requested_platforms]
+    if auth_enabled():
+        testing = session.get("skip_facebook_verification_for_testing") and local_testing_allowed(request)
+        facebook_ownership.require_verified(session, runnable, testing=testing)
     task = start_task(session, "platforms", lambda: collect_platforms(session, runnable, sorted(requested_platforms), payload.session_id))
     return {"runs": await wait_for_task(session, task)}
 
@@ -604,9 +724,13 @@ async def enqueue_scan(request: Request, payload: JobRequest):
     selected = [row for row in session.get("selected_candidates", []) if row["platform"] in SCRAPER_PLATFORMS]
     if not selected or not session.get("consents", {}).get("social_scrape"):
         raise HTTPException(400, "Confirm and authorize your social profiles first.")
+    if session["identity"]["email"].casefold() != account.email.casefold():
+        raise HTTPException(403, "Use your verified account email to schedule a scan.")
+    facebook_ownership.require_verified(session, selected)
     job_id = str(uuid4())
     template = {"identity": session["identity"], "owner_email": session.get("owner_email", session["identity"]["email"]),
                 "selected_candidates": selected,
+                "facebook_verifications": session.get("facebook_verifications", {}),
                 "idcrawl_data": session.get("idcrawl_data", {}), "consents": session["consents"]}
     ciphertext = request.app.state.archive.encrypt(account.id, template, f"job:{job_id}")
     jobs.enqueue(job_id, account.id, ciphertext, payload.interval_days * 86400)
@@ -642,12 +766,18 @@ async def run_jobs(application: FastAPI):
             template = archive.decrypt(owner, entry["payload"], f"job:{entry['id']}")
             user = await application.state.auth.call("GET", f"/admin/users/{owner}", admin=True)
             owner_email = template.get("owner_email", template["identity"]["email"])
-            if not user.get("email_confirmed_at") or user.get("email", "").casefold() != owner_email.casefold():
+            if (not user.get("email_confirmed_at") or user.get("email", "").casefold() != owner_email.casefold()
+                    or template["identity"]["email"].casefold() != owner_email.casefold()):
+                jobs.finish(entry, retry=False)
+                continue
+            selected = template["selected_candidates"]
+            try:
+                facebook_ownership.require_verified(template, selected)
+            except HTTPException:
                 jobs.finish(entry, retry=False)
                 continue
             session = session_store.create(scan_id, template["identity"])
             session.update(template, owner_id=owner, verified=True)
-            selected = template["selected_candidates"]
             task = asyncio.create_task(collect_platforms(session, selected, sorted({row["platform"] for row in selected}), scan_id))
             session["tasks"] = {"platforms": task}
             while not task.done():
@@ -886,6 +1016,7 @@ async def delete_account_data(request: Request):
                 await delete_session(session_id)
         for row in await archive.store.for_owner(account.id):
             await archive.delete(row["id"], account.id)
+        facebook_ownership.purge(account.id)
         await request.app.state.auth.call("DELETE", f"/admin/users/{account.id}", admin=True)
     except ArchiveError as error:
         raise HTTPException(503, "Account data could not be deleted. Try again.") from error

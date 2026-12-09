@@ -1,0 +1,33 @@
+{
+  "simulation_id": "sim-exemple-0001",
+  "outcome": "signale",
+  "source": "evenement",
+  "clues": [
+    {
+      "code": "demande_paiement",
+      "field": "body",
+      "start": 257,
+      "end": 281,
+      "state": "repere"
+    },
+    {
+      "code": "urgence",
+      "field": "body",
+      "start": 282,
+      "end": 299,
+      "state": "repere"
+    },
+    {
+      "code": "domaine_incoherent",
+      "field": "sender_domain",
+      "start": 0,
+      "end": 23,
+      "state": "repere"
+    }
+  ],
+  "recommendations": [
+    "signaler_message",
+    "supprimer_message",
+    "verifier_par_canal_officiel"
+  ]
+}

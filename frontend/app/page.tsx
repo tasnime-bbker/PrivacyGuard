@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Mail,
   KeyRound,
+  LayoutDashboard,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -92,7 +93,7 @@ export default function LandingPage() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setActiveRadarIdx((prev) => (prev + 1) % 4);
+      setActiveRadarIdx((prev) => (prev + 1) % 5);
     }, 2800);
     return () => clearInterval(timer);
   }, []);
@@ -218,6 +219,12 @@ export default function LandingPage() {
     },
     {
       num: "04",
+      title: tr("Mon espace d'analyse", "My analysis space"),
+      status: tr("Risque • Escroc • Entraînement", "Risk • Scammer • Training"),
+      detail: tr("Ce qui est exposé sur vous, votre score de risque et quoi faire", "What is exposed about you, your risk score and what to do"),
+    },
+    {
+      num: "05",
       title: tr("Mon Compte", "My Account"),
       status: tr("Identifiants & Contrôle", "Identity & Controls"),
       detail: tr("Gestion complète de vos données personnelles, MFA & export", "Full personal data management, MFA, export & deletion"),
@@ -288,6 +295,23 @@ export default function LandingPage() {
       accent: "bg-slate-900 text-white",
       quickLinks: [{ href: "/account", label: tr("Gérer mon compte", "Manage account") }],
     },
+    {
+      num: "05",
+      href: "/espace/tableau-de-bord",
+      title: tr("Mon espace d'analyse", "My analysis space"),
+      badge: tr("Score de risque • Ce qu'un escroc sait • Plan d'action • Entraînement", "Risk score • What a scammer knows • Action plan • Training"),
+      desc: tr(
+        "Après votre self-search, l'analyse masque vos données, vous confirmez ce qui vous concerne, puis vous voyez votre score de risque, ce qu'un escroc pourrait faire et les actions pour réduire votre exposition.",
+        "After your self-search, the analysis masks your data, you confirm what is about you, then you see your risk score, what a scammer could do and the actions to reduce your exposure."
+      ),
+      icon: LayoutDashboard,
+      accent: "bg-[#0f766e] dark:bg-teal-500 text-white dark:text-slate-950",
+      quickLinks: [
+        { href: "/espace/tableau-de-bord", label: tr("Ouvrir mon espace", "Open my space") },
+        { href: "/espace/risque", label: tr("Mon risque", "My risk") },
+      ],
+      wide: true,
+    },
   ];
 
   return (
@@ -316,7 +340,7 @@ export default function LandingPage() {
             <div className="flex flex-wrap gap-3">
               {user ? (
                 <a className="landing-action" href="#sections-hub">
-                  {tr("Accéder à mes 4 espaces", "Open my 4 workspaces")} <ArrowRight className="w-4 h-4" />
+                  {tr("Accéder à mes 5 espaces", "Open my 5 workspaces")} <ArrowRight className="w-4 h-4" />
                 </a>
               ) : (
                 <a className="landing-action" href="#auth-panel">
@@ -339,7 +363,7 @@ export default function LandingPage() {
                       {tr("Moniteur PrivacyGuard", "PrivacyGuard Monitor")}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      {tr("4 modules connectés à votre compte", "4 workspaces bound to your account")}
+                      {tr("5 modules connectés à votre compte", "5 workspaces bound to your account")}
                     </div>
                   </div>
                 </div>
@@ -680,7 +704,7 @@ export default function LandingPage() {
                 return (
                   <div
                     key={sec.num}
-                    className="rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-6 shadow-[5px_5px_0_#0f766e] flex flex-col justify-between gap-4 hover:-translate-y-1 transition-all duration-200"
+                    className={`rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-6 shadow-[5px_5px_0_#0f766e] flex flex-col justify-between gap-4 hover:-translate-y-1 transition-all duration-200${sec.wide ? " md:col-span-2" : ""}`}
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">

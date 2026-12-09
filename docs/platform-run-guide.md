@@ -18,6 +18,14 @@ npm ci
 npm run dev
 ```
 
+### Optional local HTTPS
+
+Set `APP_HTTPS_ORIGIN=https://localhost:3000` in the root `.env` with `APP_ENV=local` and restart FastAPI. The `CORS_ORIGINS` list supports explicit HTTP and HTTPS origins, including both localhost schemes on port 3000 by default. If you already customize that list, add `https://localhost:3000` for direct browser requests to FastAPI. To use `http://localhost:3000` as the HTTP address, set `APP_ORIGIN` to that URL and use the same origin in `FACEBOOK_REDIRECT_URI`.
+
+Run `npm run dev:https` from `frontend` and open <https://localhost:3000>. Next.js creates a local development certificate on first use and may prompt to trust it. Next.js proxies `/api` requests to the HTTP backend configured by `API_BASE_URL`, which defaults to `http://127.0.0.1:8000`. Both dev commands use port 3000 by default. Stop the frontend before switching commands. Run `npm run dev` and open <http://127.0.0.1:3000> for the default HTTP setup.
+
+Add `https://localhost:3000/auth/facebook/callback` under **Valid OAuth Redirect URIs** in Meta. `FACEBOOK_REDIRECT_URI` remains the callback for `APP_ORIGIN`. The HTTPS callback uses the origin in `APP_HTTPS_ORIGIN` with the same path. For hosted Supabase sign-in on HTTPS, add `https://localhost:3000/api/auth/google/callback` and `https://localhost:3000/api/auth/email/callback` to **Authentication → URL Configuration → Redirect URLs** for the flows you use.
+
 For routine use, build and serve the frontend in production mode. A separate build directory lets both modes keep their compiled files independently.
 
 ```powershell
@@ -53,6 +61,22 @@ The **Reset password** email template uses `{{ .Token }}` for the password recov
 3. In Supabase, add `http://127.0.0.1:3000/api/auth/google/callback` under **Authentication → URL Configuration → Redirect URLs** for the local app. For a deployed app, use its `APP_ORIGIN` followed by `/api/auth/google/callback`.
 
 With `AUTH_ENABLED=true`, the Account page shows **Sign in with Google** when the Google provider is enabled.
+
+## Facebook ownership verification
+
+Create a Meta test app with Facebook Login and assign roles to the test accounts. Register the exact callback in **Valid OAuth Redirect URIs**. For local testing, use a loopback origin accepted by your Meta app. Use HTTPS for a deployed app.
+
+Set `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, and `FACEBOOK_REDIRECT_URI` in the root `.env`. The callback URL is `APP_ORIGIN` followed by `/auth/facebook/callback`. Use that same origin when opening PrivacyGuard in the browser.
+
+Add the independently confirmed profile URL and app-scoped account ID for each test profile. You can read the test account's app-scoped ID from `/me` in Facebook's Graph API Explorer with the same app selected.
+
+```dotenv
+FACEBOOK_PROFILE_BINDINGS={"https://www.facebook.com/your.test.profile":"YOUR_APP_SCOPED_NUMERIC_ID"}
+```
+
+Restart the backend after changing `.env` so it loads the new Facebook settings.
+
+Sign in with a verified PrivacyGuard account before selecting a Facebook candidate. Verification requires the ID binding, a matching normalized name, and a matching non-default profile photo. The local preview offers separate checkboxes for skipping Facebook verification and testing a different email. The backend accepts those options only on localhost with `APP_ENV=local`. Scheduled scans require the account's verified email and any required Facebook verification.
 
 ## Integration
 

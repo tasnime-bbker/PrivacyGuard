@@ -15,17 +15,28 @@ from .adaptateur import (
     statuts_profils,
 )
 from .dates import normaliser_date
-from .provenance import decision_par_provenance, resoudre_entite_amont
+from .provenance import (
+    PROBA_NOM_SEUL_CONFIRME,
+    SIGNAL_NOM_SEUL,
+    contient_mot_du_nom,
+    decision_par_provenance,
+    mots_du_nom,
+    resoudre_entite_amont,
+)
 
 __all__ = [
     "CATEGORIES_FUITE",
+    "PROBA_NOM_SEUL_CONFIRME",
+    "SIGNAL_NOM_SEUL",
     "CaptureAmont",
     "KindCapture",
     "categorie_domaine",
+    "contient_mot_du_nom",
     "decision_par_provenance",
     "depuis_posts_apify",
     "depuis_results_json",
     "est_non_texte",
+    "mots_du_nom",
     "normaliser_date",
     "resoudre_entite_amont",
     "statuts_profils",

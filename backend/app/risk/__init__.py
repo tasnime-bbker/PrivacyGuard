@@ -9,7 +9,13 @@ de risque (le scoreur rend `None`). Propriétaire : B.
 
 from .bareme import BAREME_RISQUE_V1, BaremeRisque
 from .bareme_exposition import BAREME_EXPOSITION_V1, BaremeExposition
-from .exposition import EntreeRisque, evaluer_risque, simuler_action, types_depuis_persona
+from .exposition import (
+    EntreeRisque,
+    evaluer_risque,
+    simuler_action,
+    simuler_actions,
+    types_depuis_persona,
+)
 from .historique import (
     BUT_RISQUE,
     ComparaisonRisque,
@@ -48,5 +54,6 @@ __all__ = [
     "construire_rapport_mensuel",
     "evaluer_risque",
     "simuler_action",
+    "simuler_actions",
     "types_depuis_persona",
 ]

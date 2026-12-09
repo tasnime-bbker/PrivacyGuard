@@ -170,18 +170,44 @@ def set_session(response, session):
     response.set_cookie(REFRESH, session["refresh_token"], max_age=7 * 24 * 3600, **options)
 
 
-def _auth_origin() -> str:
-    origin = os.getenv("APP_ORIGIN", "http://127.0.0.1:3000").rstrip("/")
-    error = "Set APP_ORIGIN to the address of PrivacyGuard."
+def _validate_origin(origin: str, setting: str) -> str:
+    error = f"Set {setting} to the address of PrivacyGuard."
+    https_only = setting == "APP_HTTPS_ORIGIN"
+    if https_only:
+        error = "Set APP_HTTPS_ORIGIN to a local HTTPS origin such as https://localhost:3000."
     try:
         parsed = urlsplit(origin)
+        port = parsed.port
     except ValueError:
         raise HTTPException(503, error) from None
-    loopback = os.getenv("APP_ENV", "local") == "local" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+    local = os.getenv("APP_ENV", "local") == "local"
+    loopback = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+    valid_scheme = parsed.scheme == "https" or (parsed.scheme == "http" and local and loopback and not https_only)
     if (not parsed.hostname or parsed.username is not None or parsed.path or parsed.query or parsed.fragment
-            or (parsed.scheme != "https" and not (parsed.scheme == "http" and loopback))):
+            or port == 0 or (https_only and not loopback) or not valid_scheme):
         raise HTTPException(503, error)
     return origin
+
+
+def app_origins() -> tuple[str, ...]:
+    primary = _validate_origin(os.getenv("APP_ORIGIN", "http://127.0.0.1:3000").rstrip("/"), "APP_ORIGIN")
+    local_https = os.getenv("APP_HTTPS_ORIGIN", "").strip().rstrip("/")
+    if local_https and os.getenv("APP_ENV", "local") == "local":
+        return primary, _validate_origin(local_https, "APP_HTTPS_ORIGIN")
+    return (primary,)
+
+
+def _auth_origin(request: Request | None = None) -> str:
+    origins = app_origins()
+    if request is not None and len(origins) > 1:
+        origin = request.headers.get("origin")
+        if not origin:
+            host = request.headers.get("x-forwarded-host", request.url.netloc)
+            scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+            origin = f"{scheme}://{host}"
+        if origin in origins:
+            return origin
+    return origins[0]
 
 
 def _pkce_pair() -> tuple[str, str]:
@@ -243,7 +269,7 @@ async def providers(request: Request):
 @router.post("/google/start")
 async def start_google(request: Request, response: Response):
     auth = provider(request)
-    origin = _auth_origin()
+    origin = _auth_origin(request)
     if not await _google_enabled(auth):
         raise HTTPException(503, "Enable the Google provider in Supabase to sign in with Google.")
 
@@ -265,7 +291,7 @@ async def start_google(request: Request, response: Response):
 @router.get("/google/callback")
 async def finish_google(request: Request, code: str | None = None):
     auth = provider(request)
-    origin = _auth_origin()
+    origin = _auth_origin(request)
     failed = _account_redirect(origin, "?google=failed")
     verifier = request.cookies.get(GOOGLE_VERIFIER)
     if not code or not verifier:
@@ -284,7 +310,7 @@ async def finish_google(request: Request, code: str | None = None):
 @router.post("/signup")
 async def signup(request: Request, response: Response, payload: Credentials):
     auth = provider(request)
-    origin = _auth_origin()
+    origin = _auth_origin(request)
     verifier, challenge = _pkce_pair()
     result = await auth.call(
         "POST", "/signup",
@@ -307,7 +333,7 @@ async def signup(request: Request, response: Response, payload: Credentials):
 @router.get("/email/callback")
 async def finish_email_confirmation(request: Request, code: str | None = None):
     auth = provider(request)
-    origin = _auth_origin()
+    origin = _auth_origin(request)
     if not code:
         return _account_redirect(origin, "?confirmation=failed")
     verifier = request.cookies.get(EMAIL_VERIFIER)

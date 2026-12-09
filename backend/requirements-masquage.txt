@@ -1,0 +1,12 @@
+# Masquage de l'espace d'analyse (Presidio + spaCy), installé À PART de requirements.txt :
+# pile lourde, absente de l'image CI standard (les tests utilisent des doubles).
+#
+#   pip install -r requirements-masquage.txt
+#   python -m spacy download fr_core_news_md
+#   python -m spacy download en_core_web_md
+#
+# Sans ces paquets ou ces modèles, POST /api/analyse/{id} répond 503
+# MASQUAGE_INDISPONIBLE et aucun texte n'est analysé.
+presidio-analyzer==2.2.364
+spacy==3.8.14
+rapidfuzz==3.14.7

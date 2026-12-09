@@ -30,7 +30,10 @@ class Settings(BaseSettings):
     database_url: str = ""
 
     # CORS
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origins: str = (
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,"
+        "https://localhost:3000,chrome-extension://*"
+    )
 
     # Encryption (32-byte base64 key)
     master_encryption_key: str = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
@@ -63,7 +66,8 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        origins = (origin.strip() for origin in self.cors_origins.split(","))
+        return [origin for origin in origins if origin and origin != "*"]
 
 
 settings = Settings()

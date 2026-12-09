@@ -23,7 +23,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .models import _STRICT, _require_utc
-from .pii import contains_cleartext_pii
+from .pii import contains_cleartext_pii, is_canonical_uuid
 
 
 # --- Énumérations (listes FERMÉES) ------------------------------------------
@@ -156,6 +156,13 @@ def _no_cleartext(value: str, champ: str) -> str:
     if leak:
         raise ValueError(f"{champ} contient une donnée en clair : refusé")
     return value
+
+
+def _opaque_user_id(value: str) -> str:
+    # UUID de compte accepté tel quel : voir `pii.UUID_RE`.
+    if is_canonical_uuid(value):
+        return value
+    return _no_cleartext(value, "user_id")
 
 
 def _ordered_scenarios(scenarios: list, champ: str) -> None:
@@ -310,7 +317,7 @@ class RiskAssessment(BaseModel):
     @field_validator("user_id")
     @classmethod
     def _opaque_user(cls, value: str) -> str:
-        return _no_cleartext(value, "user_id")
+        return _opaque_user_id(value)
 
     @field_validator("assessed_at")
     @classmethod

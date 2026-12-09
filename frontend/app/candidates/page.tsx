@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Checkbox, MessageBar, Text } from "@fluentui/react-components";
+import { Button, Checkbox, MessageBar, Text, Tooltip } from "@fluentui/react-components";
 import { SearchRegular, ShieldCheckmarkRegular } from "@fluentui/react-icons";
 import { AppShell } from "../../components/AppShell";
 import { WorkflowProgress } from "../../components/WorkflowProgress";
@@ -21,9 +21,22 @@ export default function CandidatesPage() {
   const [error, setError] = useState("");
   const [incomplete, setIncomplete] = useState(false);
   const [stopRequested, setStopRequested] = useState(false);
+  const [facebookRequired, setFacebookRequired] = useState(false);
+  const [localTesting, setLocalTesting] = useState(false);
+  const [skipFacebookForTesting, setSkipFacebookForTesting] = useState(false);
+  const [openingFacebook, setOpeningFacebook] = useState(false);
+  const [verifyingFacebook, setVerifyingFacebook] = useState<string | null>(null);
   const stopRequestedRef = useRef(false);
+  const facebookPopup = useRef<Window | null>(null);
+
+  function closeFacebookPopup() {
+    facebookPopup.current?.close();
+    facebookPopup.current = null;
+    setVerifyingFacebook(null);
+  }
 
   function markStopRequested() {
+    closeFacebookPopup();
     stopRequestedRef.current = true;
     setStopRequested(true);
     setError("");
@@ -37,16 +50,20 @@ export default function CandidatesPage() {
       setCandidates(result.candidates);
       setScraperPlatforms(result.scraperPlatformIds);
       setIncomplete(result.incomplete);
+      setFacebookRequired(result.facebookVerificationRequired);
+      setLocalTesting(result.localTesting);
       if (retry) {
+        closeFacebookPopup();
         setSelected([]);
         setConfirmed(false);
+        setSkipFacebookForTesting(false);
       }
     } catch (reason) {
       if (reason instanceof CheckStoppedError) markStopRequested();
       else if (!stopRequestedRef.current)
         setError(
-          reason instanceof Error && reason.message === "error"
-            ? "error"
+          reason instanceof Error
+            ? reason.message
             : tr("La découverte de profils n'a pas pu se terminer.", "Profile discovery could not be completed.")
         );
     } finally {
@@ -56,13 +73,91 @@ export default function CandidatesPage() {
 
   useEffect(() => {
     void load();
+    return () => facebookPopup.current?.close();
   }, []);
+
+  async function verifyFacebook(candidate: Candidate) {
+    if (openingFacebook) return;
+    if (verifyingFacebook === candidate.id && facebookPopup.current && !facebookPopup.current.closed) {
+      facebookPopup.current.focus();
+      return;
+    }
+    closeFacebookPopup();
+    const popup = window.open("about:blank", "_blank", "popup,width=540,height=720");
+    if (!popup) {
+      setError(tr("Autorisez les fenêtres contextuelles pour vérifier Facebook.", "Allow popups to verify your Facebook profile."));
+      return;
+    }
+    facebookPopup.current = popup;
+    setOpeningFacebook(true);
+    setError("");
+    try {
+      const url = await api.startFacebookVerification(candidate.id);
+      if (facebookPopup.current !== popup || popup.closed) return;
+      popup.location.replace(url);
+      setVerifyingFacebook(candidate.id);
+    } catch (reason) {
+      if (facebookPopup.current !== popup) return;
+      closeFacebookPopup();
+      setError(reason instanceof Error ? reason.message : "Facebook verification could not start.");
+    } finally {
+      setOpeningFacebook(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!verifyingFacebook) return;
+    const candidateId = verifyingFacebook;
+    const popup = facebookPopup.current;
+    let disposed = false;
+    let checking = false;
+
+    async function refresh(failure = "") {
+      if (checking) return;
+      checking = true;
+      try {
+        const result = await api.facebookVerificationStatus(candidateId);
+        if (disposed || facebookPopup.current !== popup) return;
+        if (result.status === "verified") {
+          setCandidates((current) => current.map((row) => row.id === candidateId ? { ...row, facebookVerified: true } : row));
+          setError("");
+          closeFacebookPopup();
+        } else if (result.status === "failed" || failure) {
+          setError(result.message || failure);
+          closeFacebookPopup();
+        }
+      } catch (reason) {
+        if (disposed || facebookPopup.current !== popup) return;
+        setError(reason instanceof Error ? reason.message : "Facebook verification status is unavailable.");
+        closeFacebookPopup();
+      } finally {
+        checking = false;
+      }
+    }
+
+    function receive(event: MessageEvent) {
+      if (event.origin !== window.location.origin || event.source !== popup
+          || event.data?.type !== "privacyguard:facebook-verification") return;
+      const failure = event.data.verified === false && typeof event.data.message === "string" ? event.data.message : "";
+      void refresh(failure);
+    }
+    const onFocus = () => void refresh();
+    window.addEventListener("message", receive);
+    window.addEventListener("focus", onFocus);
+    const poll = window.setInterval(() => void refresh(), 5000);
+    return () => {
+      disposed = true;
+      window.removeEventListener("message", receive);
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(poll);
+    };
+  }, [verifyingFacebook]);
 
   async function runSelected() {
     setRunning(true);
     setError("");
     try {
-      const confirmation = await api.confirmCandidates(selected, confirmed);
+      const confirmation = await api.confirmCandidates(selected, confirmed, skipFacebookForTesting);
       if (stopRequestedRef.current) return;
       const publicSearch = api.searchExposure(true).catch(() => {});
       if (confirmation.allowedPlatformIds.length) {
@@ -74,7 +169,7 @@ export default function CandidatesPage() {
     } catch (reason) {
       if (reason instanceof CheckStoppedError) markStopRequested();
       else if (!stopRequestedRef.current)
-        setError(tr("La vérification des comptes sélectionnés a échoué.", "The selected account checks could not be completed."));
+        setError(reason instanceof Error ? reason.message : tr("La vérification des comptes sélectionnés a échoué.", "The selected account checks could not be completed."));
     } finally {
       setRunning(false);
     }
@@ -104,6 +199,9 @@ export default function CandidatesPage() {
   const hasScraperSelection = candidates.some(
     (candidate) => selected.includes(candidate.id) && scraperPlatforms.includes(candidate.platform)
   );
+  const needsFacebookVerification = facebookRequired && !skipFacebookForTesting && candidates.some(
+    (candidate) => candidate.platform === "Facebook" && selected.includes(candidate.id) && !candidate.facebookVerified
+  );
 
   return (
     <AppShell requireAuth>
@@ -129,7 +227,9 @@ export default function CandidatesPage() {
         {error && (
           <MessageBar intent="error" style={{ marginBottom: 16 }}>
             {error}{" "}
-            <Button onClick={() => void load(true)}>{tr("Relancer la découverte", "Retry discovery")}</Button>
+            {(!candidates.length || incomplete) && (
+              <Button onClick={() => void load(true)}>{tr("Relancer la découverte", "Retry discovery")}</Button>
+            )}
           </MessageBar>
         )}
         {!error && incomplete && !loading && !stopRequested && (
@@ -147,6 +247,21 @@ export default function CandidatesPage() {
               <section className="candidate-platform" key={platform} aria-label={platform}>
                 <div className="candidate-platform-heading">
                   <h2>{platform}</h2>
+                  {platform === "Facebook" && facebookRequired && localTesting && (
+                    <Checkbox
+                      checked={skipFacebookForTesting}
+                      disabled={running}
+                      label={tr("Ignorer la vérification pour le test local", "Skip verification for local testing")}
+                      onChange={(_, data) => {
+                        const skip = data.checked === true;
+                        setSkipFacebookForTesting(skip);
+                        if (skip) {
+                          closeFacebookPopup();
+                          setError("");
+                        }
+                      }}
+                    />
+                  )}
                   {!scraperPlatforms.includes(platform) && (
                     <span className="status-stamp">{tr("Correspondance profil", "Profile match")}</span>
                   )}
@@ -193,9 +308,35 @@ export default function CandidatesPage() {
                         </a>
                         {candidate.headline && <Text block>{candidate.headline}</Text>}
                       </div>
-                      <span className="status-stamp">
-                        {candidate.confidence}% {tr("correspondance", "name match")}
-                      </span>
+                      <div className="candidate-row-actions flex flex-wrap items-center gap-2">
+                        <span className="status-stamp">
+                          {candidate.confidence}% {tr("correspondance", "name match")}
+                        </span>
+                        {platform === "Facebook" && facebookRequired && (
+                          candidate.facebookVerified ? (
+                            <span className="status-stamp">{tr("Facebook vérifié", "Facebook verified")}</span>
+                          ) : (
+                            <Tooltip
+                              relationship="description"
+                              content={tr(
+                                "PrivacyGuard demande uniquement l’accès au profil Facebook de base pour vérifier votre nom, votre photo et l’identifiant de votre compte dans cette application.",
+                                "PrivacyGuard requests only Facebook’s basic profile permission to check your name, photo, and app-scoped account ID and verify this profile belongs to you."
+                              )}
+                            >
+                              <Button
+                                size="small"
+                                icon={<ShieldCheckmarkRegular />}
+                                disabledFocusable={!selected.includes(candidate.id) || skipFacebookForTesting || openingFacebook || running || stopRequested}
+                                onClick={() => void verifyFacebook(candidate)}
+                              >
+                                {verifyingFacebook === candidate.id
+                                  ? tr("Ouvrir la vérification", "Open verification")
+                                  : tr("Vérifier", "Verify")}
+                              </Button>
+                            </Tooltip>
+                          )
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -210,6 +351,9 @@ export default function CandidatesPage() {
           </MessageBar>
         ) : null}
         <div className="candidate-actions">
+          {needsFacebookVerification && (
+            <Text>{tr("Vérifiez les profils Facebook sélectionnés pour continuer.", "Verify the selected Facebook profiles to continue.")}</Text>
+          )}
           <Checkbox
             checked={confirmed}
             onChange={(_, data) => setConfirmed(data.checked === true)}
@@ -222,7 +366,7 @@ export default function CandidatesPage() {
             <Button
               appearance="primary"
               icon={<ShieldCheckmarkRegular />}
-              disabled={!selected.length || !confirmed || loading || running || stopRequested}
+              disabled={!selected.length || !confirmed || loading || running || stopRequested || needsFacebookVerification}
               onClick={() => void runSelected()}
             >
               {running

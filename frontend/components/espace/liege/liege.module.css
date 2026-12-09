@@ -1,0 +1,388 @@
+/* Tableau d'exposition « en liège », d'après la maquette de référence.
+   Polices : variables posées par `polices.ts` (next/font/local), avec polices de secours.
+   La gravité se lit aussi par la forme du cadre des tampons (plein, tirets, pointillés). */
+
+.racine {
+  --encre: #2b2218;
+  --papier: #f3ead2;
+  --fil: #b3261e;
+  --bois: #2a1b10;
+  --manuscrite: var(--police-manuscrite), "Segoe Print", "Comic Sans MS", cursive;
+  --machine: var(--police-machine), "Courier New", monospace;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 230px);
+  min-height: 560px;
+  overflow: hidden;
+  border: 2px solid var(--border-strong, #3a2716);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--shadow-offset, rgba(15, 23, 34, 0.92));
+  background: #b98a52;
+  color: var(--encre);
+  font: 12.5px/1.45 var(--machine);
+}
+
+/* --- Barre d'outils ---------------------------------------------------------------- */
+.barre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  background: linear-gradient(#3a2716, var(--bois));
+  border-bottom: 3px solid #150c05;
+  color: var(--papier);
+  z-index: 3;
+}
+
+.barre button,
+.dossiersNav button {
+  font: inherit;
+  color: var(--papier);
+  background: #4a3320;
+  border: 1px solid #6b4d31;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.barre button:hover { background: #5a4029; }
+.barre button,
+.dossiersNav button { border-radius: 10px; }
+/* Bouton enfoncé : le turquoise du thème de l'application (texte blanc 5,5:1). */
+.barre button[aria-pressed="true"] { background: #0f766e; border-color: #5eead4; color: #ffffff; }
+.barre button:focus-visible,
+.recherche:focus-visible,
+.vue:focus-visible,
+.ouvrir:focus-visible,
+.tiroir button:focus-visible,
+.tiroir a:focus-visible,
+.postit textarea:focus-visible,
+.agrafe:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}
+
+.recherche {
+  font: inherit;
+  color: var(--encre);
+  background: var(--papier);
+  border: 0;
+  padding: 7px 10px;
+  width: min(260px, 100%);
+}
+
+.compte { opacity: 0.85; min-width: 6ch; }
+
+.dossiersNav { display: flex; gap: 6px; overflow-x: auto; flex: 1 1 100%; padding-bottom: 2px; }
+.dossiersNav button { border-left: 8px solid var(--c); }
+
+/* --- Liège ------------------------------------------------------------------------- */
+.vue {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background-color: #b98a52;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(90, 55, 20, 0.38) 0 1px, transparent 2px),
+    radial-gradient(circle at 70% 60%, rgba(255, 230, 180, 0.3) 0 1px, transparent 2px),
+    radial-gradient(circle at 40% 80%, rgba(60, 35, 10, 0.32) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 85% 15%, rgba(120, 80, 35, 0.3) 0 2px, transparent 3px);
+  background-size: 7px 7px, 11px 11px, 13px 13px, 17px 17px;
+}
+
+.vue:active { cursor: grabbing; }
+.vue::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 110px rgba(40, 20, 0, 0.55), inset 0 0 0 8px #3a2716; }
+
+.plateau { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.fils { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+
+.punaise {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff9a90, #b3261e 55%, #5a0f0b);
+  box-shadow: 2px 4px 4px rgba(0, 0, 0, 0.5);
+  z-index: 2;
+}
+
+/* --- Dossiers et fiches ------------------------------------------------------------ */
+.dossier { position: absolute; width: max-content; }
+
+.onglet {
+  position: relative;
+  display: inline-block;
+  margin: 0;
+  padding: 6px 26px 6px 34px;
+  background: var(--c);
+  color: #1d1409;
+  font: 700 36px/1.1 var(--manuscrite);
+  transform: rotate(-1.2deg);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.15), 3px 8px 14px rgba(40, 20, 0, 0.45);
+}
+
+.onglet small { display: block; font: 12px var(--machine); opacity: 0.85; }
+.onglet .punaise { left: 11px; top: 50%; margin-top: -7px; }
+
+.grille { display: grid; grid-template-columns: repeat(var(--cols), 228px); gap: 44px 34px; margin-top: 30px; }
+
+.fiche {
+  position: relative;
+  background: var(--papier);
+  padding: 20px 14px 34px;
+  border-top: 7px solid var(--c);
+  transform: rotate(var(--t));
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12), 3px 9px 14px rgba(40, 20, 0, 0.45);
+  transition: transform 0.18s, opacity 0.2s;
+  cursor: grab;
+}
+
+.fiche:hover { box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.8), 3px 9px 14px rgba(40, 20, 0, 0.45); }
+.fiche .punaise { top: -12px; left: 50%; margin-left: -7px; }
+.fiche h4 { margin: 0 0 6px; font: 700 22px/1.05 var(--manuscrite); overflow-wrap: anywhere; }
+.fiche p { margin: 0; overflow-wrap: anywhere; }
+
+.ouvrir {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ouvrir::after { content: ""; position: absolute; inset: 0; }
+
+.plus { position: absolute; left: 12px; bottom: 9px; font-size: 10.5px; opacity: 0.7; text-decoration: underline dotted; }
+.fiche:hover .plus { opacity: 1; }
+
+.fiche[data-recherche="trouve"] { box-shadow: 0 0 0 4px #ffd166, 0 0 22px 6px rgba(255, 209, 102, 0.8); }
+.fiche[data-recherche="estompe"],
+.fiche[data-estompe] { opacity: 0.18; filter: grayscale(1); }
+.fiche[data-attente] { outline: 3px dashed #1f4e79; outline-offset: 2px; }
+.fiche[data-ouverte] { box-shadow: 0 0 0 3px #ffd166, 0 0 22px 6px rgba(255, 209, 102, 0.7); }
+.vue[data-mode-fil] .fiche,
+.vue[data-mode-fil] .ouvrir { cursor: crosshair; }
+
+.tampon {
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  padding: 0 6px;
+  border: 2px solid;
+  font: 11px var(--machine);
+  transform: rotate(-5deg);
+}
+
+.tampon[data-style="high"] { color: #9b1c14; border-style: solid; }
+.tampon[data-style="medium"] { color: #1f4e79; border-style: dashed; }
+.tampon[data-style="low"] { color: #5b4d30; border-style: dotted; }
+.tampon[data-style="info"] { color: #1f4e79; border-style: dotted; }
+
+/* --- Relations visibles (comptes seulement) ---------------------------------------- */
+.feuille {
+  position: relative;
+  width: 360px;
+  margin-top: 30px;
+  background: #eadcb6;
+  padding: 22px 16px 16px;
+  border-top: 7px solid #ffd166;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12), 3px 9px 14px rgba(40, 20, 0, 0.45);
+}
+
+.feuille .punaise { top: -12px; left: 50%; margin-left: -7px; }
+.feuille h4 { margin: 0 0 6px; font: 700 22px/1.05 var(--manuscrite); }
+.feuille p { margin: 0 0 8px; opacity: 0.85; }
+
+.etiquettes { display: flex; flex-wrap: wrap; gap: 8px 6px; list-style: none; margin: 0; padding: 0; }
+.etiquettes li {
+  background: #f6efdc;
+  border-left: 5px solid #c99a2e;
+  padding: 2px 8px 3px;
+  transform: rotate(var(--t));
+  box-shadow: 1px 3px 5px rgba(40, 20, 0, 0.4);
+}
+.etiquettes small { display: block; font-size: 10.5px; opacity: 0.8; }
+
+/* --- Vous (polaroïd) et mémo ------------------------------------------------------- */
+.vous { position: absolute; width: 270px; }
+
+.polaroid {
+  position: relative;
+  background: #f7f2e4;
+  padding: 14px 14px 12px;
+  transform: rotate(-2deg);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12), 4px 12px 18px rgba(40, 20, 0, 0.5);
+  text-align: center;
+}
+
+.polaroid .punaise { top: -12px; left: 50%; margin-left: -7px; }
+.polaroid svg { display: block; width: 100%; background: #2b2a27; }
+.polaroid b { display: block; margin-top: 8px; font: 700 36px/1 var(--manuscrite); }
+.polaroid small { opacity: 0.75; }
+
+.cachet {
+  position: absolute;
+  right: -14px;
+  bottom: 62px;
+  padding: 0 10px;
+  border: 3px solid;
+  color: #9b1c14;
+  background: #f7f2e4cc;
+  font: 22px var(--machine);
+  transform: rotate(-12deg);
+}
+
+.memo {
+  margin: 26px 0 0 14px;
+  padding: 14px;
+  background: #f6e27a;
+  font: 600 20px/1.15 var(--manuscrite);
+  transform: rotate(2.5deg);
+  box-shadow: 2px 6px 10px rgba(40, 20, 0, 0.4);
+}
+
+/* --- Post-its ---------------------------------------------------------------------- */
+.postit {
+  position: absolute;
+  width: 210px;
+  background: #f6e27a;
+  padding: 0 12px 12px;
+  transform: rotate(-2deg);
+  box-shadow: 2px 8px 12px rgba(40, 20, 0, 0.45);
+  z-index: 5;
+}
+
+.agrafe {
+  display: block;
+  width: calc(100% + 24px);
+  height: 22px;
+  margin: 0 -12px 6px;
+  border: 0;
+  background: rgba(0, 0, 0, 0.14);
+  color: var(--encre);
+  font: 10px/22px var(--machine);
+  cursor: move;
+}
+
+.postit textarea {
+  width: 100%;
+  min-height: 64px;
+  border: 0;
+  resize: vertical;
+  background: transparent;
+  color: var(--encre);
+  font: 600 21px/1.15 var(--manuscrite);
+}
+
+/* --- Légende ----------------------------------------------------------------------- */
+.legende {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  background: var(--papier);
+  padding: 8px 12px;
+  font-size: 11.5px;
+  box-shadow: 2px 5px 10px rgba(0, 0, 0, 0.45);
+  transform: rotate(-1deg);
+  pointer-events: none;
+}
+
+.legende span { margin-right: 10px; }
+.legende i { display: inline-block; width: 18px; height: 9px; border: 2px solid #1f4e79; margin-right: 4px; vertical-align: -1px; }
+.legende i[data-style="high"] { border-color: #9b1c14; border-style: solid; }
+.legende i[data-style="medium"] { border-style: dashed; }
+.legende i[data-style="low"] { border-color: #5b4d30; border-style: dotted; }
+.legende i[data-style="info"] { border-style: dotted; }
+
+/* --- Tiroir de détail -------------------------------------------------------------- */
+.tiroir {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(440px, 100%);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  background: var(--papier);
+  border-left: 8px solid var(--c, #c99a2e);
+  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.5);
+}
+
+.tiroir header { position: relative; padding: 16px 52px 10px 18px; border-bottom: 2px dashed rgba(43, 34, 24, 0.35); }
+.tiroir header small { opacity: 0.75; }
+.tiroir h2 { margin: 0; font: 700 34px/1.05 var(--manuscrite); overflow-wrap: anywhere; }
+.tiroir .tampon { position: static; display: inline-block; margin-top: 6px; }
+
+.fermer {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: #4a3320;
+  color: var(--papier);
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tiroirCorps { flex: 1; overflow: auto; padding: 4px 18px 28px; overscroll-behavior: contain; }
+.tiroirCorps a { color: #1f4e79; }
+.chapeau { margin: 12px 0; overflow-wrap: anywhere; }
+.tiroirCorps dl { margin: 12px 0; }
+.ligne { display: grid; grid-template-columns: 38% 1fr; gap: 5px 10px; padding: 3px 0; }
+.ligne dt { opacity: 0.75; font-size: 11.5px; }
+.ligne dd { margin: 0; overflow-wrap: anywhere; }
+
+.conseil { margin-top: 14px; padding: 10px 12px; background: #f6e27a; box-shadow: 2px 5px 8px rgba(40, 20, 0, 0.3); }
+.conseil b { display: block; font: 700 20px var(--manuscrite); }
+.conseil p, .conseil ul { margin: 4px 0; }
+.conseil ul { padding-left: 18px; }
+
+.renvois { margin-top: 16px; }
+.renvois b { display: block; margin-bottom: 6px; }
+.renvois button {
+  font: inherit;
+  margin: 0 6px 6px 0;
+  padding: 3px 9px;
+  background: #eadcb6;
+  border: 0;
+  border-left: 6px solid var(--c, #c99a2e);
+  color: var(--encre);
+  cursor: pointer;
+}
+.renvois button:hover { background: #ffd166; }
+
+.masque {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  .legende { display: none; }
+  .tiroir { top: auto; height: 78%; width: 100%; border-left: 0; border-top: 8px solid var(--c, #c99a2e); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fiche { transition: none; }
+}
+
+/* --- Mode sombre de l'application : le liège reste du liège, en plus sombre ---------- */
+:global(html.dark) .racine { filter: brightness(0.86) saturate(0.95); }
