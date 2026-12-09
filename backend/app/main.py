@@ -44,6 +44,19 @@ from .services.scan_archive import LOCAL_USER, ArchiveError, canonical_json, con
 from .services.scan_jobs import LEASE, ScanJobs, state_directory
 from .services.session_results import checkpoint_results, results_path, results_summary, save_session_results
 from .services.session_store import session_store
+from .c_modules.core.config import settings as c_settings
+from .c_modules.core.database import init_db as init_c_db
+from .c_modules.core.supabase_client import is_supabase_configured
+from .c_modules.routers import (
+    auth as c_auth,
+    compliance as c_compliance,
+    form_analyzer as c_forms,
+    fraud as c_fraud,
+    letters as c_letters,
+    reports as c_reports,
+    simulation as c_simulation,
+    tutor as c_tutor,
+)
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -120,6 +133,7 @@ class InspectRequest(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await init_c_db()
     validate_local_flags()
     app.state.auth = SupabaseAuth()
     app.state.archive = configured_archive()
@@ -160,14 +174,32 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="privacyGuard API", version="1.0.0", lifespan=lifespan)
 app.include_router(auth_router)
+app.include_router(c_auth.router)
+app.include_router(c_letters.router)
+app.include_router(c_reports.router)
+app.include_router(c_forms.router)
+app.include_router(c_tutor.router)
+app.include_router(c_simulation.router)
+app.include_router(c_fraud.router)
+app.include_router(c_compliance.router)
 app.include_router(analyse_router)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173"],
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5173", "chrome-extension://*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/api/v1/health")
+async def c_health():
+    return {
+        "status": "ok",
+        "service": "privacyguard-c0-c8",
+        "supabase_configured": is_supabase_configured(),
+        "database_backend": "postgresql" if "postgresql" in c_settings.resolved_database_url else "sqlite_dev",
+    }
 
 
 @app.middleware("http")
@@ -181,7 +213,7 @@ async def enforce_access(request: Request, call_next):
         origin = request.headers.get("origin")
         if origin and request.method not in {"GET", "HEAD", "OPTIONS"} and origin != os.getenv("APP_ORIGIN", "http://127.0.0.1:3000"):
             raise HTTPException(403, "Request origin is not allowed.")
-        if not path.startswith("/api/") or path == "/api/health" or path.startswith("/api/auth/") or request.method == "OPTIONS":
+        if not path.startswith("/api/") or path == "/api/health" or path.startswith("/api/auth/") or path.startswith("/api/v1/") or request.method == "OPTIONS":
             return await call_next(request)
         if not (token := bearer(request)):
             raise HTTPException(401, "Sign in to continue.")

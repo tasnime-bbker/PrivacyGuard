@@ -7,7 +7,7 @@ import styles from "../../components/espace/espace.module.css";
 // en français, avec son menu latéral.
 export default function LayoutEspace({ children }: { children: ReactNode }) {
   return (
-    <AppShell requireSignIn>
+    <AppShell requireAuth>
       <div className={styles.espace} lang="fr">
         <NavigationEspace />
         <main className={styles.contenu}>{children}</main>

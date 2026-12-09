@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 from app.contracts_models import ErScore, RawCapture
 
@@ -38,7 +38,7 @@ from .profil import ProfilUtilisateur
 _journal = logging.getLogger("er")
 
 
-class DecisionEr(str, Enum):
+class DecisionEr(StrEnum):
     """Bande de décision issue du score borné."""
 
     confirme = "confirme"      # score >= 0,85 : même personne, confirmé automatiquement
