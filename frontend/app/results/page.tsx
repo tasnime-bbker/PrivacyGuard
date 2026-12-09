@@ -301,7 +301,7 @@ export default function ResultsPage() {
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-semibold whitespace-nowrap"
                       >
                         <FileText className="w-3.5 h-3.5" />
-                        {tr("Demander suppression", "Request erasure")}
+                        {tr("Demande suppression / rectification", "Request erasure / rectification")}
                       </Link>
                     </TableCell>
                   </TableRow>
@@ -326,11 +326,11 @@ export default function ResultsPage() {
                       {tr("Voir le profil", "View profile")}
                     </a>
                     <Link
-                      href={`/letters?url=${encodeURIComponent(run.profile)}&domain=${encodeURIComponent(run.platform.toLowerCase() + ".com")}&title=${encodeURIComponent(run.platform)}`}
+                      href={`/letters?url=${encodeURIComponent(run.profile)}&domain=${encodeURIComponent(run.platform.toLowerCase() + ".com")}&title=${encodeURIComponent(run.platform)}&platform=${encodeURIComponent(run.platform)}`}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#0f766e] border border-teal-200 text-xs font-semibold"
                     >
                       <FileText className="w-3 h-3" />
-                      {tr("Exercer mes droits (RGPD)", "GDPR Request")}
+                      {tr("Demande suppression / rectification", "Request erasure / rectification")}
                     </Link>
                   </div>
                 )}

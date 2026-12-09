@@ -75,17 +75,25 @@ VERIFIED_RECIPIENTS = [
     },
 ]
 
+CATEGORY_LABELS = {
+    "impersonation": "Usurpation d'identité",
+    "intimate_content": "Contenu intime non consenti",
+    "harassment": "Cyberharcèlement",
+    "breach": "Non-respect RGPD / Fuite de données",
+    "fraud": "Fraude / Hameçonnage",
+}
+
 CATEGORY_TEMPLATES = {
     "impersonation": "Signalement d'usurpation d'identité / faux profil exploitant mes données personnelles.",
     "intimate_content": "Signalement urgent de diffusion non consentie de contenu intime (retrait prioritaire).",
     "harassment": "Signalement de cyberharcèlement ciblé et divulgation malveillante d'informations personnelles.",
-    "breach": "Notification de compromission / fuite de données personnelles exposant mes identifiants.",
+    "breach": "Notification de non-respect RGPD ou fuite de données personnelles exposant mes informations.",
     "fraud": "Signalement d'escroquerie / campagne d'hameçonnage usurpant une identité ou organisation.",
 }
 
 
 class ReportCreateRequest(BaseModel):
-    category: str  # impersonation | intimate_content | harassment | breach | fraud
+    category: str  # predefined key OR custom category text
     language: str = "fr"
     recipient_id: str
     title: str
@@ -93,6 +101,13 @@ class ReportCreateRequest(BaseModel):
     evidence_url: str = ""
     capture_hash: str = ""
     finding_id: str = ""
+
+
+class ReportEditRequest(BaseModel):
+    title: str | None = None
+    category: str | None = None
+    draft_text: str | None = None
+    evidence_url: str | None = None
 
 
 class ReportValidateRequest(BaseModel):
@@ -154,13 +169,18 @@ async def create_report_draft(
     )
 
     masked_summary = stub_mask_pii(body.incident_summary)
-    base_tpl = CATEGORY_TEMPLATES.get(body.category, CATEGORY_TEMPLATES["fraud"])
+    clean_category = (body.category or "breach").strip()[:80] or "breach"
+    category_label = CATEGORY_LABELS.get(clean_category, clean_category)
+    base_tpl = CATEGORY_TEMPLATES.get(
+        clean_category,
+        f"Signalement motivé au titre de la catégorie « {category_label} ».",
+    )
     now_iso = datetime.now(timezone.utc).isoformat()
 
     draft = (
         f"Objet : {body.title}\n"
         f"À l'attention de : {recipient['name']} ({recipient['email']})\n"
-        f"Catégorie : {body.category}\n\n"
+        f"Catégorie : {category_label}\n\n"
         f"{base_tpl}\n\n"
         f"Faits constatés : {masked_summary}\n"
         f"URL concernée : {ev_url}\n"
@@ -177,12 +197,12 @@ async def create_report_draft(
         ],
     }
     chronology = [
-        {"date": now_iso, "actor": "Utilisateur", "event": f"Brouillon créé ({body.category})"},
+        {"date": now_iso, "actor": "Utilisateur", "event": f"Brouillon créé ({category_label})"},
     ]
 
     rep = IncidentReport(
         user_id=user.id,
-        category=body.category if body.category in CATEGORY_TEMPLATES else "fraud",
+        category=clean_category,
         language=body.language,
         recipient_id=recipient["id"],
         recipient_name=recipient["name"],
@@ -273,3 +293,54 @@ async def escalate_to_authority(
     await log_audit(db, actor_id=user.id, action="c2.report_escalated", resource_type="incident_report", resource_id=rep.id, metadata={"authority": auth["id"]})
     await db.commit()
     return {"id": rep.id, "status": rep.status, "chronology": chronology, "authority": auth}
+
+
+@router.patch("/{report_id}")
+async def edit_report_draft(
+    report_id: str,
+    body: ReportEditRequest,
+    user: Profile = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Allow editing a report draft before it is validated/submitted."""
+    res = await db.execute(select(IncidentReport).where(IncidentReport.id == report_id, IncidentReport.user_id == user.id))
+    rep = res.scalar_one_or_none()
+    if not rep:
+        raise HTTPException(status_code=404, detail="Report not found")
+    if rep.status != "draft" or rep.human_validated:
+        raise HTTPException(status_code=400, detail="Impossible de modifier un signalement déjà validé ou soumis.")
+
+    if body.title is not None:
+        rep.title = body.title.strip()
+    if body.category is not None:
+        rep.category = body.category.strip()[:80] or rep.category
+    if body.draft_text is not None:
+        rep.draft_text = body.draft_text.strip()
+    if body.evidence_url is not None:
+        dossier = json.loads(rep.evidence_dossier_json or "{}")
+        dossier["source_url"] = body.evidence_url.strip()
+        rep.evidence_dossier_json = json.dumps(dossier, ensure_ascii=False)
+
+    await log_audit(db, actor_id=user.id, action="c2.report_edited", resource_type="incident_report", resource_id=rep.id)
+    await db.commit()
+    return {"id": rep.id, "title": rep.title, "category": rep.category, "status": rep.status}
+
+
+@router.delete("/{report_id}")
+async def delete_report_draft(
+    report_id: str,
+    user: Profile = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Allow deleting a report draft before validation/submission."""
+    res = await db.execute(select(IncidentReport).where(IncidentReport.id == report_id, IncidentReport.user_id == user.id))
+    rep = res.scalar_one_or_none()
+    if not rep:
+        raise HTTPException(status_code=404, detail="Report not found")
+    if rep.status != "draft" or rep.human_validated:
+        raise HTTPException(status_code=400, detail="Impossible de supprimer un signalement déjà validé ou soumis.")
+
+    await log_audit(db, actor_id=user.id, action="c2.report_deleted", resource_type="incident_report", resource_id=rep.id)
+    await db.delete(rep)
+    await db.commit()
+    return {"deleted": True, "id": report_id}

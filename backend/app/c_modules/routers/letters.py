@@ -170,6 +170,14 @@ class LetterStatusUpdate(BaseModel):
     status: str  # "ready" | "sent" | "replied" | "resolved" | "escalated"
 
 
+class LetterEditRequest(BaseModel):
+    subject: str | None = None
+    body_text: str | None = None
+    controller_name: str | None = None
+    controller_email: str | None = None
+    source_url: str | None = None
+
+
 class SimulatedClockRequest(BaseModel):
     days_elapsed: int = 31
 
@@ -380,6 +388,63 @@ async def update_letter_status(
     await log_audit(db, actor_id=user.id, action="c1.letter_status", resource_type="legal_request", resource_id=req.id, metadata={"status": body.status})
     await db.commit()
     return {"id": req.id, "status": req.status}
+
+
+@router.patch("/{letter_id}")
+async def edit_letter_draft(
+    letter_id: str,
+    body: LetterEditRequest,
+    user: Profile = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Allow modifying a GDPR letter only before it is sent."""
+    res = await db.execute(select(LegalRequest).where(LegalRequest.id == letter_id, LegalRequest.user_id == user.id))
+    req = res.scalar_one_or_none()
+    if not req:
+        raise HTTPException(status_code=404, detail="Letter not found")
+    if req.status not in ("draft", "ready"):
+        raise HTTPException(status_code=400, detail="Impossible de modifier une lettre déjà envoyée ou clôturée.")
+
+    if body.subject is not None:
+        req.subject = body.subject.strip()
+    if body.body_text is not None:
+        req.body_text = body.body_text.strip()
+    if body.controller_name is not None:
+        req.controller_name = body.controller_name.strip()
+    if body.controller_email is not None:
+        req.controller_email = body.controller_email.strip()
+        req.whitelisted_recipient = req.controller_email.lower() in WHITELISTED_RECIPIENTS
+    if body.source_url is not None:
+        try:
+            bounded = json.loads(req.bounded_fields_json or "{}")
+        except Exception:
+            bounded = {}
+        bounded["source_url"] = body.source_url.strip()
+        req.bounded_fields_json = json.dumps(bounded, ensure_ascii=False)
+
+    await log_audit(db, actor_id=user.id, action="c1.letter_edited", resource_type="legal_request", resource_id=req.id)
+    await db.commit()
+    return {"id": req.id, "status": req.status, "subject": req.subject}
+
+
+@router.delete("/{letter_id}")
+async def delete_letter_draft(
+    letter_id: str,
+    user: Profile = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Allow deleting a GDPR letter only before it is sent."""
+    res = await db.execute(select(LegalRequest).where(LegalRequest.id == letter_id, LegalRequest.user_id == user.id))
+    req = res.scalar_one_or_none()
+    if not req:
+        raise HTTPException(status_code=404, detail="Letter not found")
+    if req.status not in ("draft", "ready"):
+        raise HTTPException(status_code=400, detail="Impossible de supprimer une lettre déjà envoyée ou clôturée.")
+
+    await log_audit(db, actor_id=user.id, action="c1.letter_deleted", resource_type="legal_request", resource_id=req.id)
+    await db.delete(req)
+    await db.commit()
+    return {"deleted": True, "id": letter_id}
 
 
 @router.post("/{letter_id}/simulate-clock")

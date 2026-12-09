@@ -10,7 +10,6 @@ import {
   ArrowRight,
   Lock,
   Sparkles,
-  CheckCircle2,
   Radar,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -302,11 +301,10 @@ export default function LandingPage() {
                   return (
                     <div
                       key={item.num}
-                      className={`p-3.5 rounded-2xl border transition-all duration-300 ${
-                        isHighlighted
+                      className={`p-3.5 rounded-2xl border transition-all duration-300 ${isHighlighted
                           ? "bg-slate-800/90 border-[#c7f241] translate-x-1"
                           : "bg-slate-900/50 border-slate-800/80 opacity-80"
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
@@ -351,24 +349,6 @@ export default function LandingPage() {
                   "Your self-searches, GDPR letters, fraud reports, and Tutor progress belong strictly to your personal account."
                 )}
               </p>
-              <ul className="space-y-2 text-xs font-medium text-slate-700">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  {tr("Section 1 : Self-Search (données + mot de passe) → Résultats → Lettres & Signalements", "Section 1: Self-Search (details + password) → Results → GDPR Letters & Reports")}
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  {tr("Section 2 : Inspecteur de fraude (Email, Message, Capture, Lien, Formulaire)", "Section 2: Fraud Inspector (Email, Message, Capture, Link, Form)")}
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  {tr("Section 3 : Tuteur Vie Privée, Cours & Simulateur Phishing", "Section 3: Privacy Tutor, Courses & Phishing Lab")}
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  {tr("Section 4 : Mon Compte (gestion complète de vos données personnelles)", "Section 4: My Account (full management of personal data)")}
-                </li>
-              </ul>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6 space-y-4">
@@ -376,18 +356,16 @@ export default function LandingPage() {
                 <button
                   type="button"
                   onClick={() => { setMode("login"); setAuthErr(""); setAuthMsg(""); }}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                    mode === "login" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${mode === "login" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   {tr("Connexion", "Sign in")}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setMode("signup"); setAuthErr(""); setAuthMsg(""); }}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                    mode === "signup" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${mode === "signup" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   {tr("Créer un compte", "Create account")}
                 </button>
@@ -395,9 +373,8 @@ export default function LandingPage() {
                   <button
                     type="button"
                     onClick={() => { setMode("verify-email"); setAuthErr(""); setAuthMsg(""); }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                      mode === "verify-email" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
-                    }`}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${mode === "verify-email" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+                      }`}
                   >
                     {tr("Code email", "Email code")}
                   </button>
@@ -500,10 +477,10 @@ export default function LandingPage() {
                   {busy
                     ? tr("Traitement...", "Processing...")
                     : mode === "signup"
-                    ? tr("Créer mon compte et continuer", "Create account & continue")
-                    : mode === "verify-email"
-                    ? tr("Valider le code email", "Verify email code")
-                    : tr("Se connecter", "Sign in")}
+                      ? tr("Créer mon compte et continuer", "Create account & continue")
+                      : mode === "verify-email"
+                        ? tr("Valider le code email", "Verify email code")
+                        : tr("Se connecter", "Sign in")}
                 </button>
               </form>
             </div>
@@ -545,11 +522,10 @@ export default function LandingPage() {
                         <Link
                           key={ql.href}
                           href={ql.href}
-                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
-                            idx === 0
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${idx === 0
                               ? "bg-[#0f1722] dark:bg-teal-500 text-white dark:text-slate-950 hover:bg-[#0f766e]"
                               : "bg-slate-100 text-slate-800 hover:bg-slate-200"
-                          }`}
+                            }`}
                         >
                           {ql.label}
                           {idx === 0 && <ArrowRight className="w-3.5 h-3.5" />}
