@@ -33,13 +33,13 @@ describe("NavigationEspace", () => {
 });
 
 describe("EnTetePage", () => {
-  it("titre, sous-titre et aide dépliable ouverte", () => {
+  it("titre, sous-titre et aide dépliable, repliée au départ", () => {
     render(<EnTetePage titre="Mon risque" sousTitre="D'où vient votre score"
       aide={{ titre: "Comment lire ce score ?", etapes: ["Première étape", "Deuxième étape"] }} />);
     expect(screen.getByRole("heading", { level: 1, name: "Mon risque" })).toBeTruthy();
     expect(screen.getByText("D'où vient votre score")).toBeTruthy();
     const aide = screen.getByText("Comment lire ce score ?").closest("details");
-    expect(aide?.open).toBe(true);
+    expect(aide?.open).toBe(false);
     expect(within(aide as HTMLElement).getAllByRole("listitem")).toHaveLength(2);
   });
 });

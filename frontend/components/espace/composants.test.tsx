@@ -80,19 +80,21 @@ describe("Carte", () => {
 describe("Jetons masqués", () => {
   it("décrit un jeton de l'utilisateur", () => {
     render(<Jeton valeur="<USER_EMAIL>" />);
-    expect(screen.getByText("<USER_EMAIL>").getAttribute("title")).toBe("Votre e-mail (masqué)");
+    expect(screen.getByText("Votre e-mail (masqué)").getAttribute("data-jeton")).toBe("<USER_EMAIL>");
   });
 
   it("décrit un jeton de tiers", () => {
     render(<Jeton valeur="<OTHER_PERSON_2>" />);
-    expect(screen.getByText("<OTHER_PERSON_2>").getAttribute("title")).toBe("Nom d'une autre personne (masqué)");
+    expect(screen.getByText("Nom d'une autre personne n°2 (masqué)").getAttribute("data-jeton")).toBe("<OTHER_PERSON_2>");
   });
 
   it("découpe un extrait masqué en texte et jetons", () => {
     const { container } = render(<TexteMasque texte="Écrire à <USER_EMAIL> ou <USER_EMAIL_2>, voir <OTHER_PHONE_1>." />);
-    expect(container.textContent).toBe("Écrire à <USER_EMAIL> ou <USER_EMAIL_2>, voir <OTHER_PHONE_1>.");
-    expect(screen.getByText("<USER_EMAIL_2>").getAttribute("title")).toBe("Votre e-mail (masqué)");
-    expect(screen.getByText("<OTHER_PHONE_1>").getAttribute("title")).toBe("Téléphone d'une autre personne (masqué)");
+    expect(container.textContent).toBe(
+      "Écrire à Votre e-mail (masqué) ou Votre e-mail (masqué), voir Téléphone d'une autre personne n°1 (masqué).");
+    expect(screen.getAllByText("Votre e-mail (masqué)").map((j) => j.getAttribute("data-jeton")))
+      .toEqual(["<USER_EMAIL>", "<USER_EMAIL_2>"]);
+    expect(screen.getByText("Téléphone d'une autre personne n°1 (masqué)").getAttribute("data-jeton")).toBe("<OTHER_PHONE_1>");
     expect(container.querySelectorAll("[data-jeton]")).toHaveLength(3);
   });
 

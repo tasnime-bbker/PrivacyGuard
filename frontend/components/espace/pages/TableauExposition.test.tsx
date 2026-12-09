@@ -114,7 +114,7 @@ describe("TableauExposition — données", () => {
     fireEvent.click(carte);
     const tiroir = screen.getByRole("complementary", { name: "Détail : base-fuites.test" });
     const t = within(tiroir);
-    expect(t.getByText("<USER_EMAIL>").getAttribute("title")).toBe("Votre e-mail (masqué)");
+    expect(t.getByText("Votre e-mail (masqué)").getAttribute("data-jeton")).toBe("<USER_EMAIL>");
     expect(t.getByText("Base de fuites")).toBeTruthy();
     expect(t.getByText("97 %")).toBeTruthy();
     expect(t.getByText("40 points")).toBeTruthy();

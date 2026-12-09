@@ -54,7 +54,7 @@ describe("Qualite", () => {
     const fraude = within(screen.getByRole("region", { name: "Analyse de fraude" }));
     expect(fraude.getByText("Non mesuré")).toBeTruthy();
     expect(fraude.getByText("≥ 0,9")).toBeTruthy();
-    expect(fraude.getByText("En attente")).toBeTruthy();
+    expect(fraude.getByText("Pas encore mesuré")).toBeTruthy();
   });
 
   it("« Lire le rapport » affiche son texte", async () => {

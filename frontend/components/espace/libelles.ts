@@ -1,5 +1,5 @@
 // Libellés français des codes des contrats. Les pages n'affichent jamais un code brut :
-// elles passent par `libelle()`, qui rend le code tel quel s'il est inconnu.
+// elles passent par `libelle()`, qui rend lisible un code inconnu.
 import type * as T from "../../src/api/analyseTypes";
 
 type Table<C extends string> = Record<C, string>;
@@ -195,7 +195,13 @@ export const LIBELLES = {
   service, scenarioAttaque, relation, signal, recommandation, indice, issue, typeSimulation,
 } as const;
 
-/** Libellé français d'un code ; le code lui-même s'il est inconnu. */
+/** « nouveau_service_web » → « Nouveau service web » : un code inconnu reste lisible. */
+function lisible(code: string): string {
+  const texte = code.replace(/[_-]+/g, " ").trim();
+  return texte ? texte.charAt(0).toUpperCase() + texte.slice(1) : code;
+}
+
+/** Libellé français d'un code ; un code inconnu est rendu lisible, jamais brut. */
 export function libelle(table: keyof typeof LIBELLES, code: string): string {
-  return (LIBELLES[table] as Record<string, string>)[code] ?? code;
+  return (LIBELLES[table] as Record<string, string>)[code] ?? lisible(code);
 }

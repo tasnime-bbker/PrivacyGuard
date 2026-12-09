@@ -9,7 +9,7 @@ import { EnTetePage } from "../EnTete";
 import { ErreurOuEtape, Requete, Vide, enErreurApi, useRequete } from "../Etats";
 import { TexteMasque } from "../Jeton";
 import styles from "../espace.module.css";
-import { pluriel, pourcent } from "../format";
+import { nomSite, pluriel, pourcent } from "../format";
 import { libelle } from "../libelles";
 
 /** Intervalle de suivi d'une analyse en cours. */
@@ -184,12 +184,24 @@ function Tableau({ session, initiales, classement }: {
   }
 
   // Une trouvaille « nom seul » refusée est celle d'un homonyme : elle n'est plus montrée.
-  const visibles = liste.filter((t) => !(t.nomSeul && t.statut === "rejected"));
+  // Les trouvailles à vérifier passent en tête (ordre stable dans chaque groupe).
+  const aDecider = (t: Trouvaille) => t.statut === "new" || t.statut === "to_review";
+  const visibles = liste.filter((t) => !(t.nomSeul && t.statut === "rejected"))
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => Number(aDecider(b.t)) - Number(aDecider(a.t)) || a.i - b.i)
+    .map(({ t }) => t);
+  const aVerifier = visibles.filter(aDecider).length;
 
   return (
     <>
       {classement && classement !== "ok" && <p className={styles.bandeau} role="note">{BANDEAUX[classement]}</p>}
       <Carte titre="Informations trouvées" note={pluriel(visibles.length, "élément")}>
+        <p className={styles.compteur} data-reste={aVerifier > 0 || undefined}>
+          {aVerifier > 0 ? `${aVerifier} à vérifier` : "Tout est vérifié"}
+        </p>
+        {aVerifier > 0 && (
+          <p className={styles.discret}>Les informations à vérifier sont en haut : dites si c'est bien vous.</p>
+        )}
         <div className={styles.defilement}>
           <table className={styles.tableau}>
             <thead>
@@ -200,29 +212,29 @@ function Tableau({ session, initiales, classement }: {
             </thead>
             <tbody>
               {visibles.map((t) => {
-                const aDecider = t.statut === "new" || t.statut === "to_review";
+                const enAttente = aDecider(t);
                 const occupe = occupee === t.id;
                 return (
-                  <tr key={t.id}>
-                    <td><span>{t.domaine}</span><span className={styles.sousTexte}>{libelle("mode", t.mode)}</span></td>
+                  <tr key={t.id} data-a-verifier={enAttente || undefined}>
+                    <td><span>{nomSite(t.domaine)}</span><span className={styles.sousTexte}>{libelle("mode", t.mode)}</span></td>
                     <td>
                       <TexteMasque texte={t.extrait} />
-                      {t.nomSeul && aDecider && <span className={styles.sousTexte}>{NOM_SEUL}</span>}
+                      {t.nomSeul && enAttente && <span className={styles.sousTexte}>{NOM_SEUL}</span>}
                     </td>
                     <td>{libelle("categorie", t.categorie)}</td>
                     <td><BadgeNiveau niveau={t.gravite} /></td>
                     <td><Probabilite valeur={t.probabilite} /></td>
                     <td>
                       <div className={styles.ligneBoutons}>
-                        <Badge ton={t.statut === "confirmed" ? "low" : aDecider ? "brand" : "neutral"}>
+                        <Badge ton={t.statut === "confirmed" ? "low" : enAttente ? "brand" : "neutral"}>
                           {libelle("statutTrouvaille", t.statut)}
                         </Badge>
-                        {(aDecider || t.statut === "rejected") && (
-                          <button type="button" className={styles.bouton} data-variante={aDecider ? "ok" : undefined}
+                        {(enAttente || t.statut === "rejected") && (
+                          <button type="button" className={styles.bouton} data-variante={enAttente ? "ok" : undefined}
                             disabled={occupe} onClick={() => choisir(t, "moi")}>C'est moi</button>
                         )}
-                        {(aDecider || t.statut === "confirmed") && (
-                          <button type="button" className={styles.bouton} disabled={occupe}
+                        {(enAttente || t.statut === "confirmed") && (
+                          <button type="button" className={styles.bouton} data-variante={enAttente ? "non" : undefined} disabled={occupe}
                             onClick={() => choisir(t, "pas_moi")}>Pas moi</button>
                         )}
                       </div>

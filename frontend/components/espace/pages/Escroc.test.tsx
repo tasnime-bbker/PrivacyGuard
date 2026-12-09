@@ -55,7 +55,7 @@ describe("Escroc", () => {
     render(<Escroc />);
     const carte = await screen.findByRole("region", { name: "Votre fiche (vue masquée)" });
     const c = within(carte);
-    expect(c.getByText("<USER_EMAIL>").getAttribute("title")).toBe("Votre e-mail (masqué)");
+    expect(c.getByText("Votre e-mail (masqué)").getAttribute("data-jeton")).toBe("<USER_EMAIL>");
     for (const texte of ["Ville", "Employeur", "Sport", "Cuisine", "Réseau social", "Commerce en ligne"]) {
       expect(c.getByText(texte)).toBeTruthy();
     }

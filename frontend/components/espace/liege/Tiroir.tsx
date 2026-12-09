@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import { TexteMasque } from "../Jeton";
-import { date, pourcent } from "../format";
+import { date, nomSite, pourcent } from "../format";
 import { libelle } from "../libelles";
 import { CONSEIL_ATTRIBUT, CONSEIL_CATEGORIE, PROTECTION } from "./conseils";
 import type { CarteTableau, Dossier, Tableau } from "./donnees";
@@ -101,7 +101,7 @@ function DetailCarte({ carte, dossier, tableau, onOuvrir }: {
       corps = (
         <>
           <Lignes lignes={[
-            ["Trouvé sur", d.attribut.domaines.join(", ") || "non précisé"],
+            ["Trouvé sur", d.attribut.domaines.map(nomSite).join(", ") || "non précisé"],
             ["Moyen", d.attribut.modes.map((m) => libelle("mode", m)).join(", ") || "non précisé"],
             ["Observé le", date(d.attribut.observeLe)],
             ["Certitude", `${pourcent(d.attribut.confiance)} %`],

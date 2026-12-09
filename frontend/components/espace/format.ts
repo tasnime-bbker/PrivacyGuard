@@ -28,3 +28,8 @@ export function pourcent(probabilite: number): number {
 export function pluriel(n: number, singulier: string, pluriel = `${singulier}s`): string {
   return `${n} ${n > 1 ? pluriel : singulier}`;
 }
+
+/** Nom d'un site tel qu'affiché : un domaine que le serveur n'a pas pu montrer devient lisible. */
+export function nomSite(domaine: string): string {
+  return domaine === "site_non_classe" ? "Site non identifié" : domaine;
+}

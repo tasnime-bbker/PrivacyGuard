@@ -5,7 +5,7 @@ import {
   CATEGORIES, type Action, type AttributFiche, type Categorie, type Fiche, type Mode, type Niveau, type Risque,
   type Trouvaille,
 } from "../../../src/api/analyseTypes";
-import { pluriel } from "../format";
+import { nomSite, pluriel } from "../format";
 import { libelle } from "../libelles";
 
 /** Style du tampon : la forme du cadre change avec la gravité (pas seulement la couleur). */
@@ -89,12 +89,12 @@ export function construireTableau({ trouvailles, fiche, risque }: {
       cle: `categorie-${categorie}`, titre, couleur: COULEURS[categorie],
       cartes: liste.map((t) => ({
         id: `trouvaille-${t.id}`,
-        titre: t.domaine,
+        titre: nomSite(t.domaine),
         resume: raccourcir(t.extrait),
         tampon: GRAVITE[t.gravite],
         aVerifier: t.statut !== "confirmed",
         gravite: t.gravite,
-        recherche: minuscules(t.domaine, t.extrait, titre, libelle("mode", t.mode), GRAVITE[t.gravite].texte,
+        recherche: minuscules(nomSite(t.domaine), t.extrait, titre, libelle("mode", t.mode), GRAVITE[t.gravite].texte,
           libelle("statutTrouvaille", t.statut)),
         detail: {
           type: "trouvaille", trouvaille: t, points: Math.round(points.get(t.id) ?? 0),
@@ -109,7 +109,7 @@ export function construireTableau({ trouvailles, fiche, risque }: {
       cle: "fiche", titre: "Ce que la fiche en déduit", couleur: COULEURS.fiche,
       cartes: fiche.attributs.map((a, i) => {
         const titre = libelleAttribut(a);
-        const resume = a.domaines.length ? `Trouvé sur ${a.domaines.join(", ")}` : "Source non précisée";
+        const resume = a.domaines.length ? `Trouvé sur ${a.domaines.map(nomSite).join(", ")}` : "Source non précisée";
         return {
           id: `attribut-${i}`, titre, resume,
           tampon: { texte: `sûr à ${Math.round(a.confiance * 100)} %`, style: "info" as const },
@@ -142,8 +142,8 @@ export function construireTableau({ trouvailles, fiche, risque }: {
         const modes = [...new Set(liste.map((t) => t.mode))];
         const resume = `${pluriel(liste.length, "trouvaille")} · ${modes.map((m) => libelle("mode", m)).join(", ")}`;
         return {
-          id: `source-${domaine}`, titre: domaine, resume, tampon: null, aVerifier: false, gravite: null,
-          recherche: minuscules(domaine, resume),
+          id: `source-${domaine}`, titre: nomSite(domaine), resume, tampon: null, aVerifier: false, gravite: null,
+          recherche: minuscules(nomSite(domaine), resume),
           detail: { type: "source" as const, domaine, modes, trouvailles: liste.map((t) => `trouvaille-${t.id}`) },
         };
       }),

@@ -101,11 +101,11 @@ describe("Donnees", () => {
     const lignes = within(table).getAllByRole("row").slice(1);
     expect(lignes).toHaveLength(3);
     expect(screen.getByText("3 éléments")).toBeTruthy();
-    const deuxieme = within(lignes[1]);
+    const deuxieme = within(lignes[2]); // les trouvailles à vérifier passent en tête
     expect(deuxieme.getByText("base-fuites.test")).toBeTruthy();
     expect(deuxieme.getByText("Mot de passe divulgué")).toBeTruthy();
     expect(deuxieme.getByText("Critique")).toBeTruthy();
-    expect(deuxieme.getByText("<USER_EMAIL>").getAttribute("title")).toBe("Votre e-mail (masqué)");
+    expect(deuxieme.getByText("Votre e-mail (masqué)").getAttribute("data-jeton")).toBe("<USER_EMAIL>");
     expect(deuxieme.getByRole("meter").getAttribute("aria-valuetext")).toBe("97 %");
   });
 

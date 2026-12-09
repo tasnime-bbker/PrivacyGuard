@@ -34,7 +34,7 @@ describe("libellés", () => {
     expect(Object.keys(LIBELLES[table]).sort()).toEqual([...codes].sort());
   });
 
-  it("un code inconnu est rendu tel quel", () => {
-    expect(libelle("signal", "nouveau_signal")).toBe("nouveau_signal");
+  it("un code inconnu est rendu lisible", () => {
+    expect(libelle("signal", "nouveau_signal")).toBe("Nouveau signal");
   });
 });

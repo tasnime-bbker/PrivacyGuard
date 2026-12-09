@@ -15,8 +15,9 @@
   height: calc(100vh - 230px);
   min-height: 560px;
   overflow: hidden;
-  border: 1px solid #3a2716;
-  border-radius: 12px;
+  border: 2px solid var(--border-strong, #3a2716);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--shadow-offset, rgba(15, 23, 34, 0.92));
   background: #b98a52;
   color: var(--encre);
   font: 12.5px/1.45 var(--machine);
@@ -47,7 +48,10 @@
 }
 
 .barre button:hover { background: #5a4029; }
-.barre button[aria-pressed="true"] { background: #1f4e79; border-color: #8fb8e0; }
+.barre button,
+.dossiersNav button { border-radius: 10px; }
+/* Bouton enfoncé : le turquoise du thème de l'application (texte blanc 5,5:1). */
+.barre button[aria-pressed="true"] { background: #0f766e; border-color: #5eead4; color: #ffffff; }
 .barre button:focus-visible,
 .recherche:focus-visible,
 .vue:focus-visible,
@@ -379,3 +383,6 @@
 @media (prefers-reduced-motion: reduce) {
   .fiche { transition: none; }
 }
+
+/* --- Mode sombre de l'application : le liège reste du liège, en plus sombre ---------- */
+:global(html.dark) .racine { filter: brightness(0.86) saturate(0.95); }

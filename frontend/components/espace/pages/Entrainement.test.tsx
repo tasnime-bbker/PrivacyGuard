@@ -112,7 +112,7 @@ describe("Entrainement", () => {
     expect(b.getByText(/Livraisons Exemple/).textContent).toContain("suivi-colis.test");
     expect(b.getByText("Votre colis vous attend")).toBeTruthy();
     expect(b.getByText("[SIMULATION] Ceci est un exercice d'entraînement.")).toBeTruthy();
-    expect(b.getByText("<USER_PERSON>").getAttribute("title")).toBe("Votre nom (masqué)");
+    expect(b.getByText("Votre nom (masqué)").getAttribute("data-jeton")).toBe("<USER_PERSON>");
     expect(b.queryByText(/lien_entrainement/)).toBeNull();
     expect(b.getByRole("button", { name: /lien du message/ })).toBeTruthy();
   });

@@ -1,6 +1,7 @@
 import styles from "./espace.module.css";
 
-// Format des jetons du masquage : <USER_T>, <USER_T_n>, <OTHER_T_n>.
+// Format des jetons du masquage : <USER_T>, <USER_T_n>, <OTHER_T_n>. Le jeton ne contient
+// jamais la valeur : on affiche seulement ce qu'il cache (« Votre e-mail (masqué) »).
 const JETON = /<(USER|OTHER)_([A-Z]+)(?:_\d+)?>/g;
 
 const DONNEE: Record<string, [string, string]> = {
@@ -12,16 +13,18 @@ const DONNEE: Record<string, [string, string]> = {
   ADDRESS: ["Votre adresse", "Adresse d'une autre personne"],
 };
 
-function description(jeton: string): string {
-  const [, qui, type] = /<(USER|OTHER)_([A-Z]+)/.exec(jeton) ?? [];
+/** Texte lisible d'un jeton ; les tiers sont numérotés pour être distingués. */
+export function description(jeton: string): string {
+  const [, qui, type, rang] = /<(USER|OTHER)_([A-Z]+)(?:_(\d+))?>/.exec(jeton) ?? [];
   const textes = DONNEE[type ?? ""];
   if (!textes) return "Donnée masquée";
-  return `${qui === "USER" ? textes[0] : textes[1]} (masqué)`;
+  if (qui === "USER") return `${textes[0]} (masqué)`;
+  return `${textes[1]}${rang ? ` n°${rang}` : ""} (masqué)`;
 }
 
-/** Un jeton de masquage, en police à chasse fixe, expliqué au survol et aux lecteurs d'écran. */
+/** Un jeton de masquage, affiché comme une pastille lisible. Le jeton reste en attribut. */
 export function Jeton({ valeur }: { valeur: string }) {
-  return <span className={styles.jeton} title={description(valeur)} data-jeton="">{valeur}</span>;
+  return <span className={styles.jeton} data-jeton={valeur}>{description(valeur)}</span>;
 }
 
 /** Extrait masqué : le texte tel quel, chaque jeton rendu par `Jeton`. */

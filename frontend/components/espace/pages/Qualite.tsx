@@ -7,6 +7,7 @@ import { Badge } from "../Badge";
 import { Carte } from "../Carte";
 import { EnTetePage } from "../EnTete";
 import { Requete, enErreurApi, useRequete } from "../Etats";
+import { Markdown } from "../Markdown";
 import styles from "../espace.module.css";
 import { date, nombre } from "../format";
 
@@ -22,14 +23,37 @@ function valeur(v: number | null, unite: Critere["unite"]): string {
   }
 }
 
+const sansObjectif = (c: Critere) => c.objectif === null || c.comparaison === null;
+
 function objectif(c: Critere): string {
-  if (c.objectif === null || c.comparaison === null) return "—";
+  if (c.objectif === null || c.comparaison === null) return "Pas d'objectif fixé";
   return `${COMPARAISONS[c.comparaison]} ${valeur(c.objectif, c.unite)}`;
 }
 
-function EtatCritere({ atteint }: { atteint: boolean | null }) {
-  if (atteint === null) return <Badge ton="neutral">En attente</Badge>;
-  return atteint ? <Badge ton="low">Atteint</Badge> : <Badge ton="high">Non atteint</Badge>;
+/** État d'un critère, en toutes lettres : jamais « en attente » ni tiret. */
+function EtatCritere({ critere: c }: { critere: Critere }) {
+  if (c.atteint === true) return <Badge ton="low">Atteint</Badge>;
+  if (c.atteint === false) return <Badge ton="high">Non atteint</Badge>;
+  if (c.valeur === null) return <Badge ton="neutral">Pas encore mesuré</Badge>;
+  if (sansObjectif(c)) return <Badge ton="brand">Indicateur suivi</Badge>;
+  return <Badge ton="neutral">Non évalué</Badge>;
+}
+
+/** Les 3 chiffres clés de la page, calculés sur tous les rapports. */
+function Resume({ rapports }: { rapports: Rapport[] }) {
+  const criteres = rapports.flatMap((r) => r.criteres);
+  const evalues = criteres.filter((c) => c.atteint !== null);
+  const atteints = evalues.filter((c) => c.atteint).length;
+  const nonMesures = criteres.filter((c) => c.valeur === null).length;
+  return (
+    <Carte titre="En résumé">
+      <div className={styles.chiffresCles}>
+        <p><b>{rapports.length}</b><span>{rapports.length > 1 ? "rapports de mesure" : "rapport de mesure"}</span></p>
+        <p><b>{`${atteints} / ${evalues.length}`}</b><span>objectifs atteints parmi les critères mesurés</span></p>
+        <p><b>{nonMesures}</b><span>{nonMesures > 1 ? "critères pas encore mesurés" : "critère pas encore mesuré"}</span></p>
+      </div>
+    </Carte>
+  );
 }
 
 export function Qualite() {
@@ -48,9 +72,12 @@ export function Qualite() {
         texte: "Les rapports apparaîtront ici dès qu'une mesure aura été exécutée et publiée.",
       }}>
         {(rapports) => (
-          <div className={styles.grille} data-colonnes="2">
-            {rapports.map((r) => <CarteRapport key={r.id} rapport={r} />)}
-          </div>
+          <>
+            <Resume rapports={rapports} />
+            <div className={styles.grille} data-colonnes="2">
+              {rapports.map((r) => <CarteRapport key={r.id} rapport={r} />)}
+            </div>
+          </>
         )}
       </Requete>
     </div>
@@ -90,7 +117,7 @@ function CarteRapport({ rapport: r }: { rapport: Rapport }) {
                   <td>{c.libelle}</td>
                   <td>{valeur(c.valeur, c.unite)}</td>
                   <td>{objectif(c)}</td>
-                  <td><EtatCritere atteint={c.atteint} /></td>
+                  <td><EtatCritere critere={c} /></td>
                 </tr>
               ))}
             </tbody>
@@ -105,7 +132,7 @@ function CarteRapport({ rapport: r }: { rapport: Rapport }) {
       <div id={id} hidden={!ouvert}>
         {texte.etat === "chargement" && <p className={styles.discret}>Chargement du rapport…</p>}
         {texte.etat === "erreur" && <p className={styles.alerte} role="alert">{texte.message}</p>}
-        {texte.etat === "ouvert" && <pre className={styles.rapportTexte}>{texte.texte}</pre>}
+        {texte.etat === "ouvert" && <div className={styles.rapportTexte}><Markdown texte={texte.texte} niveauTitre={3} /></div>}
       </div>
     </Carte>
   );
