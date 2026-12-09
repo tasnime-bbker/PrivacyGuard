@@ -4,6 +4,7 @@ export type Candidate = {
   profile: string;
   imageUrl?: string;
   avatarDataUrl?: string;
+  facebookVerified: boolean;
   displayName?: string;
   headline?: string;
   confidence: number;
@@ -115,7 +116,15 @@ export type ApiClient = {
   downloadWorkbook(): Promise<Blob>;
   downloadResultsJson(): Promise<Blob>;
   downloadInstagramImages(): Promise<Blob>;
-  discoverCandidates(authorizedScope: boolean, retry?: boolean): Promise<{ candidates: Candidate[]; lockedPlatformIds: string[]; scraperPlatformIds: string[]; incomplete: boolean }>;
+  discoverCandidates(authorizedScope: boolean, retry?: boolean): Promise<{
+    candidates: Candidate[];
+    lockedPlatformIds: string[];
+    scraperPlatformIds: string[];
+    incomplete: boolean;
+    facebookVerificationRequired: boolean;
+  }>;
+  startFacebookVerification(candidateId: string): Promise<string>;
+  facebookVerificationStatus(candidateId: string): Promise<{ status: string; message: string }>;
   confirmCandidates(candidateIds: string[], authorizedScopeConfirmed: boolean): Promise<{ confirmedUrls: string[]; allowedPlatformIds: string[]; ownershipStatus: string }>;
   searchPlatforms(allowedPlatformIds: string[]): Promise<PlatformAgentRun[]>;
   searchDorks(): Promise<SearchSource[]>;

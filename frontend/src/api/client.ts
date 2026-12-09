@@ -66,6 +66,7 @@ function mapCandidate(value: unknown): Candidate {
     profile: string(item.profile, "candidate profile"),
     imageUrl: typeof item.image_url === "string" ? item.image_url : undefined,
     avatarDataUrl: typeof item.avatar_data_url === "string" ? item.avatar_data_url : undefined,
+    facebookVerified: item.facebook_verified === true,
     displayName: typeof item.display_name === "string" ? item.display_name : undefined,
     headline: typeof item.headline === "string" ? item.headline : undefined,
     confidence,
@@ -319,6 +320,25 @@ export const liveClient: ApiClient = {
       lockedPlatformIds: stringArray(body.locked_platform_ids),
       scraperPlatformIds: stringArray(body.scraper_platform_ids),
       incomplete: body.state === "partial",
+      facebookVerificationRequired: body.facebook_verification_required === true,
+    };
+  },
+
+  async startFacebookVerification(candidateId) {
+    const body = record(await request("/candidates/facebook/start", {
+      method: "POST", body: JSON.stringify({ session_id: readSession(), candidate_id: candidateId }),
+    }));
+    return string(body.authorization_url, "Facebook authorization URL");
+  },
+
+  async facebookVerificationStatus(candidateId) {
+    const body = record(await request(
+      "/session/" + encodeURIComponent(readSession()) + "/facebook-verification/" + encodeURIComponent(candidateId),
+      { cache: "no-store" },
+    ));
+    return {
+      status: string(body.status, "Facebook verification status"),
+      message: typeof body.message === "string" ? body.message : "",
     };
   },
 

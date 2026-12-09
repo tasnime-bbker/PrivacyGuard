@@ -54,6 +54,20 @@ The **Reset password** email template uses `{{ .Token }}` for the password recov
 
 With `AUTH_ENABLED=true`, the Account page shows **Sign in with Google** when the Google provider is enabled.
 
+## Facebook ownership verification
+
+Create a Meta test app with Facebook Login and assign roles to the test accounts. Register the exact callback in **Valid OAuth Redirect URIs**. For local testing, use a loopback origin accepted by your Meta app. Use HTTPS for a deployed app.
+
+Set `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, and `FACEBOOK_REDIRECT_URI` in the root `.env`. The callback URL is `APP_ORIGIN` followed by `/auth/facebook/callback`. Use that same origin when opening PrivacyGuard in the browser.
+
+Add the independently confirmed profile URL and app-scoped account ID for each test profile. You can read the test account's app-scoped ID from `/me` in Facebook's Graph API Explorer with the same app selected.
+
+```dotenv
+FACEBOOK_PROFILE_BINDINGS={"https://www.facebook.com/your.test.profile":"YOUR_APP_SCOPED_NUMERIC_ID"}
+```
+
+Sign in with a verified PrivacyGuard account before selecting a Facebook candidate. Verification requires the ID binding, a matching normalized name, and a matching non-default profile photo. Scheduled Facebook scans also require ownership verification.
+
 ## Integration
 
 For Member B, use `GET /api/results/{session_id}/raw-captures` with the owner’s authenticated session. Each item conforms to `contracts/jsonschema/raw_capture.v2.json`. Use `fixtures/raw_capture_v2_example.json` for a synthetic example.
