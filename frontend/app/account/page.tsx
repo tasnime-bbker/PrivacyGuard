@@ -6,7 +6,7 @@ import { UserCheck, Trash2, Save, Plus, X, Download } from "lucide-react";
 import { AppShell } from "../../components/AppShell";
 import { apiClient, setStoredToken, type UserProfile } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
-import { useToast } from "@/components/ui";
+import { useConfirm, useToast } from "@/components/ui";
 
 type AccountStatus = {
   enabled: boolean;
@@ -38,6 +38,7 @@ async function supabaseAuthCall<T>(route: string, body?: Record<string, string>)
 export default function AccountPage() {
   const { tr } = useI18n();
   const { pushToast } = useToast();
+  const confirm = useConfirm();
 
   const [account, setAccount] = useState<AccountStatus>({ enabled: false });
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -161,7 +162,13 @@ export default function AccountPage() {
   };
 
   const handlePurgeActivity = async () => {
-    if (!window.confirm(tr("Supprimer vos lettres, signalements, audits et progression ?", "Delete all your letters, reports, form audits, and Tutor progress?"))) {
+    const ok = await confirm({
+      title: tr("Purger l'historique d'activité", "Purge Activity History"),
+      message: tr("Supprimer vos lettres, signalements, audits et progression ?", "Delete all your letters, reports, form audits, and Tutor progress?"),
+      confirmLabel: tr("Tout supprimer", "Delete all"),
+      tone: "danger",
+    });
+    if (!ok) {
       return;
     }
     try {
@@ -173,7 +180,13 @@ export default function AccountPage() {
   };
 
   const handleDeleteAccount = async () => {
-    if (!window.confirm(tr("Supprimer définitivement votre compte personnel et toutes vos données ?", "Permanently delete your account and all your data?"))) {
+    const ok = await confirm({
+      title: tr("Supprimer définitivement le compte", "Permanently Delete Account"),
+      message: tr("Supprimer définitivement votre compte personnel et toutes vos données ?", "Permanently delete your account and all your data?"),
+      confirmLabel: tr("Supprimer mon compte", "Delete account"),
+      tone: "danger",
+    });
+    if (!ok) {
       return;
     }
     try {
@@ -208,9 +221,6 @@ export default function AccountPage() {
     <AppShell>
       <main className="space-y-6 pg-animate-up">
         <div>
-          <p className="landing-kicker">
-            {tr("Section 04 · Mon Compte & Identité", "Section 04 · My Account & Identity")}
-          </p>
           <h1 className="check-title">
             {tr("Gestion du compte & données personnelles", "Account & Personal Data Management")}
           </h1>

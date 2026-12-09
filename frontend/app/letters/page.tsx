@@ -26,7 +26,7 @@ import {
 import { apiFetch, LegalLetter } from "@/lib/api-client";
 import { api } from "../../src/api";
 import type { ExposureFinding } from "../../src/api/types";
-import { Badge, Card, Stepper, useToast } from "@/components/ui";
+import { Badge, Card, Stepper, useConfirm, useToast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 interface ControllerMatch {
@@ -100,6 +100,7 @@ function LettersPage() {
   const router = useRouter();
   const { tr } = useI18n();
   const { pushToast } = useToast();
+  const confirm = useConfirm();
   const [step, setStep] = useState(0);
   const [letters, setLetters] = useState<LegalLetter[]>([]);
   const [controllers, setControllers] = useState<ControllerMatch[]>([]);
@@ -258,7 +259,13 @@ function LettersPage() {
   };
 
   const deleteDraft = async (id: string) => {
-    if (!window.confirm(tr("Supprimer ce brouillon de lettre RGPD ?", "Delete this GDPR letter draft?"))) return;
+    const ok = await confirm({
+      title: tr("Supprimer le brouillon", "Delete Draft"),
+      message: tr("Supprimer ce brouillon de lettre RGPD ?", "Delete this GDPR letter draft?"),
+      confirmLabel: tr("Supprimer", "Delete"),
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/v1/letters/${id}`, { method: "DELETE" });
       if (editingId === id) setEditingId(null);
@@ -413,7 +420,6 @@ function LettersPage() {
     <div className="space-y-8 pb-6">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
         <div className="space-y-2">
-          <p className="landing-kicker">{tr("SELF-SEARCH / ACTIONS RGPD", "SELF-SEARCH / GDPR ACTIONS")}</p>
           <h1 className="check-title flex items-center gap-3">
             <FileText className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
             {tr("Lettres RGPD & Suivi des Délais", "GDPR Letters & Deadline Tracker")}

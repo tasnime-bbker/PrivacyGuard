@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.c_modules.core.auth import get_current_user
 from app.c_modules.core.database import Profile, TutorProgress, get_db
 from app.c_modules.services.rag_agent import TutorRagAgent
+from app.c_modules.services.tutor_en import LESSONS_EN, MODULES_GUIDE_EN, THEMES_EN
 
 router = APIRouter(prefix="/api/v1/tutor", tags=["C5-tutor"])
 
@@ -346,6 +347,41 @@ def _build_catalogue() -> list[dict[str, Any]]:
 
 LESSONS_CATALOGUE = _build_catalogue()
 RAG_AGENT = TutorRagAgent(LESSONS_CATALOGUE, MODULES_GUIDE)
+MODULE_META_EN = {m["key"]: m for m in MODULES_GUIDE_EN}
+
+
+def _localize_lesson(lesson: dict[str, Any], lang: str = "fr") -> dict[str, Any]:
+    if not lang.lower().startswith("en"):
+        return lesson
+    en = LESSONS_EN.get(lesson["id"])
+    if not en:
+        return lesson
+    en_mod = MODULE_META_EN.get(lesson["module_key"])
+    orig_quiz = lesson.get("quiz", [])
+    en_quiz_tuples = en.get("quiz", [])
+    localized_quiz = []
+    for idx, orig_q in enumerate(orig_quiz):
+        if idx < len(en_quiz_tuples):
+            q_txt, q_opts, q_exp = en_quiz_tuples[idx]
+            localized_quiz.append({
+                "question": q_txt,
+                "options": q_opts,
+                "correct_index": orig_q["correct_index"],
+                "explanation": q_exp,
+            })
+        else:
+            localized_quiz.append(orig_q)
+    return {
+        **lesson,
+        "language": "en",
+        "module_label": en_mod["label"] if en_mod else lesson["module_label"],
+        "title": en["title"],
+        "summary": en["summary"],
+        "content_md": en["content_md"],
+        "key_points": en["key_points"],
+        "source_name": en["source_name"],
+        "quiz": localized_quiz,
+    }
 
 
 class PlacementSubmit(BaseModel):
@@ -355,6 +391,7 @@ class PlacementSubmit(BaseModel):
 class QuizSubmitRequest(BaseModel):
     lesson_id: str
     answers: list[int]
+    language: str = "fr"
 
 
 class TriggerEventRequest(BaseModel):
@@ -372,7 +409,7 @@ class CharterUpdateRequest(BaseModel):
 
 
 @router.get("/catalogue")
-async def get_catalogue(user: Profile = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def get_catalogue(lang: str = "fr", user: Profile = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     res = await db.execute(select(TutorProgress).where(TutorProgress.user_id == user.id))
     rows = res.scalars().all()
     progress = {
@@ -388,11 +425,13 @@ async def get_catalogue(user: Profile = Depends(get_current_user), db: AsyncSess
     }
     total_completed = sum(len(v["completed_lessons"]) for v in progress.values())
     all_badges = sorted({b for v in progress.values() for b in v["badges"]})
+    is_en = lang.lower().startswith("en")
+    localized_lessons = [_localize_lesson(l, lang) for l in LESSONS_CATALOGUE]
     return {
-        "themes": THEMES,
-        "modules": MODULES_GUIDE,
-        "lessons": LESSONS_CATALOGUE,
-        "total_lessons": len(LESSONS_CATALOGUE),
+        "themes": THEMES_EN if is_en else THEMES,
+        "modules": MODULES_GUIDE_EN if is_en else MODULES_GUIDE,
+        "lessons": localized_lessons,
+        "total_lessons": len(localized_lessons),
         "completed_count": total_completed,
         "badges": all_badges,
         "certificate_eligible": total_completed >= 5,
@@ -434,9 +473,10 @@ async def submit_quiz(
     user: Profile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    lesson = next((l for l in LESSONS_CATALOGUE if l["id"] == body.lesson_id), None)
-    if not lesson:
+    raw_lesson = next((l for l in LESSONS_CATALOGUE if l["id"] == body.lesson_id), None)
+    if not raw_lesson:
         raise HTTPException(status_code=404, detail="Lesson not found")
+    lesson = _localize_lesson(raw_lesson, body.language)
 
     quiz = lesson.get("quiz", [])
     details = []

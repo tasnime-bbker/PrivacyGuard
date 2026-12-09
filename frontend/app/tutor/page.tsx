@@ -156,10 +156,10 @@ function TutorPage() {
     }
   };
 
-  const loadCatalogue = async () => {
+  const loadCatalogue = async (lang: string = locale) => {
     try {
       const [cat, comp] = await Promise.all([
-        apiFetch<TutorCatalogue>("/api/v1/tutor/catalogue"),
+        apiFetch<TutorCatalogue>(`/api/v1/tutor/catalogue?lang=${encodeURIComponent(lang)}`),
         apiFetch<LegalTrainingData>("/api/v1/compliance/overview"),
       ]);
       setData(cat);
@@ -170,7 +170,11 @@ function TutorPage() {
   };
 
   useEffect(() => {
-    loadCatalogue();
+    void loadCatalogue(locale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
+
+  useEffect(() => {
     loadSimulation();
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
@@ -261,7 +265,7 @@ function TutorPage() {
         }>;
       }>("/api/v1/tutor/quiz/submit", {
         method: "POST",
-        body: JSON.stringify({ lesson_id: lessonId, answers }),
+        body: JSON.stringify({ lesson_id: lessonId, answers, language: locale }),
       });
       const totalQuestions = res.total_questions ?? questionCount;
       const correctCount = res.correct_count ?? (res.passed ? totalQuestions : 0);
@@ -397,7 +401,6 @@ function TutorPage() {
       {/* Compact Hero Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="landing-kicker">{tr("TUTEUR VIE PRIVÉE / APPRENTISSAGE & QUIZ", "PRIVACY TUTOR / LEARNING & QUIZZES")}</p>
           <h1 className="check-title flex items-center gap-2.5">
             <GraduationCap className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
             {tr("Tuteur Vie Privée & Droits Numériques", "Privacy Tutor & Digital Rights")}

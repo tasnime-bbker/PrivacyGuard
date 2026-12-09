@@ -108,9 +108,6 @@ export default function CandidatesPage() {
   return (
     <AppShell requireAuth>
       <main>
-        <p className="landing-kicker">
-          {tr("SECTION 01 · SELF-SEARCH / COMPTES & SCRAPING", "SECTION 01 · SELF-SEARCH / ACCOUNT MATCHES")}
-        </p>
         <h1 className="check-title">{tr("Confirmez vos comptes", "Confirm your accounts")}</h1>
         <p className="check-intro">
           {tr(

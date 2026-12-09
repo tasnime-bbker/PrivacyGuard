@@ -19,12 +19,13 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch, IncidentReport, LegalLetter, VerifiedRecipient } from "@/lib/api-client";
-import { Badge, Card, useToast } from "@/components/ui";
+import { Badge, Card, useConfirm, useToast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function ReportsPage() {
   const { tr } = useI18n();
   const { pushToast } = useToast();
+  const confirm = useConfirm();
   const [recipients, setRecipients] = useState<VerifiedRecipient[]>([]);
   const [reports, setReports] = useState<IncidentReport[]>([]);
   const [letters, setLetters] = useState<LegalLetter[]>([]);
@@ -220,7 +221,13 @@ function ReportsPage() {
   };
 
   const deleteDraft = async (id: string) => {
-    if (!window.confirm(tr("Supprimer ce brouillon de signalement ?", "Delete this report draft?"))) return;
+    const ok = await confirm({
+      title: tr("Supprimer le brouillon", "Delete Draft"),
+      message: tr("Supprimer ce brouillon de signalement ?", "Delete this report draft?"),
+      confirmLabel: tr("Supprimer", "Delete"),
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await apiFetch(`/api/v1/reports/${id}`, { method: "DELETE" });
       if (editingId === id) setEditingId(null);
@@ -249,7 +256,6 @@ function ReportsPage() {
     <div className="space-y-8 pb-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
-          <p className="landing-kicker">{tr("SELF-SEARCH / SIGNALEMENTS & ESCALADE RGPD", "SELF-SEARCH / REPORTS & GDPR ESCALATION")}</p>
           <h1 className="check-title flex items-center gap-2.5">
             <FolderLock className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
             {tr("Signalements & Annuaire Officiel", "Reports & Official Directory")}

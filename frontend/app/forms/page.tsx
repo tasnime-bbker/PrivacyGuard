@@ -138,7 +138,6 @@ function FormsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="landing-kicker">{tr("INSPECTEUR FRAUDE / FORMULAIRES RGPD", "FRAUD INSPECTOR / GDPR FORMS")}</p>
           <h1 className="check-title flex items-center gap-2.5">
             <ClipboardCheck className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
             {tr("Analyseur de Formulaires & Dark Patterns", "Form Analyzer & Dark Patterns")}

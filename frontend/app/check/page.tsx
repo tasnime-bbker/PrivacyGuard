@@ -138,9 +138,6 @@ export default function SelfCheckPage() {
       <main>
         <div className="page-grid">
           <section className="rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-6 sm:p-7 shadow-[5px_5px_0_#0f766e] space-y-4">
-            <p className="landing-kicker">
-              {tr("SECTION 01 · SELF-SEARCH (DONNÉES PERSO)", "SECTION 01 · SELF-SEARCH (PERSONAL DATA)")}
-            </p>
             <h1 className="check-title">
               {tr("Vos données personnelles, votre contrôle.", "Your details, your decision.")}
             </h1>

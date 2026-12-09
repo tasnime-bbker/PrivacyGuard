@@ -91,7 +91,6 @@ export default function ToolsPage() {
       <main>
         <div className="page-grid">
           <section className="space-y-4">
-            <p className="landing-kicker">{tr("OUTILS DE SÉCURITÉ / INSPECTION RAPIDE", "SECURITY TOOLS / QUICK INSPECTION")}</p>
             <h1 className="check-title">{tr("Outils de sécurité", "Security tools")}</h1>
             <h2 className="tool-anchor text-lg font-bold" id="message-inspection">
               {tr("Inspecter un message", "Inspect a message")}
