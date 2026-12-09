@@ -90,7 +90,7 @@ def instantane(candidats) -> dict:
              "snippet": f"{NOM}, joignable à {EMAIL}, pseudo {PSEUDO}"},
             {"title": "Aucun rapport", "url": "https://blog.example/billet",
              "domain": "blog.example", "category": "other website",
-             "snippet": "Un billet qui ne parle de personne de connu."},
+             "snippet": "Un billet sans rapport avec le sujet."},
         ],
         "selected_candidates": candidats,
         "agent_runs": [

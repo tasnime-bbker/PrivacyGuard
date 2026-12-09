@@ -9,7 +9,8 @@ from datetime import UTC, datetime
 
 from app.contracts_models import FindingCategory, FindingStatus
 from app.er import DecisionEr, JournalDecisionsMemoire, ReponseUtilisateur
-from app.integration import depuis_results_json
+from app.integration import SIGNAL_NOM_SEUL, depuis_results_json
+from app.risk import EntreeRisque, simuler_actions
 
 from ..chaine import LONGUEUR_EXTRAIT, Masquage, analyser, appliquer_journal, extrait
 from ..profil import profil_entite
@@ -93,15 +94,23 @@ def test_contenu_sans_donnee_de_l_utilisateur_ne_part_nulle_part(identifiants) -
     assert classeur.recus == []
 
 
-def test_homonyme_rejete_n_est_pas_une_trouvaille(identifiants) -> None:
-    # Le nom seul ne suffit pas au barème : la capture est rejetée, jamais classée.
+def test_nom_seul_a_revoir_sans_poids(identifiants) -> None:
+    # Le nom seul ne suffit pas au barème ; la règle nom_seul garde la capture « à revoir »,
+    # avec une probabilité 0,0 : elle est montrée mais ne compte pas dans le risque.
     instantane = {"results": [{"title": NOM, "url": "https://ailleurs.example/x",
                                "domain": "ailleurs.example", "snippet": "habite très loin"}]}
     classeur = FauxClasseur()
     resultat = _analyser(instantane, identifiants, classeur)
-    assert resultat.trouvailles == []
-    assert resultat.bilan.ecartees_identite == 1
-    assert classeur.recus == []
+    assert len(resultat.trouvailles) == 1
+    finding = resultat.trouvailles[0].finding
+    assert finding.status is FindingStatus.to_review
+    assert SIGNAL_NOM_SEUL in finding.er.signals
+    assert finding.er.probability == 0.0
+    assert resultat.bilan.ecartees_identite == 0
+    assert resultat.bilan.nom_seul == 1
+    entrees = [EntreeRisque(finding=finding, publiee_le=None)]
+    evaluation = simuler_actions(USER, entrees, [], types_persona=None, horloge=lambda: QUAND)
+    assert evaluation.contributions == []
 
 
 def test_texte_vide_ignore(instantane, identifiants) -> None:

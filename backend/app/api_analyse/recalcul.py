@@ -16,6 +16,7 @@ from app.persona import PersonaRefusee, TrouvailleDatee, construire_persona
 from app.persona.stockage import DepotPersona
 from app.risk import DepotRisque, EntreeRisque, simuler_actions, types_depuis_persona
 
+from .chaine import avec_statut
 from .cles import Cles
 from .etat import Analyse
 
@@ -23,12 +24,14 @@ Horloge = Callable[[], datetime]
 
 
 def changer_statut(analyse: Analyse, finding_id: str, statut: FindingStatus) -> bool:
-    """Change le statut d'une trouvaille ; faux si elle est inconnue."""
+    """Change le statut d'une trouvaille ; faux si elle est inconnue.
+
+    Une trouvaille `nom_seul` confirmée prend la probabilité 0,85 (`avec_statut`).
+    """
     with analyse.verrou:
         for i, t in enumerate(analyse.trouvailles):
             if t.finding.id == finding_id:
-                finding = t.finding.model_copy(update={"status": statut})
-                analyse.trouvailles[i] = replace(t, finding=finding)
+                analyse.trouvailles[i] = replace(t, finding=avec_statut(t.finding, statut))
                 return True
     return False
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ErreurApi, decider, etatAnalyse, lancerAnalyse, sessionCourante, trouvailles } from "../../../src/api/analyse";
-import type { Decision, EtatAnalyse, Trouvaille } from "../../../src/api/analyseTypes";
+import type { Bilan, Decision, EtatAnalyse, Trouvaille } from "../../../src/api/analyseTypes";
 import { Badge, BadgeNiveau } from "../Badge";
 import { Carte } from "../Carte";
 import { EnTetePage } from "../EnTete";
@@ -15,6 +15,7 @@ import { libelle } from "../libelles";
 /** Intervalle de suivi d'une analyse en cours. */
 const SUIVI_MS = 2000;
 const VIDE = "L'analyse n'a relevé aucune information vous concernant dans les résultats de la collecte.";
+const NOM_SEUL = "Seul le nom correspond : ce peut être un homonyme. Est-ce vous ?";
 
 async function charger() {
   const session = sessionCourante();
@@ -24,7 +25,8 @@ async function charger() {
 }
 
 export function Donnees() {
-  const requete = useRequete(charger, (d) => d.etat.etat === "terminee" && d.liste.length === 0);
+  // Une analyse terminée sans trouvaille est expliquée par `Suivi`, à partir du bilan.
+  const requete = useRequete(charger);
   return (
     <div className={styles.page}>
       <EnTetePage titre="Mes données exposées" sousTitre="Ce qui a été trouvé en ligne à votre sujet" aide={{
@@ -111,9 +113,32 @@ function Suivi({ session, etatInitial, listeInitiale }: {
       );
     case "terminee":
       return liste.length === 0
-        ? <Vide titre="Aucune information trouvée" texte={VIDE} />
+        ? <AnalyseVide bilan={etat.bilan} />
         : <Tableau session={session} initiales={liste} classement={etat.classement} />;
   }
+}
+
+/** Pourquoi l'analyse n'a rien trouvé, d'après le bilan (comptes seulement). */
+function AnalyseVide({ bilan }: { bilan?: Bilan }) {
+  const titre = "Aucune information trouvée";
+  if (!bilan) return <Vide titre={titre} texte={VIDE} />;
+  if (bilan.captures === 0) return <Vide titre={titre} texte="La collecte n'a renvoyé aucun résultat à analyser." />;
+  const un = (n: number, singulier: string, pluriel: string) => `${n} ${n > 1 ? pluriel : singulier}`;
+  const raisons = [
+    bilan.ecarteesIdentite > 0 && (bilan.ecarteesIdentite > 1
+      ? `${bilan.ecarteesIdentite} écartés : ils ne mentionnent ni votre nom ni vos autres données.`
+      : "1 écarté : il ne mentionne ni votre nom ni vos autres données."),
+    bilan.sansDonneeUtilisateur > 0
+      && `${un(bilan.sansDonneeUtilisateur, "sans aucune de vos données une fois vérifié", "sans aucune de vos données une fois vérifiés")}.`,
+    bilan.bloquees > 0
+      && `${un(bilan.bloquees, "bloqué", "bloqués")} par sécurité : le masquage n'était pas complet, rien n'a été envoyé.`,
+    bilan.vides > 0 && `${bilan.vides} sans texte à analyser.`,
+  ].filter((r): r is string => typeof r === "string");
+  return (
+    <Vide titre={titre}
+      texte={`Sur ${un(bilan.captures, "résultat", "résultats")} de la collecte, aucun n'a donné d'information vous concernant :`}
+      action={raisons.length > 0 && <ul className={styles.liste}>{raisons.map((r) => <li key={r}>{r}</li>)}</ul>} />
+  );
 }
 
 const BANDEAUX = {
@@ -148,7 +173,9 @@ function Tableau({ session, initiales, classement }: {
     try {
       const mise = await decider(session, t.id, decision);
       setListe((l) => l.map((x) => (x.id === mise.id ? mise : x)));
-      setAnnonce(decision === "moi" ? "Confirmé : le score sera recalculé." : "Écarté : ne compte plus dans le score.");
+      setAnnonce(decision === "moi" ? "Confirmé : le score sera recalculé."
+        : t.nomSeul ? "Homonyme : trouvaille retirée, elle ne compte nulle part."
+          : "Écarté : ne compte plus dans le score.");
     } catch (e) {
       setErreur(enErreurApi(e).message);
     } finally {
@@ -156,10 +183,13 @@ function Tableau({ session, initiales, classement }: {
     }
   }
 
+  // Une trouvaille « nom seul » refusée est celle d'un homonyme : elle n'est plus montrée.
+  const visibles = liste.filter((t) => !(t.nomSeul && t.statut === "rejected"));
+
   return (
     <>
       {classement && classement !== "ok" && <p className={styles.bandeau} role="note">{BANDEAUX[classement]}</p>}
-      <Carte titre="Informations trouvées" note={pluriel(liste.length, "élément")}>
+      <Carte titre="Informations trouvées" note={pluriel(visibles.length, "élément")}>
         <div className={styles.defilement}>
           <table className={styles.tableau}>
             <thead>
@@ -169,13 +199,16 @@ function Tableau({ session, initiales, classement }: {
               </tr>
             </thead>
             <tbody>
-              {liste.map((t) => {
+              {visibles.map((t) => {
                 const aDecider = t.statut === "new" || t.statut === "to_review";
                 const occupe = occupee === t.id;
                 return (
                   <tr key={t.id}>
                     <td><span>{t.domaine}</span><span className={styles.sousTexte}>{libelle("mode", t.mode)}</span></td>
-                    <td><TexteMasque texte={t.extrait} /></td>
+                    <td>
+                      <TexteMasque texte={t.extrait} />
+                      {t.nomSeul && aDecider && <span className={styles.sousTexte}>{NOM_SEUL}</span>}
+                    </td>
                     <td>{libelle("categorie", t.categorie)}</td>
                     <td><BadgeNiveau niveau={t.gravite} /></td>
                     <td><Probabilite valeur={t.probabilite} /></td>

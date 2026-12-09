@@ -5,13 +5,14 @@ Aucune valeur en clair, aucune URL, aucune référence HMAC (`identifier_ref`) n
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 from app.contracts_models import PersonaSheet, RiskAssessment
 from app.contracts_models.pii import contains_cleartext_pii
 from app.persona import vue_masquee
 
-from .chaine import TrouvailleAnalysee
+from .chaine import TrouvailleAnalysee, est_nom_seul
 from .etat import Analyse
 
 SITE_NON_CLASSE = "site_non_classe"
@@ -23,8 +24,9 @@ def _domaine(domaine: str) -> str:
 
 
 def vue_trouvaille(t: TrouvailleAnalysee) -> dict[str, Any]:
+    """`nom_seul: true` n'apparaît que sur les trouvailles qui ne portent que le nom."""
     f = t.finding
-    return {
+    vue = {
         "id": f.id,
         "domaine": _domaine(f.source.domain),
         "mode": f.source.mode.value,
@@ -36,6 +38,9 @@ def vue_trouvaille(t: TrouvailleAnalysee) -> dict[str, Any]:
         "observee_le": t.fetched_at.isoformat(),
         "publiee_le": t.publiee_le.isoformat() if t.publiee_le else None,
     }
+    if est_nom_seul(f):
+        vue["nom_seul"] = True
+    return vue
 
 
 def classement(analyse: Analyse) -> str | None:
@@ -51,11 +56,12 @@ def classement(analyse: Analyse) -> str | None:
 def vue_etat(analyse: Analyse | None) -> dict[str, Any]:
     if analyse is None:
         return {"etat": "non_lancee", "erreur": None, "classement": None, "trouvailles": 0,
-                "faits": 0, "total": 0}
+                "faits": 0, "total": 0, "bilan": None}
     with analyse.verrou:
+        bilan = asdict(analyse.bilan) if analyse.bilan is not None else None  # comptes seuls
         return {"etat": analyse.etat.value, "erreur": analyse.erreur,
                 "classement": classement(analyse), "trouvailles": len(analyse.trouvailles),
-                "faits": analyse.faits, "total": analyse.total}
+                "faits": analyse.faits, "total": analyse.total, "bilan": bilan}
 
 
 def vue_fiche(fiche: PersonaSheet) -> dict[str, Any]:

@@ -2,11 +2,17 @@
 
 Pour chaque capture, dans cet ordre :
 1. texte vide → ignoré ;
-2. identité (`resoudre_entite_amont`) : un homonyme rejeté s'arrête là ;
-3. masquage, portillon compris : sans donnée de l'utilisateur, rien ne part ;
+2. identité (`resoudre_entite_amont`) : un homonyme rejeté s'arrête là ; une capture
+   qui ne porte que le nom (`nom_seul`) continue, « à revoir » et sans poids ;
+3. masquage, portillon compris : sans donnée de l'utilisateur, rien ne part. Pour
+   `nom_seul`, le masqueur dédié traite aussi chaque mot du nom ;
 4. contrôle `MaskedDocument` : un texte encore en clair est bloqué avant le modèle ;
+   pour `nom_seul`, un mot du nom resté en clair l'est aussi (garde-fou) ;
 5. classement (modèle local, repli déterministe sur `other`) ;
 6. gravité (`scorer_risque`), puis `Finding` du contrat.
+
+Bilan : vides + ecartees_identite + sans_donnee_utilisateur + bloquees + classees
+= captures ; `nom_seul` compte, parmi les classées, celles qui ne portent que le nom.
 
 Le masqueur et le classeur sont injectés : les tests tournent sans Presidio ni modèle.
 Le chemin d'URL n'est jamais gardé dans la trouvaille (minimisation) : seule la racine
@@ -26,13 +32,20 @@ from pydantic import ValidationError
 from app.classification.classification import ResultatClassification
 from app.contracts_models import (
     CaptureSource,
+    ErScore,
     Finding,
     FindingStatus,
     MaskedDocument,
     VerifiedIdentifier,
 )
 from app.er import DecisionEr, JournalDecisions, ProfilUtilisateur
-from app.integration import CaptureAmont, resoudre_entite_amont
+from app.integration import (
+    PROBA_NOM_SEUL_CONFIRME,
+    SIGNAL_NOM_SEUL,
+    CaptureAmont,
+    contient_mot_du_nom,
+    resoudre_entite_amont,
+)
 from app.risk import scorer_risque
 
 LONGUEUR_EXTRAIT = 280
@@ -77,6 +90,7 @@ class Bilan:
     bloquees: int = 0
     classees: int = 0
     replis: int = 0
+    nom_seul: int = 0
 
 
 @dataclass(frozen=True)
@@ -102,6 +116,18 @@ def identifiant_trouvaille(capture_id: str) -> str:
     return f"t-{capture_id}"
 
 
+def est_nom_seul(finding: Finding) -> bool:
+    return SIGNAL_NOM_SEUL in finding.er.signals
+
+
+def avec_statut(finding: Finding, statut: FindingStatus) -> Finding:
+    """Nouveau statut ; une trouvaille `nom_seul` confirmée prend la probabilité 0,85."""
+    maj: dict[str, object] = {"status": statut}
+    if statut is FindingStatus.confirmed and est_nom_seul(finding):
+        maj["er"] = ErScore(probability=PROBA_NOM_SEUL_CONFIRME, signals=dict(finding.er.signals))
+    return finding.model_copy(update=maj)
+
+
 def analyser(
     captures: Sequence[CaptureAmont],
     identifiants: Sequence[VerifiedIdentifier],
@@ -111,14 +137,20 @@ def analyser(
     masquer: Masqueur,
     classer: Classeur,
     progression: Progression | None = None,
+    masquer_nom_seul: Masqueur | None = None,
 ) -> ResultatAnalyse:
-    """Applique la chaîne à toutes les captures ; rend les trouvailles et le bilan."""
+    """Applique la chaîne à toutes les captures ; rend les trouvailles et le bilan.
+
+    `masquer_nom_seul` masque les captures `nom_seul` (chaque mot du nom en plus) ; à
+    défaut, `masquer` sert pour toutes.
+    """
     compte = {"vides": 0, "ecartees_identite": 0, "sans_donnee_utilisateur": 0,
-              "bloquees": 0, "classees": 0, "replis": 0}
+              "bloquees": 0, "classees": 0, "replis": 0, "nom_seul": 0}
+    masqueurs = (masquer, masquer_nom_seul or masquer)
     trouvailles: list[TrouvailleAnalysee] = []
     total = len(captures)
     for indice, amont in enumerate(captures, start=1):
-        trouvaille = _traiter(amont, identifiants, profil, user_id, masquer, classer, compte)
+        trouvaille = _traiter(amont, identifiants, profil, user_id, masqueurs, classer, compte)
         if trouvaille is not None:
             trouvailles.append(trouvaille)
         if progression is not None:
@@ -129,8 +161,8 @@ def analyser(
 
 
 def _traiter(amont: CaptureAmont, identifiants: Sequence[VerifiedIdentifier],
-             profil: ProfilUtilisateur, user_id: str, masquer: Masqueur, classer: Classeur,
-             compte: dict[str, int]) -> TrouvailleAnalysee | None:
+             profil: ProfilUtilisateur, user_id: str, masqueurs: tuple[Masqueur, Masqueur],
+             classer: Classeur, compte: dict[str, int]) -> TrouvailleAnalysee | None:
     capture = amont.capture
     if not capture.raw_text.strip():
         compte["vides"] += 1
@@ -139,9 +171,13 @@ def _traiter(amont: CaptureAmont, identifiants: Sequence[VerifiedIdentifier],
     if entite.decision is DecisionEr.rejete:
         compte["ecartees_identite"] += 1
         return None
-    masque = masquer(capture.raw_text, identifiants, capture.lang)
+    nom_seul = SIGNAL_NOM_SEUL in entite.er.signals
+    masque = masqueurs[nom_seul](capture.raw_text, identifiants, capture.lang)
     if masque is None:
         compte["sans_donnee_utilisateur"] += 1
+        return None
+    if nom_seul and contient_mot_du_nom(masque.texte, profil.names):
+        compte["bloquees"] += 1  # garde-fou : un mot du nom resté en clair ne part pas
         return None
     try:
         document = MaskedDocument(text=masque.texte, source_capture_id=capture.id,
@@ -150,9 +186,6 @@ def _traiter(amont: CaptureAmont, identifiants: Sequence[VerifiedIdentifier],
         compte["bloquees"] += 1
         return None
     classement = classer(document)
-    compte["classees"] += 1
-    if classement.repli:
-        compte["replis"] += 1
     page_active = capture.http_status == 200 and capture.source.mode.value == "public_page"
     risque = scorer_risque(classement.categorie, classement.confiance, entite,
                            source_fuite=amont.alimente_source_fuite, page_active=page_active)
@@ -177,6 +210,9 @@ def _traiter(amont: CaptureAmont, identifiants: Sequence[VerifiedIdentifier],
     except ValidationError:
         compte["bloquees"] += 1
         return None
+    compte["classees"] += 1  # une seule fois, la trouvaille construite
+    compte["replis"] += classement.repli
+    compte["nom_seul"] += nom_seul
     return TrouvailleAnalysee(finding=finding, fetched_at=capture.fetched_at,
                               publiee_le=amont.published_at,
                               identifiants=tuple(sorted(set(masque.retrouves))))
@@ -193,5 +229,5 @@ def appliquer_journal(trouvailles: Sequence[TrouvailleAnalysee], journal: Journa
             continue
         statut = (FindingStatus.confirmed if reponse.decision is DecisionEr.confirme
                   else FindingStatus.rejected)
-        sortie.append(replace(t, finding=t.finding.model_copy(update={"status": statut})))
+        sortie.append(replace(t, finding=avec_statut(t.finding, statut)))
     return sortie

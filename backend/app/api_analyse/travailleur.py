@@ -55,14 +55,16 @@ def entree_travailleur(*, user_id: str, instantane: dict, identifiants: list[Ver
 
 
 def executer(entree: dict[str, Any], *, masquer: Masqueur, classer: Classeur,
-             progression: Progression | None = None) -> dict[str, Any]:
+             progression: Progression | None = None,
+             masquer_nom_seul: Masqueur | None = None) -> dict[str, Any]:
     user_id = entree["user_id"]
     identifiants = [VerifiedIdentifier.model_validate_json(json.dumps(i))
                     for i in entree["identifiants"]]
     captures = depuis_results_json(entree["instantane"], user_id=user_id,
                                    date_ingestion=datetime.fromisoformat(entree["date_ingestion"]))
     resultat = analyser(captures, identifiants, profil_entite(identifiants), user_id=user_id,
-                        masquer=masquer, classer=classer, progression=progression)
+                        masquer=masquer, classer=classer, progression=progression,
+                        masquer_nom_seul=masquer_nom_seul)
     return {
         "trouvailles": [{
             "finding": t.finding.model_dump(mode="json"),
@@ -109,9 +111,10 @@ def main(entree: IO[str], sortie: IO[str], flux_progression: IO[str], *,
     except ValueError:
         return repondre({"erreur": "ENTREE_INVALIDE"}, CODE_ENTREE_INVALIDE)
 
+    masquer_nom_seul = None
     if masquer is None:
-        from .masquage import masqueur_reel
-        masquer = masqueur_reel
+        from .masquage import masqueur_nom_seul, masqueur_reel
+        masquer, masquer_nom_seul = masqueur_reel, masqueur_nom_seul
     if classer is None:
         from app.classification import classifier_signalement
         classer = partial(classifier_signalement, delai_s=DELAI_CLASSEMENT_S)
@@ -121,7 +124,8 @@ def main(entree: IO[str], sortie: IO[str], flux_progression: IO[str], *,
         flux_progression.flush()
 
     try:
-        resultat = executer(donnees, masquer=masquer, classer=classer, progression=progresser)
+        resultat = executer(donnees, masquer=masquer, classer=classer, progression=progresser,
+                            masquer_nom_seul=masquer_nom_seul)
     except Exception:  # noqa: BLE001 - aucun détail ne sort : il pourrait contenir du texte
         return repondre({"erreur": "ANALYSE_ECHOUEE"}, CODE_ECHEC)
     return repondre(resultat, 0)

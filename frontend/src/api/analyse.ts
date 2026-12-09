@@ -112,8 +112,23 @@ const codes = <L extends readonly string[]>(v: unknown, valeurs: L, champ: strin
 const ETATS = ["non_lancee", "en_cours", "terminee", "echouee"] as const;
 const CLASSEMENTS = ["ok", "degrade", "partiel"] as const;
 
+function lireBilan(v: unknown): T.Bilan {
+  const o = objet(v, "bilan");
+  return {
+    captures: nombre(o.captures, "bilan"),
+    vides: nombre(o.vides, "bilan"),
+    ecarteesIdentite: nombre(o.ecartees_identite, "bilan"),
+    sansDonneeUtilisateur: nombre(o.sans_donnee_utilisateur, "bilan"),
+    bloquees: nombre(o.bloquees, "bilan"),
+    classees: nombre(o.classees, "bilan"),
+    replis: nombre(o.replis, "bilan"),
+    nomSeul: nombre(o.nom_seul, "bilan"),
+  };
+}
+
 function lireEtat(v: unknown): T.EtatAnalyse {
   const o = objet(v, "état");
+  const bilan = o.bilan === null || o.bilan === undefined ? null : lireBilan(o.bilan);
   return {
     etat: unDe(o.etat, ETATS, "état"),
     erreur: texteOuNull(o.erreur, "erreur"),
@@ -121,6 +136,7 @@ function lireEtat(v: unknown): T.EtatAnalyse {
     trouvailles: nombre(o.trouvailles, "trouvailles"),
     faits: nombre(o.faits, "faits"),
     total: nombre(o.total, "total"),
+    ...(bilan ? { bilan } : {}),
   };
 }
 
@@ -137,6 +153,7 @@ function lireTrouvaille(v: unknown): T.Trouvaille {
     extrait: texte(o.extrait, "extrait"),
     observeeLe: texte(o.observee_le, "date d'observation"),
     publieeLe: texteOuNull(o.publiee_le, "date de publication"),
+    ...(o.nom_seul !== undefined && booleen(o.nom_seul, "nom seul") ? { nomSeul: true as const } : {}),
   };
 }
 

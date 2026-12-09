@@ -16,6 +16,13 @@ Pour chaque capture d'une session (`integration.depuis_results_json`) :
 
 Le chemin d'URL n'est jamais gardé : seule la racine du domaine reste.
 
+Une découverte que le barème rejette mais qui contient un mot entier du nom vérifié
+devient « à revoir » avec le signal `nom_seul` (homonyme possible) : elle est masquée
+mot par mot (`masqueur_nom_seul`, bloquée si un mot reste en clair) et montrée, mais
+sa probabilité reste 0,0 et elle ne compte pas dans le risque tant que l'utilisateur
+ne l'a pas confirmée ; confirmée, elle passe à 0,85. Le bilan de `/etat` (comptes
+seuls) vérifie vides + écartées + sans donnée + bloquées + classées = captures.
+
 La chaîne tourne dans un **sous-processus** (`python -m app.api_analyse.travailleur`) :
 un plantage natif de spaCy ne fait pas tomber le serveur. Seules des trouvailles déjà
 masquées reviennent au processus principal.

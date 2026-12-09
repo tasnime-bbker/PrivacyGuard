@@ -78,6 +78,19 @@ export type LangueSimulation = (typeof LANGUES_SIMULATION)[number];
 export type LangueMessage = (typeof LANGUES_MESSAGE)[number];
 
 // --- Analyse --------------------------------------------------------------------------
+/** Comptes de la chaîne d'analyse, sans aucun contenu. */
+export type Bilan = {
+  captures: number;
+  vides: number;
+  ecarteesIdentite: number;
+  sansDonneeUtilisateur: number;
+  bloquees: number;
+  classees: number;
+  replis: number;
+  /** Parmi les classées : trouvailles où seul le nom correspond. */
+  nomSeul: number;
+};
+
 export type EtatAnalyse = {
   etat: "non_lancee" | "en_cours" | "terminee" | "echouee";
   erreur: string | null;
@@ -85,6 +98,8 @@ export type EtatAnalyse = {
   trouvailles: number;
   faits: number;
   total: number;
+  /** Présent une fois l'analyse terminée. */
+  bilan?: Bilan;
 };
 
 export type Trouvaille = {
@@ -98,6 +113,8 @@ export type Trouvaille = {
   extrait: string;
   observeeLe: string;
   publieeLe: string | null;
+  /** Seul le nom correspond (homonyme possible) ; absent sinon. */
+  nomSeul?: true;
 };
 
 export type Decision = "moi" | "pas_moi";
