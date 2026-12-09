@@ -1,0 +1,208 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { ErreurApi, decider, etatAnalyse, lancerAnalyse, sessionCourante, trouvailles } from "../../../src/api/analyse";
+import type { Decision, EtatAnalyse, Trouvaille } from "../../../src/api/analyseTypes";
+import { Badge, BadgeNiveau } from "../Badge";
+import { Carte } from "../Carte";
+import { EnTetePage } from "../EnTete";
+import { ErreurOuEtape, Requete, Vide, enErreurApi, useRequete } from "../Etats";
+import { TexteMasque } from "../Jeton";
+import styles from "../espace.module.css";
+import { pluriel, pourcent } from "../format";
+import { libelle } from "../libelles";
+
+/** Intervalle de suivi d'une analyse en cours. */
+const SUIVI_MS = 2000;
+const VIDE = "L'analyse n'a relevé aucune information vous concernant dans les résultats de la collecte.";
+
+async function charger() {
+  const session = sessionCourante();
+  const etat = await etatAnalyse(session);
+  const liste = etat.etat === "terminee" ? await trouvailles(session) : [];
+  return { session, etat, liste };
+}
+
+export function Donnees() {
+  const requete = useRequete(charger, (d) => d.etat.etat === "terminee" && d.liste.length === 0);
+  return (
+    <div className={styles.page}>
+      <EnTetePage titre="Mes données exposées" sousTitre="Ce qui a été trouvé en ligne à votre sujet" aide={{
+        titre: "Que faire sur cette page ?",
+        etapes: [
+          "Chaque ligne est une information vous concernant trouvée en ligne.",
+          <><b>À vérifier</b> : confirmez si c'est bien vous (ou non) — cela affine le score.</>,
+          <>Les extraits sont <b>masqués</b> : vos vraies valeurs ne sont jamais affichées en clair ni envoyées au modèle d'IA.</>,
+        ],
+      }} />
+      <Requete requete={requete} vide={{
+        titre: "Aucune information trouvée",
+        texte: VIDE,
+      }}>
+        {(d) => <Suivi session={d.session} etatInitial={d.etat} listeInitiale={d.liste} />}
+      </Requete>
+    </div>
+  );
+}
+
+/** Lancement et suivi de l'analyse ; le tableau quand elle est terminée. */
+function Suivi({ session, etatInitial, listeInitiale }: {
+  session: string; etatInitial: EtatAnalyse; listeInitiale: Trouvaille[];
+}) {
+  const [etat, setEtat] = useState(etatInitial);
+  const [liste, setListe] = useState(listeInitiale);
+  const [erreur, setErreur] = useState<ErreurApi | null>(null);
+
+  /** Nouvel état reçu : à la fin de l'analyse, les trouvailles sont chargées avant d'être montrées. */
+  const avancer = useCallback(async (suivant: EtatAnalyse) => {
+    if (suivant.etat === "terminee") setListe(await trouvailles(session));
+    setEtat(suivant);
+  }, [session]);
+
+  useEffect(() => {
+    if (etat.etat !== "en_cours") return;
+    let actif = true;
+    const minuteur = setTimeout(() => {
+      etatAnalyse(session)
+        .then((suivant) => (actif ? avancer(suivant) : undefined))
+        .catch((e: unknown) => { if (actif) setErreur(enErreurApi(e)); });
+    }, SUIVI_MS);
+    return () => { actif = false; clearTimeout(minuteur); };
+  }, [etat, session, avancer]);
+
+  const lancer = useCallback(() => {
+    setErreur(null);
+    lancerAnalyse(session)
+      .then(avancer)
+      .catch((e: unknown) => setErreur(enErreurApi(e)));
+  }, [session, avancer]);
+
+  if (erreur) return <ErreurOuEtape erreur={erreur} onReessayer={lancer} />;
+
+  switch (etat.etat) {
+    case "non_lancee":
+      return (
+        <div className={styles.etat} data-etat="vide">
+          <p className={styles.etatTitre}>Vos résultats ne sont pas encore analysés</p>
+          <p>L'analyse masque d'abord vos données, puis classe chaque trouvaille et estime si elle vous concerne.</p>
+          <button type="button" className={styles.bouton} data-variante="primary" onClick={lancer}>
+            Analyser mes résultats
+          </button>
+        </div>
+      );
+    case "en_cours":
+      return (
+        <div className={styles.etat}>
+          <p className={styles.etatTitre}>Analyse en cours…</p>
+          <div className={styles.progression} role="progressbar" aria-label="Avancement de l'analyse"
+            aria-valuemin={0} aria-valuemax={etat.total || undefined} aria-valuenow={etat.total ? etat.faits : undefined}>
+            <span style={{ width: etat.total ? `${(etat.faits / etat.total) * 100}%` : "30%" }} />
+          </div>
+          <p>{etat.total ? `${etat.faits} sur ${etat.total} résultats analysés.` : "Préparation…"}</p>
+        </div>
+      );
+    case "echouee":
+      return (
+        <div className={styles.etat} data-etat="erreur" role="alert">
+          <p className={styles.etatTitre}>L'analyse a échoué</p>
+          <p>Aucune donnée n'a été gardée en clair. Vous pouvez la relancer.</p>
+          <button type="button" className={styles.bouton} onClick={lancer}>Relancer l'analyse</button>
+        </div>
+      );
+    case "terminee":
+      return liste.length === 0
+        ? <Vide titre="Aucune information trouvée" texte={VIDE} />
+        : <Tableau session={session} initiales={liste} classement={etat.classement} />;
+  }
+}
+
+const BANDEAUX = {
+  degrade: "Classement dégradé : le modèle local n'était pas disponible. Les catégories viennent de règles simples ; vérifiez-les avec attention.",
+  partiel: "Classement partiel : certaines trouvailles n'ont pas pu être classées par le modèle local.",
+} as const;
+
+function Probabilite({ valeur }: { valeur: number }) {
+  const pct = pourcent(valeur);
+  return (
+    <span className={styles.probabilite}>
+      <span className={styles.barre} role="meter" aria-label="Probabilité que ce soit vous" aria-valuemin={0}
+        aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${pct} %`}>
+        <span className={styles.barreRemplie} style={{ width: `${pct}%` }} />
+      </span>
+      <span aria-hidden="true">{pct} %</span>
+    </span>
+  );
+}
+
+function Tableau({ session, initiales, classement }: {
+  session: string; initiales: Trouvaille[]; classement: EtatAnalyse["classement"];
+}) {
+  const [liste, setListe] = useState(initiales);
+  const [annonce, setAnnonce] = useState("");
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [occupee, setOccupee] = useState<string | null>(null);
+
+  async function choisir(t: Trouvaille, decision: Decision) {
+    setOccupee(t.id);
+    setErreur(null);
+    try {
+      const mise = await decider(session, t.id, decision);
+      setListe((l) => l.map((x) => (x.id === mise.id ? mise : x)));
+      setAnnonce(decision === "moi" ? "Confirmé : le score sera recalculé." : "Écarté : ne compte plus dans le score.");
+    } catch (e) {
+      setErreur(enErreurApi(e).message);
+    } finally {
+      setOccupee(null);
+    }
+  }
+
+  return (
+    <>
+      {classement && classement !== "ok" && <p className={styles.bandeau} role="note">{BANDEAUX[classement]}</p>}
+      <Carte titre="Informations trouvées" note={pluriel(liste.length, "élément")}>
+        <div className={styles.defilement}>
+          <table className={styles.tableau}>
+            <thead>
+              <tr>
+                <th scope="col">Source</th><th scope="col">Extrait masqué</th><th scope="col">Catégorie</th>
+                <th scope="col">Gravité</th><th scope="col">Probabilité que ce soit vous</th><th scope="col">Statut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {liste.map((t) => {
+                const aDecider = t.statut === "new" || t.statut === "to_review";
+                const occupe = occupee === t.id;
+                return (
+                  <tr key={t.id}>
+                    <td><span>{t.domaine}</span><span className={styles.sousTexte}>{libelle("mode", t.mode)}</span></td>
+                    <td><TexteMasque texte={t.extrait} /></td>
+                    <td>{libelle("categorie", t.categorie)}</td>
+                    <td><BadgeNiveau niveau={t.gravite} /></td>
+                    <td><Probabilite valeur={t.probabilite} /></td>
+                    <td>
+                      <div className={styles.ligneBoutons}>
+                        <Badge ton={t.statut === "confirmed" ? "low" : aDecider ? "brand" : "neutral"}>
+                          {libelle("statutTrouvaille", t.statut)}
+                        </Badge>
+                        {(aDecider || t.statut === "rejected") && (
+                          <button type="button" className={styles.bouton} data-variante={aDecider ? "ok" : undefined}
+                            disabled={occupe} onClick={() => choisir(t, "moi")}>C'est moi</button>
+                        )}
+                        {(aDecider || t.statut === "confirmed") && (
+                          <button type="button" className={styles.bouton} disabled={occupe}
+                            onClick={() => choisir(t, "pas_moi")}>Pas moi</button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {erreur && <p className={styles.alerte} role="alert">{erreur}</p>}
+        <p className={styles.annonce} role="status" aria-live="polite">{annonce}</p>
+      </Carte>
+    </>
+  );
+}

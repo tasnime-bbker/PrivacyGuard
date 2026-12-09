@@ -1,0 +1,30 @@
+// Mise en forme française des dates et des nombres des pages de l'espace.
+
+const DATE = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+const DATE_COURTE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** « 30/11/2026 » ; le texte reçu tel quel s'il n'est pas une date. */
+export function date(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : DATE.format(d);
+}
+
+/** « 1 déc. » : étiquette d'axe. */
+export function dateCourte(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : DATE_COURTE.format(d);
+}
+
+export function nombre(n: number): string {
+  return n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+}
+
+/** Une probabilité 0-1 en pourcentage entier. */
+export function pourcent(probabilite: number): number {
+  return Math.round(Math.max(0, Math.min(1, probabilite)) * 100);
+}
+
+/** « 1 trouvaille », « 3 trouvailles ». */
+export function pluriel(n: number, singulier: string, pluriel = `${singulier}s`): string {
+  return `${n} ${n > 1 ? pluriel : singulier}`;
+}

@@ -18,7 +18,7 @@ export type Requete<D> = EtatRequete<D> & { recharger: () => void };
 
 const ERREUR_INATTENDUE = "Une erreur inattendue est survenue. Réessayez dans un instant.";
 
-function enErreurApi(erreur: unknown): ErreurApi {
+export function enErreurApi(erreur: unknown): ErreurApi {
   return erreur instanceof ErreurApi ? erreur : new ErreurApi("INATTENDUE", ERREUR_INATTENDUE, 0);
 }
 
@@ -97,6 +97,16 @@ export const ETAPES_MANQUANTES: Record<string, ContenuVide> = {
     texte: "Lancez l'analyse depuis la page « Mes données exposées ».",
     lien: { href: "/espace/donnees", texte: "Analyser mes résultats" },
   },
+  ANALYSE_EN_COURS: {
+    titre: "L'analyse de vos résultats est en cours",
+    texte: "Cette page s'affichera dès qu'elle sera terminée.",
+    lien: { href: "/espace/donnees", texte: "Suivre l'analyse" },
+  },
+  ANALYSE_ECHOUEE: {
+    titre: "L'analyse de vos résultats a échoué",
+    texte: "Relancez-la depuis la page « Mes données exposées ».",
+    lien: { href: "/espace/donnees", texte: "Relancer l'analyse" },
+  },
   AUCUNE_CONFIRMATION: {
     titre: "Aucune donnée confirmée",
     texte: "Indiquez quelles trouvailles vous concernent : la fiche se construit à partir d'elles.",
@@ -106,6 +116,14 @@ export const ETAPES_MANQUANTES: Record<string, ContenuVide> = {
 
 const MASQUAGE_INDISPONIBLE =
   "Le masquage des données personnelles n'est pas installé sur ce serveur : aucun texte n'est envoyé pour analyse.";
+
+/** Une erreur d'appel : étape manquante (lien), masquage absent (explication) ou erreur (« Réessayer »). */
+export function ErreurOuEtape({ erreur, onReessayer }: { erreur: ErreurApi; onReessayer?: () => void }) {
+  const etape = ETAPES_MANQUANTES[erreur.code];
+  if (etape) return <Vide {...etape} />;
+  if (erreur.code === "MASQUAGE_INDISPONIBLE") return <Erreur message={MASQUAGE_INDISPONIBLE} />;
+  return <Erreur message={erreur.message} onReessayer={onReessayer} />;
+}
 
 /** Rend l'état d'une requête ; `children` reçoit les données. */
 export function Requete<D>({ requete, vide, chargement, children }: {
@@ -119,12 +137,8 @@ export function Requete<D>({ requete, vide, chargement, children }: {
       return <Chargement texte={chargement} />;
     case "vide":
       return <Vide {...vide} />;
-    case "erreur": {
-      const etape = ETAPES_MANQUANTES[requete.erreur.code];
-      if (etape) return <Vide {...etape} />;
-      if (requete.erreur.code === "MASQUAGE_INDISPONIBLE") return <Erreur message={MASQUAGE_INDISPONIBLE} />;
-      return <Erreur message={requete.erreur.message} onReessayer={requete.recharger} />;
-    }
+    case "erreur":
+      return <ErreurOuEtape erreur={requete.erreur} onReessayer={requete.recharger} />;
     case "donnees":
       return <>{children(requete.donnees)}</>;
   }

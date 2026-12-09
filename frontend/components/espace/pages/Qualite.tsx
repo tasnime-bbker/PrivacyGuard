@@ -1,0 +1,112 @@
+"use client";
+
+import { useId, useState } from "react";
+import { evaluations, texteEvaluation } from "../../../src/api/analyse";
+import type { Critere, Rapport } from "../../../src/api/analyseTypes";
+import { Badge } from "../Badge";
+import { Carte } from "../Carte";
+import { EnTetePage } from "../EnTete";
+import { Requete, enErreurApi, useRequete } from "../Etats";
+import styles from "../espace.module.css";
+import { date, nombre } from "../format";
+
+const COMPARAISONS = { ">=": "≥", "<=": "≤", "==": "=" } as const;
+
+function valeur(v: number | null, unite: Critere["unite"]): string {
+  if (v === null) return "Non mesuré";
+  switch (unite) {
+    case "%": return `${nombre(v)} %`;
+    case "s": return `${nombre(v)} s`;
+    case "booleen": return v ? "Oui" : "Non";
+    default: return nombre(v);
+  }
+}
+
+function objectif(c: Critere): string {
+  if (c.objectif === null || c.comparaison === null) return "—";
+  return `${COMPARAISONS[c.comparaison]} ${valeur(c.objectif, c.unite)}`;
+}
+
+function EtatCritere({ atteint }: { atteint: boolean | null }) {
+  if (atteint === null) return <Badge ton="neutral">En attente</Badge>;
+  return atteint ? <Badge ton="low">Atteint</Badge> : <Badge ton="high">Non atteint</Badge>;
+}
+
+export function Qualite() {
+  const requete = useRequete(evaluations, (r) => r.length === 0);
+  return (
+    <div className={styles.page}>
+      <EnTetePage titre="Qualité et preuves" sousTitre="Mesures de fiabilité de chaque partie" aide={{
+        titre: "À quoi sert cette page ?",
+        etapes: [
+          <>Elle montre les <b>mesures de qualité</b> de chaque partie, avec des objectifs fixés <b>avant</b> chaque test.</>,
+          "Chaque chiffre vient d'un rapport de mesure reproductible : même commande, mêmes données fictives, même résultat.",
+        ],
+      }} />
+      <Requete requete={requete} vide={{
+        titre: "Aucune mesure publiée pour l'instant",
+        texte: "Les rapports apparaîtront ici dès qu'une mesure aura été exécutée et publiée.",
+      }}>
+        {(rapports) => (
+          <div className={styles.grille} data-colonnes="2">
+            {rapports.map((r) => <CarteRapport key={r.id} rapport={r} />)}
+          </div>
+        )}
+      </Requete>
+    </div>
+  );
+}
+
+type Texte = { etat: "ferme" } | { etat: "chargement" } | { etat: "erreur"; message: string } | { etat: "ouvert"; texte: string };
+
+function CarteRapport({ rapport: r }: { rapport: Rapport }) {
+  const [texte, setTexte] = useState<Texte>({ etat: "ferme" });
+  const [ouvert, setOuvert] = useState(false);
+  const id = useId();
+
+  async function basculer() {
+    if (ouvert) { setOuvert(false); return; }
+    setOuvert(true);
+    if (texte.etat === "ouvert") return;
+    setTexte({ etat: "chargement" });
+    try {
+      setTexte({ etat: "ouvert", texte: (await texteEvaluation(r.id)).texte });
+    } catch (e) {
+      setTexte({ etat: "erreur", message: enErreurApi(e).message });
+    }
+  }
+
+  return (
+    <Carte titre={r.titre} note={r.date ? `mesuré le ${date(r.date)}` : "date inconnue"}>
+      {r.criteres.length === 0 ? <p className={styles.discret}>Aucun critère dans ce rapport.</p> : (
+        <div className={styles.defilement}>
+          <table className={styles.tableau}>
+            <thead>
+              <tr><th scope="col">Critère</th><th scope="col">Mesure</th><th scope="col">Objectif</th><th scope="col">État</th></tr>
+            </thead>
+            <tbody>
+              {r.criteres.map((c) => (
+                <tr key={c.libelle}>
+                  <td>{c.libelle}</td>
+                  <td>{valeur(c.valeur, c.unite)}</td>
+                  <td>{objectif(c)}</td>
+                  <td><EtatCritere atteint={c.atteint} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className={styles.ligneBoutons}>
+        <button type="button" className={styles.bouton} aria-expanded={ouvert} aria-controls={id} onClick={basculer}>
+          Lire le rapport
+        </button>
+      </div>
+      <div id={id} hidden={!ouvert}>
+        {texte.etat === "chargement" && <p className={styles.discret}>Chargement du rapport…</p>}
+        {texte.etat === "erreur" && <p className={styles.alerte} role="alert">{texte.message}</p>}
+        {texte.etat === "ouvert" && <pre className={styles.rapportTexte}>{texte.texte}</pre>}
+      </div>
+    </Carte>
+  );
+}
