@@ -52,6 +52,7 @@ export default function AccountPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
 
   // CRUD state for personal account data
   const [displayName, setDisplayName] = useState("");
@@ -88,6 +89,11 @@ export default function AccountPage() {
     try {
       const status = await supabaseAuthCall<AccountStatus>("status");
       setAccount(status);
+      if (status.enabled) {
+        supabaseAuthCall<{ google?: boolean }>("providers")
+          .then((p) => setGoogleEnabled(Boolean(p?.google)))
+          .catch(() => {});
+      }
       if (status.requires_totp) {
         const { factors } = await supabaseAuthCall<{ factors: { id: string; status: string }[] }>("totp");
         setFactor(factors.find((item) => item.status === "verified"));
@@ -106,6 +112,16 @@ export default function AccountPage() {
 
   useEffect(() => {
     void loadAccount();
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get("google") === "failed") {
+        setError(tr("La connexion avec Google n'a pas abouti.", "Google sign-in could not be completed."));
+      } else if (sp.get("confirmation") === "failed") {
+        setError(tr("La confirmation de votre adresse email a expiré.", "Email confirmation link expired or invalid."));
+      } else if (sp.get("confirmation") === "signin") {
+        setMessage(tr("Email confirmé ! Connectez-vous pour continuer.", "Email confirmed! Sign in to continue."));
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -315,6 +331,22 @@ export default function AccountPage() {
                   </>
                 )}
               </div>
+              {account.enabled && googleEnabled && (
+                <div className="pt-2 border-t border-slate-200">
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void perform(async () => {
+                        const res = await supabaseAuthCall<{ url: string }>("google/start", {});
+                        if (res?.url) window.location.assign(res.url);
+                      })
+                    }
+                  >
+                    {tr("Continuer avec Google", "Continue with Google")}
+                  </Button>
+                </div>
+              )}
             </form>
           </section>
         ) : (

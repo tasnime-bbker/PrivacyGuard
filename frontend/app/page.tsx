@@ -24,6 +24,7 @@ export default function LandingPage() {
   const { pushToast } = useToast();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authEnabled, setAuthEnabled] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [checking, setChecking] = useState(true);
 
   const [mode, setMode] = useState<AuthMode>("login");
@@ -42,6 +43,12 @@ export default function LandingPage() {
       const statusRes = await fetch("/api/auth/status", { credentials: "include" }).catch(() => null);
       const statusJson = statusRes && statusRes.ok ? await statusRes.json() : { enabled: false };
       setAuthEnabled(Boolean(statusJson?.enabled));
+      if (statusJson?.enabled) {
+        fetch("/api/auth/providers", { credentials: "include" })
+          .then((r) => (r.ok ? r.json() : {}))
+          .then((p: { google?: boolean }) => setGoogleEnabled(Boolean(p?.google)))
+          .catch(() => {});
+      }
 
       try {
         const me = await apiClient.me();
@@ -482,6 +489,28 @@ export default function LandingPage() {
                         ? tr("Valider le code email", "Verify email code")
                         : tr("Se connecter", "Sign in")}
                 </button>
+                {authEnabled && googleEnabled && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setAuthErr("");
+                      setBusy(true);
+                      try {
+                        const r = await fetch("/api/auth/google/start", { method: "POST", credentials: "include" });
+                        const data = await r.json().catch(() => ({}));
+                        if (!r.ok || !data?.url) throw new Error(data?.error?.message || tr("Connexion Google indisponible.", "Google sign-in unavailable."));
+                        window.location.assign(data.url);
+                      } catch (err) {
+                        setAuthErr(err instanceof Error ? err.message : tr("Connexion Google indisponible.", "Google sign-in unavailable."));
+                        setBusy(false);
+                      }
+                    }}
+                    className="w-full py-2.5 rounded-xl border-2 border-slate-300 bg-white hover:border-slate-900 text-slate-900 text-xs font-bold cursor-pointer transition-all"
+                  >
+                    {tr("Continuer avec Google", "Continue with Google")}
+                  </button>
+                )}
               </form>
             </div>
           </section>

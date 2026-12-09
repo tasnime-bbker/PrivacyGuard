@@ -5,8 +5,8 @@ import json
 import os
 import re
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 from urllib.parse import unquote, urlparse
 
 from ..services.agent_process import run_agent_process as _run
@@ -177,7 +177,7 @@ async def discover(
             "source": "idcrawl",
             "state": "failed",
             "candidates": [],
-            "message": "error",
+            "message": "The IDCrawl profile discovery script is missing.",
         }
 
     output_dir = _session_output(session_id)
@@ -197,11 +197,16 @@ async def discover(
         if completed is None:
             return {"source": "idcrawl", "state": "failed", "candidates": [], "message": "IDCrawl could not start."}
         if completed.returncode != 0:
+            message = "IDCrawl did not complete successfully. See the local discovery log."
             try:
                 failure = json.loads(progress_file.read_text(encoding="utf-8"))
-                message = str(failure.get("message", "IDCrawl did not complete successfully."))
             except (OSError, json.JSONDecodeError):
-                message = "IDCrawl did not complete successfully; no browser error detail was recorded."
+                failure = None
+            if isinstance(failure, dict):
+                if failure.get("phase") in {"failed", "paused_for_review"} and failure.get("message"):
+                    message = str(failure["message"])
+                elif failure.get("phase") == "launching_browser":
+                    message = "Chrome could not start for IDCrawl profile discovery."
             return {"source": "idcrawl", "state": "failed", "candidates": [], "message": message}
 
         parsed_file = output_dir / "parse-idcrawl-results.json"

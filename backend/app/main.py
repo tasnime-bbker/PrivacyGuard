@@ -216,8 +216,8 @@ async def enforce_access(request: Request, call_next):
         if not (token := bearer(request)):
             raise HTTPException(401, "Sign in to continue.")
         account = await request.app.state.auth.account(token)
-        if not account.verified or (account.totp_required and account.assurance != "aal2"):
-            raise HTTPException(403, "Complete email verification and any configured two-factor challenge.")
+        if not account.verified:
+            raise HTTPException(403, "Complete email verification.")
         context = principal.set(account)
         try:
             return await call_next(request)
@@ -419,14 +419,15 @@ async def stop_session(session_id: str):
 @app.post("/api/identity/verify")
 async def verify_identity(payload: IdentityRequest):
     account = principal.get()
-    if account and (payload.email.casefold() != account.email.casefold() or payload.phone):
-        raise HTTPException(403, "Use your verified email for this check.")
+    if account and payload.phone:
+        raise HTTPException(403, "Remove the phone number to continue.")
+    email_verified = account is not None and payload.email.casefold() == account.email.casefold()
     session_id = str(uuid4())
     session = session_store.create(session_id, payload.model_dump())
     if account:
-        session.update(owner_id=account.id, verified=True)
+        session.update(owner_id=account.id, owner_email=account.email, verified=True)
     update_progress(session, "ready", "Identity details recorded for this local session", 0)
-    return {"verification_status": "email_verified" if account else "self_attestation_required", "session_id": session_id}
+    return {"verification_status": "email_verified" if email_verified else "self_attestation_required", "session_id": session_id}
 
 
 @app.post("/api/name-variants")
@@ -604,7 +605,8 @@ async def enqueue_scan(request: Request, payload: JobRequest):
     if not selected or not session.get("consents", {}).get("social_scrape"):
         raise HTTPException(400, "Confirm and authorize your social profiles first.")
     job_id = str(uuid4())
-    template = {"identity": session["identity"], "selected_candidates": selected,
+    template = {"identity": session["identity"], "owner_email": session.get("owner_email", session["identity"]["email"]),
+                "selected_candidates": selected,
                 "idcrawl_data": session.get("idcrawl_data", {}), "consents": session["consents"]}
     ciphertext = request.app.state.archive.encrypt(account.id, template, f"job:{job_id}")
     jobs.enqueue(job_id, account.id, ciphertext, payload.interval_days * 86400)
@@ -639,7 +641,8 @@ async def run_jobs(application: FastAPI):
         try:
             template = archive.decrypt(owner, entry["payload"], f"job:{entry['id']}")
             user = await application.state.auth.call("GET", f"/admin/users/{owner}", admin=True)
-            if not user.get("email_confirmed_at") or user.get("email", "").casefold() != template["identity"]["email"].casefold():
+            owner_email = template.get("owner_email", template["identity"]["email"])
+            if not user.get("email_confirmed_at") or user.get("email", "").casefold() != owner_email.casefold():
                 jobs.finish(entry, retry=False)
                 continue
             session = session_store.create(scan_id, template["identity"])
@@ -864,8 +867,8 @@ async def my_scans(request: Request):
 @app.get("/api/admin/summary")
 async def admin_summary():
     account = principal.get()
-    if not account or account.role != "admin" or account.assurance != "aal2":
-        raise HTTPException(403, "Administrator two-factor authentication is required.")
+    if not account or account.role != "admin":
+        raise HTTPException(403, "Administrator access is required.")
     return {"active_scans": len(session_store._sessions),
             "archive_failures": sum(session.get("archive_state") == "failed" for session in session_store._sessions.values())}
 
