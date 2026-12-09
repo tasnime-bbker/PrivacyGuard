@@ -108,14 +108,14 @@ export default function ResultsPage() {
     const fields =
       run.platform === "LinkedIn"
         ? [
-            [tr("Nom", "Name"), "fullName"],
-            [tr("Titre", "Headline"), "headline"],
-            [tr("Entreprise", "Company"), "companyName"],
-            [tr("Lieu", "Location"), "addressWithCountry"],
-            [tr("À propos", "About"), "about"],
-          ]
+          [tr("Nom", "Name"), "fullName"],
+          [tr("Titre", "Headline"), "headline"],
+          [tr("Entreprise", "Company"), "companyName"],
+          [tr("Lieu", "Location"), "addressWithCountry"],
+          [tr("À propos", "About"), "about"],
+        ]
         : run.platform === "Instagram"
-        ? [
+          ? [
             [tr("Nom", "Name"), "name"],
             [tr("Identifiant", "Username"), "username"],
             ["Bio", "bio"],
@@ -124,7 +124,7 @@ export default function ResultsPage() {
             [tr("Abonnements", "Following"), "following"],
             ["Publications", "post_count"],
           ]
-        : [
+          : [
             [tr("Nom", "Name"), "name"],
             [tr("À propos", "About"), "about"],
             [tr("Parcours & études", "Work and education"), "about_work_and_education"],
@@ -138,10 +138,10 @@ export default function ResultsPage() {
         const value = values[key];
         return typeof value === "number" || (typeof value === "string" && value.trim())
           ? [
-              <p key={key}>
-                <strong>{label}</strong> {value}
-              </p>,
-            ]
+            <p key={key}>
+              <strong>{label}</strong> {value}
+            </p>,
+          ]
           : [];
       });
       return details.length ? [<div key={index} aria-label={`${run.platform} profile`}>{details}</div>] : [];
@@ -180,7 +180,7 @@ export default function ResultsPage() {
     fetch("/api/auth/status")
       .then((response) => response.json())
       .then((status) => setVerifiedEmail(status.verified === true))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   async function download(getFile: () => Promise<Blob>, filename: string) {
@@ -245,14 +245,14 @@ export default function ResultsPage() {
                   <strong>{queryLabels[query.type] ?? query.type}</strong>{" "}
                   {query.state === "complete" && query.resultCount !== undefined
                     ? `${query.resultCount} ${tr(
-                        query.resultCount === 1 ? "résultat" : "résultats",
-                        query.resultCount === 1 ? "result" : "results"
-                      )}`
+                      query.resultCount === 1 ? "résultat" : "résultats",
+                      query.resultCount === 1 ? "result" : "results"
+                    )}`
                     : query.state === "failed"
-                    ? tr("Échec", "Failed")
-                    : query.state === "running"
-                    ? tr("Recherche…", "Searching…")
-                    : query.state}
+                      ? tr("Échec", "Failed")
+                      : query.state === "running"
+                        ? tr("Recherche…", "Searching…")
+                        : query.state}
                   {query.state === "failed" && query.message && query.message !== searchDiagnostics.error && <p>{query.message}</p>}
                 </li>
               ))}
@@ -276,6 +276,7 @@ export default function ResultsPage() {
                   <TableHeaderCell>{tr("Type", "Type")}</TableHeaderCell>
                   <TableHeaderCell>{tr("Domaine", "Domain")}</TableHeaderCell>
                   <TableHeaderCell>{tr("Résultat", "Result")}</TableHeaderCell>
+                  <TableHeaderCell>{tr("Action", "Action")}</TableHeaderCell>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -294,6 +295,15 @@ export default function ResultsPage() {
                       </a>
                       <p className="result-snippet">{item.snippet}</p>
                     </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`/letters?url=${encodeURIComponent(item.url)}&domain=${encodeURIComponent(item.domain)}&title=${encodeURIComponent(item.title || item.domain)}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-semibold whitespace-nowrap"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        {tr("Demander suppression", "Request erasure")}
+                      </Link>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -311,9 +321,18 @@ export default function ResultsPage() {
                   <span className="status-stamp">{runStatuses[run.state]}</span>
                 </div>
                 {run.profile && (
-                  <a href={run.profile} target="_blank" rel="noreferrer">
-                    {tr("Voir le profil", "View profile")}
-                  </a>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <a href={run.profile} target="_blank" rel="noreferrer">
+                      {tr("Voir le profil", "View profile")}
+                    </a>
+                    <Link
+                      href={`/letters?url=${encodeURIComponent(run.profile)}&domain=${encodeURIComponent(run.platform.toLowerCase() + ".com")}&title=${encodeURIComponent(run.platform)}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#0f766e] border border-teal-200 text-xs font-semibold"
+                    >
+                      <FileText className="w-3 h-3" />
+                      {tr("Exercer mes droits (RGPD)", "GDPR Request")}
+                    </Link>
+                  </div>
                 )}
                 {run.platform === "Instagram" && run.message && <p>{run.message}</p>}
                 {run.recordCount !== undefined && (
@@ -459,8 +478,8 @@ export default function ResultsPage() {
                                 {preview.nameInPreview
                                   ? tr("Nom trouvé", "Name found")
                                   : preview.tagged
-                                  ? tr("Tag trouvé", "Tag found")
-                                  : tr("À vérifier", "Review")}
+                                    ? tr("Tag trouvé", "Tag found")
+                                    : tr("À vérifier", "Review")}
                               </TableCell>
                               <TableCell>
                                 <a href={preview.url} target="_blank" rel="noreferrer">
@@ -603,15 +622,15 @@ export default function ResultsPage() {
         <section className="mt-8 rounded-3xl border-2 border-slate-900 dark:border-teal-500/40 bg-white p-6 shadow-[5px_5px_0_#c7f241] space-y-4">
           <div className="space-y-1">
             <div className="text-xs font-bold uppercase tracking-wider text-[#0f766e] dark:text-teal-400">
-              {tr("Passage à l'action (RGPD & Signalements)", "Take Action (GDPR & Reports)")}
+              {tr("Passage à l'action (Parcours en 2 étapes)", "Take Action (2-Step Workflow)")}
             </div>
             <h2 className="text-xl font-extrabold text-slate-900 m-0">
               {tr("Agir sur vos résultats d'exposition", "Act on your exposure results")}
             </h2>
             <p className="text-sm text-slate-600 m-0">
               {tr(
-                "Utilisez les expositions détectées ci-dessus pour générer une demande officielle d'effacement ou déposer un signalement auprès des autorités et plateformes vérifiées.",
-                "Use the exposures detected above to generate an official erasure request or file an incident report with verified authorities and platforms."
+                "1. Contactez d'abord le responsable du site ou de la page par email (Lettres RGPD) pour demander la suppression ou modification. 2. En l'absence de réponse sous 30 jours (ou en cas d'usurpation/fraude urgente), saisissez les organismes officiels.",
+                "1. First email the website or page controller (GDPR Letters) to request erasure or rectification. 2. If unanswered after 30 days (or for urgent abuse/impersonation), escalate to official authorities."
               )}
             </p>
           </div>
@@ -621,7 +640,7 @@ export default function ResultsPage() {
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f1722] dark:bg-teal-500 hover:bg-[#0f766e] text-white dark:text-slate-950 text-xs font-bold transition-colors"
             >
               <FileText className="w-4 h-4" />
-              {tr("Générer une lettre RGPD / Loi 2004-63", "Generate a GDPR / Law 2004-63 letter")}
+              {tr("Étape 1 : Contacter le site (Lettres RGPD)", "Step 1: Contact site (GDPR Letters)")}
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
@@ -629,7 +648,7 @@ export default function ResultsPage() {
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-slate-900 bg-[#c7f241] hover:bg-lime-300 text-slate-950 text-xs font-bold transition-colors"
             >
               <FolderLock className="w-4 h-4" />
-              {tr("Créer un signalement & dossier de preuves", "Create an incident report & evidence pack")}
+              {tr("Étape 2 : Saisir un organisme (Signalements)", "Step 2: Report to authorities")}
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
