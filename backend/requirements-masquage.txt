@@ -8,5 +8,5 @@
 # Sans ces paquets ou ces modèles, POST /api/analyse/{id} répond 503
 # MASQUAGE_INDISPONIBLE et aucun texte n'est analysé.
 presidio-analyzer==2.2.364
-spacy==3.8.14
+spacy==3.8.18
 rapidfuzz==3.14.7
