@@ -8,16 +8,19 @@ import {
   GraduationCap,
   UserCheck,
   ArrowRight,
-  Lock,
   Sparkles,
   Radar,
+  ShieldCheck,
+  Mail,
+  KeyRound,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { BrandLogo } from "@/components/BrandLogo";
 import { apiClient, setStoredToken, type UserProfile } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/components/ui";
 
-type AuthMode = "login" | "signup" | "verify-email";
+type AuthMode = "login" | "signup" | "recover" | "reset-password";
 
 export default function LandingPage() {
   const { tr } = useI18n();
@@ -30,6 +33,7 @@ export default function LandingPage() {
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [birthYear, setBirthYear] = useState("2000");
   const [code, setCode] = useState("");
@@ -37,6 +41,15 @@ export default function LandingPage() {
   const [authMsg, setAuthMsg] = useState("");
   const [authErr, setAuthErr] = useState("");
   const [activeRadarIdx, setActiveRadarIdx] = useState(0);
+
+  const switchMode = (nextMode: AuthMode) => {
+    setMode(nextMode);
+    setPassword("");
+    setShowPassword(false);
+    setCode("");
+    setAuthErr("");
+    setAuthMsg("");
+  };
 
   const loadSession = async () => {
     try {
@@ -89,6 +102,7 @@ export default function LandingPage() {
     setAuthErr("");
     setAuthMsg("");
     setBusy(true);
+    const cleanEmail = email.trim();
     try {
       if (authEnabled) {
         if (mode === "signup") {
@@ -96,39 +110,72 @@ export default function LandingPage() {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password }),
+            body: JSON.stringify({ email: cleanEmail, password }),
           });
           const data = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(data?.error?.message || "Inscription impossible.");
-          setMode("verify-email");
-          setAuthMsg(tr("Vérifiez votre email et saisissez le code reçu.", "Check your email and enter the verification code."));
-        } else if (mode === "verify-email") {
-          const r = await fetch("/api/auth/verify-email", {
+          if (!r.ok) throw new Error(data?.error?.message || tr("Inscription impossible.", "Sign up could not be completed."));
+          switchMode("login");
+          if (data?.verification_required === false) {
+            await loadSession();
+            pushToast(tr("Compte créé et connecté", "Account created and signed in"), "success");
+          } else {
+            setAuthMsg(
+              tr(
+                "Vérifiez votre boîte mail et cliquez sur le lien de confirmation pour activer votre compte.",
+                "Check your email and open the confirmation link to finish signing up."
+              )
+            );
+          }
+        } else if (mode === "recover") {
+          const r = await fetch("/api/auth/recover", {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, code }),
+            body: JSON.stringify({ email: cleanEmail }),
           });
           const data = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(data?.error?.message || "Code invalide.");
-          await loadSession();
-          pushToast(tr("Compte vérifié et connecté !", "Account verified and signed in!"), "success");
+          if (!r.ok) throw new Error(data?.error?.message || tr("Envoi impossible.", "Recovery request failed."));
+          switchMode("reset-password");
+          setAuthMsg(
+            tr(
+              "Un code de récupération a été envoyé à votre adresse email.",
+              "We sent a recovery code to the email on your account."
+            )
+          );
+        } else if (mode === "reset-password") {
+          const r = await fetch("/api/auth/reset-password", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: cleanEmail, code, password }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(data?.error?.message || tr("Réinitialisation impossible.", "Password reset failed."));
+          switchMode("login");
+          setAuthMsg(
+            tr(
+              "Mot de passe mis à jour. Connectez-vous avec votre nouveau mot de passe.",
+              "Your password was updated. Sign in with your new password."
+            )
+          );
         } else {
           const r = await fetch("/api/auth/login", {
             method: "POST",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password }),
+            body: JSON.stringify({ email: cleanEmail, password }),
           });
           const data = await r.json().catch(() => ({}));
-          if (!r.ok) throw new Error(data?.error?.message || "Identifiants invalides.");
+          if (!r.ok) throw new Error(data?.error?.message || tr("Identifiants invalides.", "Invalid credentials."));
+          setPassword("");
+          setShowPassword(false);
           await loadSession();
           pushToast(tr("Connexion réussie", "Signed in"), "success");
         }
       } else {
         if (mode === "signup") {
           const res = await apiClient.signup(
-            email,
+            cleanEmail,
             password,
             displayName.trim(),
             Number(birthYear) || 2000
@@ -137,7 +184,7 @@ export default function LandingPage() {
           setUser(res.user);
           pushToast(tr("Compte créé et connecté", "Account created and signed in"), "success");
         } else {
-          const res = await apiClient.login(email, password);
+          const res = await apiClient.login(cleanEmail, password);
           setStoredToken(res.access_token);
           setUser(res.user);
           pushToast(tr("Connexion réussie", "Signed in"), "success");
@@ -335,183 +382,288 @@ export default function LandingPage() {
         {!checking && !user ? (
           <section
             id="auth-panel"
-            className="rounded-3xl border-2 border-slate-900 dark:border-teal-500/40 bg-white p-6 sm:p-8 shadow-[6px_6px_0_#0f766e] grid lg:grid-cols-2 gap-8 items-center"
+            className="rounded-3xl overflow-hidden border-2 border-slate-900 dark:border-teal-500/40 bg-white dark:bg-[#111827] shadow-[8px_8px_0_#0f766e] grid lg:grid-cols-12"
           >
-            <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 text-[#0f766e] text-xs font-bold border border-teal-200">
-                <Lock className="w-3.5 h-3.5" />
-                {authEnabled
-                  ? tr("Authentification Supabase active", "Supabase Authentication Active")
-                  : tr("Authentification Compte Personnel", "Personal Account Authentication")}
+            {/* LEFT OBSIDIAN EDITORIAL PANEL */}
+            <div className="lg:col-span-5 relative overflow-hidden bg-[#0f1722] text-white p-7 sm:p-10 flex flex-col justify-between gap-8 border-b-2 lg:border-b-0 lg:border-r-2 border-slate-900 dark:border-slate-800">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-teal-500/20 blur-3xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-24 -left-16 w-56 h-56 rounded-full bg-[#c7f241]/10 blur-3xl"
+              />
+
+              <div className="relative space-y-5">
+                <div className="flex items-center gap-3">
+                  <BrandLogo size={40} />
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#c7f241]">
+                    PrivacyGuard
+                  </span>
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight m-0">
+                  {tr(
+                    "Connectez-vous pour accéder à votre espace personnel de sécurité",
+                    "Sign in to unlock your personal security toolkit"
+                  )}
+                </h2>
+
+                <p className="text-sm text-slate-300 leading-relaxed m-0">
+                  {tr(
+                    "Vos recherches Self-Search, vos lettres RGPD, vos signalements, vos analyses anti-fraude et votre progression Tuteur sont strictement rattachés à votre compte personnel.",
+                    "Your self-searches, GDPR letters, fraud reports, and Tutor progress belong strictly to your personal account."
+                  )}
+                </p>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
-                {tr(
-                  "Connectez-vous pour accéder aux 4 espaces PrivacyGuard",
-                  "Sign in to unlock all 4 PrivacyGuard workspaces"
-                )}
-              </h2>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {tr(
-                  "Vos recherches Self-Search, vos lettres RGPD, vos signalements, vos analyses anti-fraude et votre progression Tuteur sont strictement rattachés à votre compte personnel.",
-                  "Your self-searches, GDPR letters, fraud reports, and Tutor progress belong strictly to your personal account."
-                )}
-              </p>
+
+              <div className="relative pt-5 border-t border-slate-800/90 flex items-center justify-between gap-3">
+                <div className="inline-flex items-center gap-2.5 text-xs text-teal-300 font-semibold">
+                  <span className="w-8 h-8 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4 text-[#c7f241]" />
+                  </span>
+                  <span>{tr("Espace chiffré & strictement personnel", "Private, account-bound workspace")}</span>
+                </div>
+                <span className="w-2.5 h-2.5 rounded-full bg-[#c7f241] pg-pulse-dot shrink-0" />
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 sm:p-6 space-y-4">
-              <div className="flex gap-1.5 bg-slate-200/80 p-1 rounded-xl w-fit">
-                <button
-                  type="button"
-                  onClick={() => { setMode("login"); setAuthErr(""); setAuthMsg(""); }}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${mode === "login" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                >
-                  {tr("Connexion", "Sign in")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setMode("signup"); setAuthErr(""); setAuthMsg(""); }}
-                  className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${mode === "signup" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                >
-                  {tr("Créer un compte", "Create account")}
-                </button>
-                {authEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => { setMode("verify-email"); setAuthErr(""); setAuthMsg(""); }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${mode === "verify-email" ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+            {/* RIGHT AUTH FORM PANEL */}
+            <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+              <div className="w-full max-w-md mx-auto space-y-5">
+                {(mode === "login" || mode === "signup") && (
+                  <div className="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
+                    <button
+                      type="button"
+                      onClick={() => switchMode("login")}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                        mode === "login"
+                          ? "bg-[#0f1722] dark:bg-teal-500 text-white dark:text-slate-950 shadow-sm"
+                          : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
                       }`}
-                  >
-                    {tr("Code email", "Email code")}
-                  </button>
+                    >
+                      {tr("Connexion", "Sign in")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => switchMode("signup")}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                        mode === "signup"
+                          ? "bg-[#0f1722] dark:bg-teal-500 text-white dark:text-slate-950 shadow-sm"
+                          : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                      }`}
+                    >
+                      {tr("Créer un compte", "Create account")}
+                    </button>
+                  </div>
                 )}
-              </div>
 
-              <form onSubmit={handleAuthSubmit} className="space-y-3">
-                {!authEnabled && mode === "signup" && (
-                  <div className="grid sm:grid-cols-2 gap-3">
+                {(mode === "recover" || mode === "reset-password") && (
+                  <div className="space-y-1">
+                    <h3 className="text-lg font-extrabold text-slate-900 m-0">
+                      {mode === "recover"
+                        ? tr("Récupérer votre compte", "Recover your account")
+                        : tr("Nouveau mot de passe", "Set a new password")}
+                    </h3>
+                    <p className="text-xs text-slate-600 m-0">
+                      {mode === "recover"
+                        ? tr("Nous allons vous envoyer un code de récupération par email.", "We’ll send a recovery code to the email on your account.")
+                        : tr("Saisissez le code reçu et choisissez un nouveau mot de passe.", "Enter your recovery code and choose a new password.")}
+                    </p>
+                  </div>
+                )}
+
+                {authEnabled && googleEnabled && (mode === "login" || mode === "signup") && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setAuthErr("");
+                        setAuthMsg("");
+                        setBusy(true);
+                        try {
+                          const r = await fetch("/api/auth/google/start", { method: "POST", credentials: "include" });
+                          const data = await r.json().catch(() => ({}));
+                          if (!r.ok || !data?.url) {
+                            throw new Error(data?.error?.message || tr("Connexion Google indisponible.", "Google sign-in unavailable."));
+                          }
+                          window.location.assign(data.url);
+                        } catch (err) {
+                          setAuthErr(err instanceof Error ? err.message : tr("Connexion Google indisponible.", "Google sign-in unavailable."));
+                          setBusy(false);
+                        }
+                      }}
+                      className="w-full py-2.5 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-900 dark:hover:border-teal-400 hover:shadow-sm text-slate-900 dark:text-slate-100 text-xs font-bold cursor-pointer transition-all inline-flex items-center justify-center gap-2.5"
+                    >
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                        <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.08.72-2.46 1.15-4.23 1.15-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.03 21.14 7.19 24 12 24Z" />
+                        <path fill="#FBBC05" d="M5.02 14c-.25-.72-.39-1.49-.39-2.29s.14-1.57.39-2.29V6.28H1.01C.37 7.55 0 8.99 0 11.71s.37 4.16 1.01 5.43L5.02 14Z" />
+                        <path fill="#EA4335" d="M12 4.58c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.12 15.29 0 12 0 7.19 0 3.03 2.86 1.01 7.14l4.01 3.14C6 6.77 8.75 4.58 12 4.58Z" />
+                      </svg>
+                      {tr("Continuer avec Google", "Sign in with Google")}
+                    </button>
+                    <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <span className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
+                      <span>{tr("ou par email", "or use email")}</span>
+                      <span className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
+                    </div>
+                  </>
+                )}
+
+                <form onSubmit={handleAuthSubmit} className="space-y-4">
+                  {!authEnabled && mode === "signup" && (
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {tr("Nom complet", "Full name")}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                          placeholder={tr("Ex: Tasnime Benboubaker", "e.g. Tasnime Benboubaker")}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:border-[#0f766e] focus:ring-4 focus:ring-teal-500/15 transition-all"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          {tr("Année de naissance", "Birth year")}
+                        </label>
+                        <input
+                          type="number"
+                          min={1920}
+                          max={2026}
+                          value={birthYear}
+                          onChange={(e) => setBirthYear(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:border-[#0f766e] focus:ring-4 focus:ring-teal-500/15 transition-all"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      {tr("Adresse email", "Email address")}
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="vous@exemple.com"
+                        className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:border-[#0f766e] focus:ring-4 focus:ring-teal-500/15 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  {mode === "reset-password" && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        {tr("Nom complet", "Full name")}
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        {tr("Code de récupération", "Recovery code")}
                       </label>
                       <input
                         type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
                         required
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder={tr("Ex: Tasnime Benboubaker", "e.g. Tasnime Benboubaker")}
-                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                        value={code}
+                        onChange={(e) => setCode(e.target.value)}
+                        placeholder="123456"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono focus:outline-none focus:border-[#0f766e] focus:ring-4 focus:ring-teal-500/15 transition-all"
                       />
                     </div>
+                  )}
+
+                  {mode !== "recover" && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        {tr("Année de naissance", "Birth year")}
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        {mode === "reset-password"
+                          ? tr("Nouveau mot de passe", "New password")
+                          : tr("Mot de passe", "Password")}
                       </label>
-                      <input
-                        type="number"
-                        min={1920}
-                        max={2026}
-                        value={birthYear}
-                        onChange={(e) => setBirthYear(e.target.value)}
-                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm"
-                      />
+                      <div className="relative">
+                        <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          autoComplete={mode === "login" ? "current-password" : "new-password"}
+                          required
+                          minLength={8}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full pl-10 pr-20 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:border-[#0f766e] focus:ring-4 focus:ring-teal-500/15 transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-md text-[11px] font-bold text-[#0f766e] hover:bg-teal-50 dark:hover:bg-teal-950 cursor-pointer transition-colors"
+                        >
+                          {showPassword ? tr("Masquer", "Hide") : tr("Afficher", "Show")}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="vous@exemple.com"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm"
-                  />
-                </div>
+                  {authErr && (
+                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+                      {authErr}
+                    </div>
+                  )}
+                  {authMsg && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+                      {authMsg}
+                    </div>
+                  )}
 
-                {mode !== "verify-email" && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {tr("Mot de passe (8 caractères min.)", "Password (min 8 chars)")}
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      minLength={8}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm"
-                    />
-                  </div>
-                )}
-
-                {mode === "verify-email" && (
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {tr("Code reçu par email", "Email verification code")}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                      placeholder="123456"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono"
-                    />
-                  </div>
-                )}
-
-                {authErr && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
-                    {authErr}
-                  </div>
-                )}
-                {authMsg && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
-                    {authMsg}
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full py-2.5 rounded-xl bg-[#0f766e] dark:bg-teal-500 hover:bg-teal-800 dark:hover:bg-teal-400 disabled:opacity-60 text-white dark:text-slate-950 text-sm font-bold border-2 border-slate-900 shadow-[3px_3px_0_#0f1722] cursor-pointer transition-all"
-                >
-                  {busy
-                    ? tr("Traitement...", "Processing...")
-                    : mode === "signup"
-                      ? tr("Créer mon compte et continuer", "Create account & continue")
-                      : mode === "verify-email"
-                        ? tr("Valider le code email", "Verify email code")
-                        : tr("Se connecter", "Sign in")}
-                </button>
-                {authEnabled && googleEnabled && (
                   <button
-                    type="button"
+                    type="submit"
                     disabled={busy}
-                    onClick={async () => {
-                      setAuthErr("");
-                      setBusy(true);
-                      try {
-                        const r = await fetch("/api/auth/google/start", { method: "POST", credentials: "include" });
-                        const data = await r.json().catch(() => ({}));
-                        if (!r.ok || !data?.url) throw new Error(data?.error?.message || tr("Connexion Google indisponible.", "Google sign-in unavailable."));
-                        window.location.assign(data.url);
-                      } catch (err) {
-                        setAuthErr(err instanceof Error ? err.message : tr("Connexion Google indisponible.", "Google sign-in unavailable."));
-                        setBusy(false);
-                      }
-                    }}
-                    className="w-full py-2.5 rounded-xl border-2 border-slate-300 bg-white hover:border-slate-900 text-slate-900 text-xs font-bold cursor-pointer transition-all"
+                    className="w-full py-3 px-4 rounded-xl bg-[#0f766e] dark:bg-teal-500 hover:bg-teal-800 dark:hover:bg-teal-400 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-60 text-white dark:text-slate-950 text-sm font-bold border-2 border-slate-900 shadow-[3px_3px_0_#0f1722] cursor-pointer transition-all inline-flex items-center justify-center gap-2"
                   >
-                    {tr("Continuer avec Google", "Continue with Google")}
+                    <span>
+                      {busy
+                        ? tr("Traitement...", "Processing...")
+                        : mode === "signup"
+                          ? tr("Créer mon compte", "Create account")
+                          : mode === "recover"
+                            ? tr("Envoyer le code", "Send recovery code")
+                            : mode === "reset-password"
+                              ? tr("Mettre à jour le mot de passe", "Set new password")
+                              : tr("Se connecter", "Sign in")}
+                    </span>
+                    {!busy && <ArrowRight className="w-4 h-4" />}
                   </button>
-                )}
-              </form>
+
+                  {authEnabled && (
+                    <div className="flex items-center justify-between pt-1 text-xs">
+                      {mode === "login" ? (
+                        <button
+                          type="button"
+                          onClick={() => switchMode("recover")}
+                          className="font-semibold text-[#0f766e] hover:underline cursor-pointer"
+                        >
+                          {tr("Mot de passe oublié ?", "Forgot password?")}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => switchMode("login")}
+                          className="font-semibold text-[#0f766e] hover:underline cursor-pointer"
+                        >
+                          {tr("Retour à la connexion", "Back to sign in")}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </form>
+              </div>
             </div>
           </section>
         ) : user ? (

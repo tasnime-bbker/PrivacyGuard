@@ -51,37 +51,38 @@ export function AppShell({
     let active = true;
     async function loadAuth() {
       try {
-        // 1. Try unified C/Supabase /api/v1/auth/me (reads Bearer or pg_access cookie)
-        const me = await apiClient.me();
-        if (active) setUser(me);
-        return;
-      } catch {
-        // Ignore if not signed into v1 yet; check platform /api/auth/status too
-        if (getStoredToken()) {
-          setStoredToken(null);
-        }
-      }
-      try {
-        const res = await fetch("/api/auth/status", { credentials: "include" });
-        if (res.ok) {
-          const st = await res.json();
-          if (st.enabled && st.signed_in && active) {
-            setUser({
-              id: st.email || "authenticated",
-              email: st.email || "",
-              display_name: (st.email || "User").split("@")[0],
-              role: st.role || "user",
-              locale: locale,
-              age_verified: Boolean(st.age_verified),
-            });
+        try {
+          // 1. Try unified C/Supabase /api/v1/auth/me (reads Bearer or pg_access cookie)
+          const me = await apiClient.me();
+          if (active) setUser(me);
+          return;
+        } catch {
+          // Ignore if not signed into v1 yet; check platform /api/auth/status too
+          if (getStoredToken()) {
+            setStoredToken(null);
           }
         }
-      } catch {
-        // ignore network errors during initial probe
+        try {
+          const res = await fetch("/api/auth/status", { credentials: "include" });
+          if (res.ok) {
+            const st = await res.json();
+            if (st.enabled && st.signed_in && active) {
+              setUser({
+                id: st.email || "authenticated",
+                email: st.email || "",
+                display_name: (st.email || "User").split("@")[0],
+                role: st.role || "user",
+                locale: locale,
+                age_verified: Boolean(st.age_verified),
+              });
+            }
+          }
+        } catch {
+          // ignore network errors during initial probe
+        }
       } finally {
         if (active) setCheckingAuth(false);
       }
-      if (active) setCheckingAuth(false);
     }
     void loadAuth();
     return () => {
@@ -96,7 +97,11 @@ export function AppShell({
       apiClient.logout(),
       fetch("/api/auth/logout", { method: "POST", credentials: "include" }),
     ]);
-    router.push("/");
+    if (pathname === "/") {
+      window.location.reload();
+    } else {
+      router.push("/");
+    }
   };
 
   const inSelfSearch = SELF_SEARCH_ROUTES.some((p) => pathname.startsWith(p));
@@ -217,10 +222,10 @@ export function AppShell({
                   type="button"
                   onClick={handleLogout}
                   title={tr("Déconnexion", "Sign out")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-900 bg-white hover:bg-slate-900 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-slate-900 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-600 hover:border-rose-600 hover:text-white text-slate-900 dark:text-slate-100 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">{tr("Déconnexion", "Sign out")}</span>
+                  <span>{tr("Déconnexion", "Sign out")}</span>
                 </button>
               </div>
             ) : !checkingAuth ? (

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button, Field, Input, MessageBar } from "@fluentui/react-components";
-import { UserCheck, ShieldCheck, Trash2, Save, Plus, X, ArrowRight } from "lucide-react";
+import { UserCheck, ShieldCheck, Trash2, Save, Plus, X, ArrowRight, LogOut } from "lucide-react";
 import { AppShell } from "../../components/AppShell";
 import { apiClient, setStoredToken, type UserProfile } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
@@ -20,7 +20,7 @@ type AccountStatus = {
 };
 type Scan = { id: string; created_at: string; expires_at: string; archive_state: string };
 type ScanJobs = { jobs: { id: string; state: string; interval_seconds: number }[]; history: { scan_id: string; finished: number; changed: number }[] };
-type Mode = "login" | "signup" | "verify-email" | "recover" | "reset-password";
+type Mode = "login" | "signup" | "recover" | "reset-password";
 
 async function supabaseAuthCall<T>(route: string, body?: Record<string, string>): Promise<T> {
   const response = await fetch(`/api/auth/${route}`, {
@@ -48,6 +48,7 @@ export default function AccountPage() {
   const [signupName, setSignupName] = useState("");
   const [signupBirthYear, setSignupBirthYear] = useState("2000");
   const [code, setCode] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [factor, setFactor] = useState<{ id: string; uri?: string }>();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -113,13 +114,20 @@ export default function AccountPage() {
   useEffect(() => {
     void loadAccount();
     if (typeof window !== "undefined") {
-      const sp = new URLSearchParams(window.location.search);
-      if (sp.get("google") === "failed") {
-        setError(tr("La connexion avec Google n'a pas abouti.", "Google sign-in could not be completed."));
-      } else if (sp.get("confirmation") === "failed") {
-        setError(tr("La confirmation de votre adresse email a expiré.", "Email confirmation link expired or invalid."));
-      } else if (sp.get("confirmation") === "signin") {
-        setMessage(tr("Email confirmé ! Connectez-vous pour continuer.", "Email confirmed! Sign in to continue."));
+      const url = new URL(window.location.href);
+      const confirmation = url.searchParams.get("confirmation");
+      if (confirmation === "signin") {
+        setMessage(tr("Email confirmé ! Connectez-vous avec votre email et mot de passe.", "Email confirmed! Sign in with your email and password."));
+      } else if (confirmation === "failed") {
+        setError(tr("Ce lien de confirmation a expiré ou n'a pas pu aboutir.", "This confirmation link could not be completed. If your email is already confirmed, sign in."));
+      }
+      if (url.searchParams.get("google") === "failed") {
+        setError(tr("La connexion avec Google n'a pas abouti.", "Google sign-in could not finish. Try again."));
+        url.searchParams.delete("google");
+      }
+      if (url.searchParams.has("confirmation")) url.searchParams.delete("confirmation");
+      if (url.href !== window.location.href) {
+        window.history.replaceState(window.history.state, "", url);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -213,7 +221,17 @@ export default function AccountPage() {
 
   const isAuthenticated = Boolean(profile || account.signed_in);
   const hasPassword = mode === "login" || mode === "signup" || mode === "reset-password";
-  const hasCode = mode === "verify-email" || mode === "reset-password";
+  const hasCode = mode === "reset-password";
+  const isEntryMode = mode === "login" || mode === "signup";
+
+  const changeMode = (nextMode: Mode) => {
+    setMode(nextMode);
+    setPassword("");
+    setShowPassword(false);
+    setCode("");
+    setError("");
+    setMessage("");
+  };
 
   return (
     <AppShell>
@@ -238,40 +256,119 @@ export default function AccountPage() {
 
         {!isAuthenticated ? (
           <section className="max-w-lg rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-6 shadow-[5px_5px_0_#0f766e] space-y-4">
-            <h2 className="text-lg font-extrabold text-slate-900">
-              {tr("Connexion ou création de compte", "Sign in or create an account")}
-            </h2>
+            {isEntryMode ? (
+              <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => changeMode("login")}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    mode === "login" ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {tr("Connexion", "Sign in")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => changeMode("signup")}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    mode === "signup" ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {tr("Créer un compte", "Create account")}
+                </button>
+              </div>
+            ) : null}
+
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900 m-0">
+                {mode === "signup"
+                  ? tr("Créer votre compte", "Create your account")
+                  : mode === "recover"
+                  ? tr("Récupérer votre compte", "Recover your account")
+                  : mode === "reset-password"
+                  ? tr("Définir un nouveau mot de passe", "Set a new password")
+                  : tr("Connexion à PrivacyGuard", "Sign in to PrivacyGuard")}
+              </h2>
+              {mode === "signup" && account.enabled && (
+                <p className="text-xs text-slate-600 mt-1 mb-0">
+                  {tr("Nous enverrons un lien de confirmation à votre adresse email.", "We’ll send a confirmation link to your email.")}
+                </p>
+              )}
+              {mode === "recover" && (
+                <p className="text-xs text-slate-600 mt-1 mb-0">
+                  {tr("Nous enverrons un code de récupération à l'adresse email de votre compte.", "We’ll send a recovery code to the email on your account.")}
+                </p>
+              )}
+              {mode === "reset-password" && (
+                <p className="text-xs text-slate-600 mt-1 mb-0">
+                  {tr("Saisissez votre code de récupération et choisissez un nouveau mot de passe.", "Enter your recovery code and choose a new password.")}
+                </p>
+              )}
+            </div>
+
+            {account.enabled && googleEnabled && isEntryMode && (
+              <>
+                <Button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void perform(async () => {
+                      const res = await supabaseAuthCall<{ url: string }>("google/start", {});
+                      if (res?.url) window.location.assign(res.url);
+                    })
+                  }
+                >
+                  {tr("Continuer avec Google", "Sign in with Google")}
+                </Button>
+                <div className="flex items-center gap-3 text-[11px] font-medium text-slate-500">
+                  <span className="flex-1 h-px bg-slate-200" />
+                  <span>{tr("ou par email", "or use email")}</span>
+                  <span className="flex-1 h-px bg-slate-200" />
+                </div>
+              </>
+            )}
+
             <form
               onSubmit={(event) => {
                 event.preventDefault();
                 void perform(async () => {
+                  const cleanEmail = email.trim();
                   if (account.enabled) {
-                    await supabaseAuthCall(mode, {
-                      email,
+                    const res = await supabaseAuthCall<{ verification_required?: boolean }>(mode, {
+                      email: cleanEmail,
                       ...(hasPassword && { password }),
                       ...(hasCode && { code }),
                     });
-                    setPassword("");
-                    setCode("");
                     if (mode === "signup") {
-                      setMode("verify-email");
-                      setMessage(tr("Vérifiez votre email pour le code de confirmation.", "Check your email for the verification code."));
+                      changeMode("login");
+                      if (res?.verification_required === false) {
+                        await loadAccount();
+                      } else {
+                        setMessage(
+                          tr(
+                            "Vérifiez votre boîte mail et ouvrez le lien de confirmation pour finaliser l'inscription.",
+                            "Check your email and open the confirmation link to finish signing up."
+                          )
+                        );
+                      }
                     } else if (mode === "recover") {
-                      setMode("reset-password");
-                      setMessage(tr("Vérifiez votre email pour le code de récupération.", "Check your email for the recovery code."));
+                      changeMode("reset-password");
+                      setMessage(tr("Un code de récupération a été envoyé par email.", "Recovery code sent to your email."));
                     } else if (mode === "reset-password") {
-                      setMode("login");
-                      setMessage(tr("Mot de passe mis à jour.", "Your password was updated."));
+                      changeMode("login");
+                      setMessage(tr("Mot de passe mis à jour. Connectez-vous avec votre nouveau mot de passe.", "Your password was updated. Sign in with your new password."));
                     } else {
+                      setPassword("");
+                      setShowPassword(false);
                       await loadAccount();
                     }
                   } else {
                     if (mode === "signup") {
-                      const res = await apiClient.signup(email, password, signupName, Number(signupBirthYear) || 2000);
+                      const res = await apiClient.signup(cleanEmail, password, signupName, Number(signupBirthYear) || 2000);
                       setStoredToken(res.access_token);
                       await loadAccount();
                     } else {
-                      const res = await apiClient.login(email, password);
+                      const res = await apiClient.login(cleanEmail, password);
                       setStoredToken(res.access_token);
                       await loadAccount();
                     }
@@ -290,63 +387,64 @@ export default function AccountPage() {
                   </Field>
                 </div>
               )}
-              <Field label="Email">
+              <Field label={tr("Adresse email", "Email address")}>
                 <Input type="email" autoComplete="email" required value={email} onChange={(_, data) => setEmail(data.value)} />
               </Field>
+              {hasCode && (
+                <Field label={tr("Code de récupération", "Recovery code")}>
+                  <Input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(_, data) => setCode(data.value)} />
+                </Field>
+              )}
               {hasPassword && (
-                <Field label={tr("Mot de passe", "Password")}>
+                <Field label={mode === "reset-password" ? tr("Nouveau mot de passe", "New password") : tr("Mot de passe", "Password")}>
                   <Input
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     autoComplete={mode === "login" ? "current-password" : "new-password"}
                     required
                     value={password}
                     onChange={(_, data) => setPassword(data.value)}
+                    contentAfter={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="text-xs font-bold text-[#0f766e] hover:underline cursor-pointer bg-transparent border-0"
+                      >
+                        {showPassword ? tr("Masquer", "Hide") : tr("Afficher", "Show")}
+                      </button>
+                    }
                   />
                 </Field>
               )}
-              {hasCode && (
-                <Field label={tr("Code email", "Email code")}>
-                  <Input inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(_, data) => setCode(data.value)} />
-                </Field>
-              )}
 
-              <div className="flex flex-wrap gap-2 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Button appearance="primary" type="submit" disabled={busy}>
                   {mode === "signup"
                     ? tr("Créer un compte", "Create account")
-                    : mode === "verify-email"
-                    ? tr("Vérifier email", "Verify email")
                     : mode === "recover"
-                    ? tr("Envoyer code", "Send code")
+                    ? tr("Envoyer le code", "Send recovery code")
                     : mode === "reset-password"
-                    ? tr("Valider nouveau mot de passe", "Set new password")
+                    ? tr("Mettre à jour", "Set new password")
                     : tr("Se connecter", "Sign in")}
                 </Button>
-                {mode !== "login" && <Button onClick={() => setMode("login")}>{tr("Connexion", "Sign in")}</Button>}
-                {mode === "login" && <Button onClick={() => setMode("signup")}>{tr("Créer un compte", "Create account")}</Button>}
                 {account.enabled && mode === "login" && (
-                  <>
-                    <Button onClick={() => setMode("verify-email")}>{tr("Code email", "Verify code")}</Button>
-                    <Button onClick={() => setMode("recover")}>{tr("Mot de passe oublié", "Forgot password")}</Button>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() => changeMode("recover")}
+                    className="text-xs font-semibold text-[#0f766e] hover:underline cursor-pointer bg-transparent border-0"
+                  >
+                    {tr("Mot de passe oublié ?", "Forgot password?")}
+                  </button>
+                )}
+                {(mode === "recover" || mode === "reset-password") && (
+                  <button
+                    type="button"
+                    onClick={() => changeMode("login")}
+                    className="text-xs font-semibold text-[#0f766e] hover:underline cursor-pointer bg-transparent border-0"
+                  >
+                    {tr("Retour à la connexion", "Back to sign in")}
+                  </button>
                 )}
               </div>
-              {account.enabled && googleEnabled && (
-                <div className="pt-2 border-t border-slate-200">
-                  <Button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void perform(async () => {
-                        const res = await supabaseAuthCall<{ url: string }>("google/start", {});
-                        if (res?.url) window.location.assign(res.url);
-                      })
-                    }
-                  >
-                    {tr("Continuer avec Google", "Continue with Google")}
-                  </Button>
-                </div>
-              )}
             </form>
           </section>
         ) : (
@@ -626,6 +724,21 @@ export default function AccountPage() {
                       <ArrowRight className="w-3.5 h-3.5" />
                     </a>
                   )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setStoredToken(null);
+                      await Promise.allSettled([
+                        apiClient.logout(),
+                        fetch("/api/auth/logout", { method: "POST", credentials: "include" }),
+                      ]);
+                      window.location.assign("/");
+                    }}
+                    className="inline-flex items-center justify-between px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-600 hover:border-rose-600 hover:text-white text-xs font-bold text-slate-800 dark:text-slate-100 transition-colors cursor-pointer"
+                  >
+                    <span>{tr("Se déconnecter", "Sign out")}</span>
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
 
