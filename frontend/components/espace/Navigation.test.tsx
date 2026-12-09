@@ -19,7 +19,7 @@ describe("NavigationEspace", () => {
     expect(liens.map((l) => l.textContent)).toEqual(PAGES_ESPACE.map((p) => p.titre));
     expect(liens.map((l) => l.getAttribute("href"))).toEqual(PAGES_ESPACE.map((p) => p.href));
     expect(PAGES_ESPACE.map((p) => p.href)).toEqual([
-      "/espace/tableau-de-bord", "/espace/donnees", "/espace/escroc", "/espace/risque", "/espace/actions",
+      "/espace/tableau-de-bord", "/espace/donnees", "/espace/escroc", "/espace/tableau", "/espace/risque", "/espace/actions",
       "/espace/entrainement", "/espace/verifier", "/espace/qualite",
     ]);
   });

@@ -8,6 +8,7 @@ export const PAGES_ESPACE = [
   { href: "/espace/tableau-de-bord", titre: "Tableau de bord" },
   { href: "/espace/donnees", titre: "Mes données exposées" },
   { href: "/espace/escroc", titre: "Ce qu'un escroc sait" },
+  { href: "/espace/tableau", titre: "Tableau d'exposition" },
   { href: "/espace/risque", titre: "Mon risque" },
   { href: "/espace/actions", titre: "Plan d'action" },
   { href: "/espace/entrainement", titre: "Entraînement anti-arnaque" },

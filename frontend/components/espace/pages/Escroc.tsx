@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { fiche as chargerFiche, sessionCourante } from "../../../src/api/analyse";
 import type { Fiche, ScenarioAttaque } from "../../../src/api/analyseTypes";
@@ -8,17 +9,10 @@ import { EnTetePage } from "../EnTete";
 import { Requete, useRequete } from "../Etats";
 import { GrapheFiche } from "../GrapheFiche";
 import { Jeton } from "../Jeton";
+import { PROTECTION } from "../liege/conseils";
 import styles from "../espace.module.css";
 import { pluriel } from "../format";
 import { libelle } from "../libelles";
-
-/** Conseils fixes, par scénario : ce que la personne peut faire elle-même. */
-const PROTECTION: Record<ScenarioAttaque, string> = {
-  usurpation_identite: "Rendez vos profils privés et signalez tout faux compte à votre nom.",
-  hameconnage_cible: "Méfiez-vous des messages qui vous connaissent trop bien et entraînez-vous à les repérer.",
-  reinitialisation_compte: "Utilisez un mot de passe différent par compte et activez la double authentification.",
-  harcelement: "Limitez ce qui est public, bloquez et signalez les comptes qui vous importunent.",
-};
 
 function ficheVide(f: Fiche): boolean {
   return f.jetons.length + f.attributsSansJeton.length + f.centresInteret.length + f.services.length
@@ -92,6 +86,11 @@ function ContenuFiche({ fiche: f }: { fiche: Fiche }) {
         <Carte titre="Carte des liens">
           <GrapheFiche fiche={f} />
           <p className={styles.legende}>Au centre : vous. Autour : ce qui est visible, et d'où ça vient.</p>
+          <p className={styles.ligneBoutons}>
+            <Link className={styles.bouton} data-variante="primary" href="/espace/tableau">
+              Ouvrir le tableau d'exposition complet
+            </Link>
+          </p>
         </Carte>
       </div>
       <Carte titre="Ce qu'un attaquant pourrait faire">
