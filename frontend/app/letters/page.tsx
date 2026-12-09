@@ -269,11 +269,12 @@ function LettersPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
-            <FileText className="w-6 h-6 text-indigo-600" />
+          <p className="landing-kicker">{tr("SELF-SEARCH / ACTIONS LÉGALES RGPD", "SELF-SEARCH / GDPR LEGAL ACTIONS")}</p>
+          <h1 className="check-title flex items-center gap-2.5">
+            <FileText className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
             {tr("Lettres RGPD / Loi 2004-63 & Suivi des Délais", "GDPR / Law 2004-63 Letters & Deadline Tracker")}
-          </h2>
-          <p className="text-sm text-slate-600 mt-1">
+          </h1>
+          <p className="check-intro !mb-0">
             {tr(
               "De l'exposition confirmée à la demande légale prête à envoyer au DPO, avec délai de traitement de 30 jours.",
               "From a confirmed finding to a ready-to-send legal request to the DPO, tracked over a 30-day response deadline."

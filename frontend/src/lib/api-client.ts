@@ -20,7 +20,11 @@ export async function apiFetch<T = unknown>(path: string, options: RequestInit =
   }
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    credentials: "include",
+    headers,
+  });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err?.error?.message || err?.detail || `HTTP ${res.status}`);
@@ -36,7 +40,15 @@ export interface UserProfile {
   display_name: string;
   role: string;
   locale: string;
+  birth_year?: number | null;
   age_verified: boolean;
+  aliases?: string[];
+  phone?: string;
+  city?: string;
+  employer?: string;
+  school?: string;
+  secondary_emails?: string[];
+  social_handles?: string[];
 }
 
 export interface FixtureFinding {
@@ -172,17 +184,23 @@ export interface TutorCatalogue {
 }
 
 export const apiClient = {
-  demoLogin: () => apiFetch<{ access_token: string; user: UserProfile }>("/api/v1/auth/demo-login", { method: "POST" }),
   login: (email: string, password: string) =>
     apiFetch<{ access_token: string; user: UserProfile }>("/api/v1/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
-  signup: (email: string, password: string, birth_year = 2000) =>
+  signup: (email: string, password: string, display_name = "", birth_year = 2000) =>
     apiFetch<{ access_token: string; user: UserProfile }>("/api/v1/auth/signup", {
       method: "POST",
-      body: JSON.stringify({ email, password, birth_year }),
+      body: JSON.stringify({ email, password, display_name, birth_year }),
     }),
+  logout: () => apiFetch<{ signed_in: boolean }>("/api/v1/auth/logout", { method: "POST" }),
   me: () => apiFetch<UserProfile>("/api/v1/auth/me"),
+  updateMe: (payload: Partial<UserProfile>) =>
+    apiFetch<UserProfile>("/api/v1/auth/me", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  deleteAccount: () => apiFetch<{ deleted: boolean }>("/api/v1/auth/me", { method: "DELETE" }),
   health: () => apiFetch<{ status: string; database_backend: string; supabase_configured: boolean }>("/api/v1/health"),
 };

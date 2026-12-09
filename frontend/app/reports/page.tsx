@@ -108,11 +108,12 @@ function ReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
-            <FolderLock className="w-6 h-6 text-indigo-600" />
+          <p className="landing-kicker">{tr("SELF-SEARCH / SIGNALEMENTS & PREUVES", "SELF-SEARCH / REPORTS & EVIDENCE")}</p>
+          <h1 className="check-title flex items-center gap-2.5">
+            <FolderLock className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
             {tr("Signalements, Escalade & Annuaire Officiel", "Reports, Escalation & Official Directory")}
-          </h2>
-          <p className="text-sm text-slate-600 mt-1">
+          </h1>
+          <p className="check-intro !mb-0">
             {tr(
               "Usurpation, contenu intime, harcèlement, fuite, fraude ou escalade après 30 jours • Rédigez puis envoyez par email ou portail officiel.",
               "Impersonation, intimate content, harassment, breach, fraud or post-30d escalation • Draft then send via email or official portal."

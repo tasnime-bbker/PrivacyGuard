@@ -397,11 +397,12 @@ function TutorPage() {
       {/* Compact Hero Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
-            <GraduationCap className="w-7 h-7 text-indigo-600" />
+          <p className="landing-kicker">{tr("TUTEUR VIE PRIVÉE / APPRENTISSAGE & QUIZ", "PRIVACY TUTOR / LEARNING & QUIZZES")}</p>
+          <h1 className="check-title flex items-center gap-2.5">
+            <GraduationCap className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
             {tr("Tuteur Vie Privée & Droits Numériques", "Privacy Tutor & Digital Rights")}
-          </h2>
-          <p className="text-sm text-slate-600 mt-1">
+          </h1>
+          <p className="check-intro !mb-0">
             {tr(
               "Apprenez à votre rythme par module, maîtrisez vos droits RGPD et posez vos questions à l'assistant.",
               "Learn module by module at your own pace, master your GDPR rights, and ask the assistant."

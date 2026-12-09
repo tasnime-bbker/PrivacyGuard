@@ -138,11 +138,12 @@ function FormsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
-            <ClipboardCheck className="w-6 h-6 text-indigo-600" />
+          <p className="landing-kicker">{tr("INSPECTEUR FRAUDE / FORMULAIRES RGPD", "FRAUD INSPECTOR / GDPR FORMS")}</p>
+          <h1 className="check-title flex items-center gap-2.5">
+            <ClipboardCheck className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
             {tr("Analyseur de Formulaires & Dark Patterns", "Form Analyzer & Dark Patterns")}
-          </h2>
-          <p className="text-sm text-slate-600 mt-1">
+          </h1>
+          <p className="check-intro !mb-0">
             {tr(
               "Repérez rapidement les champs excessifs et les pièges avant de valider un formulaire.",
               "Quickly spot excessive fields and UI traps before submitting a form."

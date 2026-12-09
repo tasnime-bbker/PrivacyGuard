@@ -326,7 +326,8 @@ def _extract_email_forensics(content: str, input_kind: str) -> tuple[dict[str, A
     dmarc = "fail" if "dmarc=fail" in auth_res else ("pass" if "dmarc=pass" in auth_res else "unknown")
 
     forensics = {
-        "has_headers": bool(from_hdr or reply_to_hdr or return_path_hdr or auth_res),
+        "has_headers": bool(from_hdr or reply_to_hdr or return_path_hdr or auth_res or subject_hdr),
+        "subject_header": subject_hdr,
         "from_header": from_hdr,
         "from_display": from_display,
         "from_email": from_email,
@@ -574,58 +575,100 @@ def analyze_fraud_hybrid(content: str, input_kind: str = "text", use_ai: bool = 
             channel_detected = "sms"
 
     signals: list[dict[str, Any]] = []
+    suspicious_parts: list[dict[str, str]] = []
+    attack_map: dict[str, dict[str, str]] = {}
     score = 0.0
+
+    def _add_attack(key: str, label: str, severity: str = "high") -> None:
+        order = {"critical": 3, "high": 2, "moderate": 1}
+        existing = attack_map.get(key)
+        if not existing or order.get(severity, 0) > order.get(existing["severity"], 0):
+            attack_map[key] = {"key": key, "label": label, "severity": severity}
+
+    def _add_part(zone: str, zone_label: str, excerpt: str, reason: str, attack_type: str, severity: str = "high") -> None:
+        if not excerpt.strip():
+            return
+        suspicious_parts.append({
+            "zone": zone,
+            "zone_label": zone_label,
+            "excerpt": excerpt.strip()[:220],
+            "reason": reason,
+            "attack_type": attack_type,
+            "severity": severity,
+        })
 
     # 1. URLs forensics
     extracted_urls, url_signals = _inspect_urls(analysis_text, html_links)
     for us in url_signals:
         score += us["points"]
         signals.append(us)
+    for u in extracted_urls:
+        if u["flags"]:
+            _add_attack("phishing", "Phishing / Lien trompeur", "critical" if u["risk_level"] == "critical" else "high")
+            _add_part(
+                "link",
+                "Lien suspect",
+                u["defanged"],
+                f"Signaux URL : {', '.join(u['flags'])}",
+                "phishing",
+                "critical" if u["risk_level"] == "critical" else "high",
+            )
 
-    # 2. Email header & HTML forensics
+    # 2. Email header, subject & HTML forensics
     if email_forensics:
+        subj = (email_forensics.get("subject_header") or "").strip()
+        subj_low = subj.lower()
+        if subj and any(w in subj_low for w in ("urgent", "suspendu", "bloqué", "otp", "facture", "amende", "virement", "action requise", "24h", "48h")):
+            _add_attack("phishing", "Phishing / Hameçonnage", "high")
+            _add_part(
+                "subject",
+                "Objet de l'e-mail",
+                subj,
+                "L'objet utilise un prétexte d'urgence ou d'alerte critique pour pousser à l'action.",
+                "phishing",
+                "high",
+            )
         if email_forensics.get("display_name_spoofing"):
             score += 30
-            signals.append({
-                "type": "header",
-                "detail": f"Usurpation du nom d'affichage ({email_forensics['from_display']}) avec un autre domaine ({email_forensics['from_domain']})",
-                "points": 30,
-            })
+            detail = f"Usurpation du nom d'affichage ({email_forensics['from_display']}) avec un autre domaine ({email_forensics['from_domain']})"
+            signals.append({"type": "header", "detail": detail, "points": 30})
+            _add_attack("usurpation", "Usurpation d'identité ou de marque", "critical")
+            _add_part("sender", "Adresse émetteur (From)", email_forensics.get("from_header", ""), detail, "usurpation", "critical")
         if email_forensics.get("reply_to_mismatch"):
             score += 20
-            signals.append({
-                "type": "header",
-                "detail": f"Adresse Reply-To différente de l'expéditeur ({email_forensics['reply_to']})",
-                "points": 20,
-            })
+            detail = f"Adresse Reply-To différente de l'expéditeur ({email_forensics['reply_to']})"
+            signals.append({"type": "header", "detail": detail, "points": 20})
+            _add_attack("usurpation", "Usurpation d'identité ou de marque", "high")
+            _add_part("sender", "Adresse de réponse (Reply-To)", email_forensics.get("reply_to", ""), detail, "usurpation", "high")
         if email_forensics.get("return_path_mismatch"):
             score += 12
-            signals.append({
-                "type": "header",
-                "detail": f"Return-Path différent du domaine expéditeur ({email_forensics['return_path']})",
-                "points": 12,
-            })
+            detail = f"Return-Path différent du domaine expéditeur ({email_forensics['return_path']})"
+            signals.append({"type": "header", "detail": detail, "points": 12})
+            _add_attack("usurpation", "Usurpation d'identité ou de marque", "moderate")
+            _add_part("sender", "En-tête Return-Path", email_forensics.get("return_path", ""), detail, "usurpation", "moderate")
         if email_forensics.get("spf") == "fail" or email_forensics.get("dmarc") == "fail" or email_forensics.get("dkim") == "fail":
             score += 25
-            signals.append({
-                "type": "header",
-                "detail": f"Échec d'authentification email (SPF={email_forensics['spf']}, DKIM={email_forensics['dkim']}, DMARC={email_forensics['dmarc']})",
-                "points": 25,
-            })
+            detail = f"Échec d'authentification email (SPF={email_forensics['spf']}, DKIM={email_forensics['dkim']}, DMARC={email_forensics['dmarc']})"
+            signals.append({"type": "header", "detail": detail, "points": 25})
+            _add_attack("usurpation", "Usurpation d'identité ou de marque", "critical")
+            _add_part(
+                "sender",
+                "Authentification expéditeur (SPF/DKIM/DMARC)",
+                f"SPF={email_forensics['spf']} | DKIM={email_forensics['dkim']} | DMARC={email_forensics['dmarc']}",
+                detail,
+                "usurpation",
+                "critical",
+            )
         for mismatch in email_forensics.get("mismatched_anchors", []):
             score += 25
-            signals.append({
-                "type": "html",
-                "detail": f"Lien HTML trompeur détecté : {mismatch}",
-                "points": 25,
-            })
+            signals.append({"type": "html", "detail": f"Lien HTML trompeur détecté : {mismatch}", "points": 25})
+            _add_attack("phishing", "Phishing / Lien trompeur", "critical")
+            _add_part("link", "Lien HTML masqué dans le corps", mismatch, "Le lien affiché ne correspond pas à la destination réelle.", "phishing", "critical")
         for att in email_forensics.get("dangerous_attachments", []):
             score += 30
-            signals.append({
-                "type": "attachment",
-                "detail": f"Pièce jointe potentiellement malveillante ({att})",
-                "points": 30,
-            })
+            signals.append({"type": "attachment", "detail": f"Pièce jointe potentiellement malveillante ({att})", "points": 30})
+            _add_attack("malware", "Pièce jointe ou exécutable à risque", "critical")
+            _add_part("attachment", "Pièce jointe", att, "Extension potentiellement exécutable ou piégée.", "malware", "critical")
 
     # 3. Phone / SMS numbers check
     raw_phones = re.findall(r"(?:\+\d{1,3}[\s.\-]?)?(?:\d[\s.\-]?){8,13}", analysis_text)
@@ -648,30 +691,56 @@ def analyze_fraud_hybrid(content: str, input_kind: str = "text", use_ai: bool = 
             })
         phone_numbers.append({"number": p.strip(), "flags": pflags})
 
+    def _find_excerpt(keywords: tuple[str, ...]) -> str:
+        for line in re.split(r"[\n.!?]+", analysis_text):
+            clean_line = line.strip()
+            if clean_line and any(kw in clean_line.lower() for kw in keywords):
+                return clean_line[:220]
+        return ""
+
     # 4. Linguistic & social engineering patterns
-    if any(w in lower for w in ("urgent", "24h", "48h", "suspendu", "bloqué", "immédiat", "dernier rappel", "désactivé", "عاجل")):
+    urgency_kws = ("urgent", "24h", "48h", "suspendu", "bloqué", "immédiat", "dernier rappel", "désactivé", "عاجل")
+    if any(w in lower for w in urgency_kws):
         score += 18
         signals.append({"type": "linguistic", "detail": "Pression d'urgence artificielle détectée (24h / suspension / blocage)", "points": 18})
+        _add_attack("phishing", "Phishing / Pression psychologique", "moderate")
+        _add_part("body", "Corps du message", _find_excerpt(urgency_kws), "Incitation à agir dans l'urgence sous menace de blocage.", "phishing", "moderate")
 
-    if any(w in lower for w in ("otp", "mot de passe", "password", "carte", "cvv", "iban", "rib", "pin", "tnd", "payer", "frais")):
+    cred_kws = ("otp", "mot de passe", "password", "carte", "cvv", "iban", "rib", "pin", "tnd", "payer", "frais")
+    if any(w in lower for w in cred_kws):
         score += 24
         signals.append({"type": "linguistic", "detail": "Sollicitation sensible : code OTP, identifiant, carte bancaire ou paiement", "points": 24})
+        _add_attack("fraude_financiere", "Fraude financière / Vol d'identifiants", "high")
+        _add_part("body", "Corps du message", _find_excerpt(cred_kws), "Demande directe de code OTP, carte bancaire, RIB ou paiement.", "fraude_financiere", "high")
 
-    if any(w in lower for w in ("cartes cadeaux", "carte cadeau", "ne m'appelez pas", "en réunion", "confidentiel", "nouveau rib")):
+    bec_kws = ("cartes cadeaux", "carte cadeau", "ne m'appelez pas", "en réunion", "confidentiel", "nouveau rib")
+    if any(w in lower for w in bec_kws):
         score += 28
         signals.append({"type": "social_engineering", "detail": "Schéma d'usurpation interne / fraude au président (urgence + contournement d'appel)", "points": 28})
+        _add_attack("usurpation", "Usurpation d'identité (Fraude au président)", "critical")
+        _add_attack("fraude_financiere", "Fraude financière / Virement", "critical")
+        _add_part("body", "Corps du message", _find_excerpt(bec_kws), "Demande confidentielle avec contournement de vérification vocale.", "usurpation", "critical")
 
-    if any(w in lower for w in ("d17", "flouci", "scanner ce qr", "qr code", "recevoir le paiement")) and any(w in lower for w in ("valider", "confirmer", "code", "lien", "qr")):
+    d17_kws = ("d17", "flouci", "scanner ce qr", "qr code", "recevoir le paiement")
+    if any(w in lower for w in d17_kws) and any(w in lower for w in ("valider", "confirmer", "code", "lien", "qr")):
         score += 26
         signals.append({"type": "payment_trap", "detail": "Piège de paiement inversé (QR code ou validation pour soi-disant recevoir de l'argent)", "points": 26})
+        _add_attack("fraude_financiere", "Fraude financière / Paiement D17-Flouci", "critical")
+        _add_part("body", "Corps du message", _find_excerpt(d17_kws), "Tentative de soutirer un débit ou code PIN/OTP sous prétexte de paiement entrant.", "fraude_financiere", "critical")
 
-    if any(w in lower for w in ("webcam", "enregistré", "diffuser à vos contacts", "bitcoin", "btc", "rançon", "sextorsion")):
+    harass_kws = ("webcam", "enregistré", "diffuser à vos contacts", "publier vos photos", "bitcoin", "btc", "rançon", "sextorsion", "harcèlement", "harcelement", "menace", "humilier", "chantage")
+    if any(w in lower for w in harass_kws):
         score += 40
-        signals.append({"type": "extortion", "detail": "Menace / tentative d'extorsion ou chantage financier", "points": 40})
+        signals.append({"type": "extortion", "detail": "Harcèlement, menace ou tentative d'extorsion / chantage", "points": 40})
+        _add_attack("harcelement", "Harcèlement / Chantage / Extorsion", "critical")
+        _add_part("body", "Corps du message", _find_excerpt(harass_kws), "Formulation de chantage, intimidation, sextorsion ou menace de diffusion.", "harcelement", "critical")
 
-    if any(w in lower for w in ("tâche rémunérée", "salaire par jour", "vous avez gagné", "crypto", "profit garanti", "investissement miracle", "frais de dossier")):
+    adv_kws = ("tâche rémunérée", "salaire par jour", "vous avez gagné", "crypto", "profit garanti", "investissement miracle", "frais de dossier")
+    if any(w in lower for w in adv_kws):
         score += 24
         signals.append({"type": "advance_fee", "detail": "Promesse de gain rapide, faux emploi ou demande d'avance de frais", "points": 24})
+        _add_attack("fraude_financiere", "Arnaque au gain / Faux emploi", "high")
+        _add_part("body", "Corps du message", _find_excerpt(adv_kws), "Promesse financière irréaliste ou demande de frais préalables.", "fraude_financiere", "high")
 
     # 5. Smart brand impersonation check (avoiding false positives on authentic links/headers)
     from_dom = (email_forensics or {}).get("from_domain", "")
@@ -686,11 +755,10 @@ def analyze_fraud_hybrid(content: str, input_kind: str = "text", use_ai: bool = 
             suspicious_context = bool(signals and (has_non_official_url or not extracted_urls))
             if dom_mismatch or url_mismatch or suspicious_context:
                 score += 25
-                signals.append({
-                    "type": "sender",
-                    "detail": f"Usurpation potentielle de marque ou organisme officiel ({official})",
-                    "points": 25,
-                })
+                detail = f"Usurpation potentielle de marque ou organisme officiel ({official})"
+                signals.append({"type": "sender", "detail": detail, "points": 25})
+                _add_attack("usurpation", "Usurpation d'identité ou de marque", "high")
+                _add_part("body", "Identité mentionnée", _find_excerpt(tuple(aliases)) or official, detail, "usurpation", "high")
                 break
 
     fraud_type = _classify_fraud_family(lower, email_forensics) if signals else "benign"
@@ -758,6 +826,8 @@ def analyze_fraud_hybrid(content: str, input_kind: str = "text", use_ai: bool = 
         "channel_detected": channel_detected,
         "analysis_engine": analysis_engine,
         "signals": signals,
+        "suspicious_parts": suspicious_parts,
+        "attack_types": list(attack_map.values()),
         "explanation": [s["detail"] for s in signals]
         or ["Aucun signal technique ou sémantique de fraude détecté ; gardez toutefois les réflexes de prudence."],
         "recommendations": recs,

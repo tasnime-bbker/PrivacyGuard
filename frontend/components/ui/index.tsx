@@ -73,7 +73,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow ${className}`}
+      className={`bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ${className}`}
     >
       {children}
     </div>
@@ -89,7 +89,7 @@ export function Badge({
 }) {
   const styles = {
     slate: "bg-slate-100 text-slate-700 border-slate-200",
-    indigo: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    indigo: "bg-teal-50 text-teal-700 border-teal-200",
     emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
     amber: "bg-amber-50 text-amber-800 border-amber-200",
     rose: "bg-rose-50 text-rose-700 border-rose-200",
@@ -114,7 +114,7 @@ export function ConsentSwitch({
   description?: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-slate-200 bg-slate-50/60">
+    <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/50 transition-colors">
       <div>
         <div className="text-sm font-semibold text-slate-900">{label}</div>
         {description && <p className="text-xs text-slate-600 mt-0.5">{description}</p>}
@@ -124,8 +124,8 @@ export function ConsentSwitch({
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-          checked ? "bg-emerald-600" : "bg-slate-300"
+        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 ${
+          checked ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-700"
         }`}
       >
         <span
@@ -154,11 +154,11 @@ export function Stepper({
         return (
           <li key={label} className="flex items-center gap-2">
             <span
-              className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border ${
+              className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold border transition-all ${
                 done
                   ? "bg-emerald-600 text-white border-emerald-600"
                   : active
-                  ? "bg-indigo-600 text-white border-indigo-600 ring-4 ring-indigo-100"
+                  ? "bg-teal-600 text-white border-teal-600 ring-4 ring-teal-500/20"
                   : "bg-white text-slate-500 border-slate-300"
               }`}
             >
@@ -191,7 +191,7 @@ export function RiskGauge({ score, label }: { score: number; label?: string }) {
     <div className="flex items-center gap-4">
       <div className="relative w-28 h-28 flex items-center justify-center">
         <svg className="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r={radius} stroke="#e2e8f0" strokeWidth="10" fill="none" />
+          <circle cx="50" cy="50" r={radius} stroke="var(--pg-ring-track, #d9dfd6)" strokeWidth="10" fill="none" />
           <circle
             cx="50"
             cy="50"

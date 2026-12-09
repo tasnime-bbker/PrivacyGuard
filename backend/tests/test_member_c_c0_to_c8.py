@@ -8,14 +8,39 @@ from app.c_modules.core.database import init_db
 from app.main import app
 
 
+async def _auth_headers(client: AsyncClient) -> dict[str, str]:
+    email = "tasnime.test@example.com"
+    res = await client.post(
+        "/api/v1/auth/signup",
+        json={"email": email, "password": "PrivacyGuardTest2026!", "display_name": "Tasnime Test", "birth_year": 2000},
+    )
+    if res.status_code == 409:
+        res = await client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "PrivacyGuardTest2026!"},
+        )
+    assert res.status_code == 200
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
 @pytest.mark.asyncio
 async def test_c1_letters_and_c2_reports_workflow():
     await init_db()
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        h = await client.post("/api/v1/auth/demo-login")
-        assert h.status_code == 200
-        headers = {"Authorization": f"Bearer {h.json()['access_token']}"}
+        demo = await client.post("/api/v1/auth/demo-login")
+        assert demo.status_code in (404, 405)
+
+        headers = await _auth_headers(client)
+
+        upd = await client.put(
+            "/api/v1/auth/me",
+            json={"display_name": "Tasnime B.", "city": "Tunis", "phone": "+216 20 000 000"},
+            headers=headers,
+        )
+        assert upd.status_code == 200
+        assert upd.json()["display_name"] == "Tasnime B."
+        assert upd.json()["city"] == "Tunis"
 
         gen = await client.post(
             "/api/v1/letters/generate",
@@ -86,8 +111,7 @@ async def test_c3_forms_and_c5_tutor_catalogue():
     await init_db()
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        auth = await client.post("/api/v1/auth/demo-login")
-        headers = {"Authorization": f"Bearer {auth.json()['access_token']}"}
+        headers = await _auth_headers(client)
 
         canary = "CANARY_NO_TRANSMIT_98765"
         form = await client.post(
@@ -121,8 +145,7 @@ async def test_c6_simulation_c7_fraud_and_c8_compliance_gate():
     await init_db()
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        auth = await client.post("/api/v1/auth/demo-login")
-        headers = {"Authorization": f"Bearer {auth.json()['access_token']}"}
+        headers = await _auth_headers(client)
 
         await client.delete("/api/v1/simulation/stop-and-purge", headers=headers)
         await client.post("/api/v1/compliance/gates/G9/sign", json={"signer_name": "Supervisor", "status": "signed"}, headers=headers)
@@ -176,6 +199,23 @@ async def test_c6_simulation_c7_fraud_and_c8_compliance_gate():
         assert edata["email_forensics"]["spf"] == "fail"
         assert len(edata["email_forensics"]["mismatched_anchors"]) >= 1
         assert edata["risk_level"] == "critical"
+        assert len(edata["suspicious_parts"]) >= 2
+        assert any(a["key"] == "usurpation" for a in edata["attack_types"])
+
+        harass = await client.post(
+            "/api/v1/fraud/analyze",
+            json={
+                "content": "Menace : si vous ne payez pas en bitcoin, je vais diffuser vos photos à vos contacts.",
+                "input_kind": "text",
+                "do_not_keep": True,
+                "use_ai": False,
+            },
+            headers=headers,
+        )
+        assert harass.status_code == 200
+        hdata = harass.json()
+        assert any(a["key"] == "harcelement" for a in hdata["attack_types"])
+        assert any(p["zone"] == "body" for p in hdata["suspicious_parts"])
 
         clean = await client.post(
             "/api/v1/fraud/analyze",
