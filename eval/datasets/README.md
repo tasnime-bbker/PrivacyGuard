@@ -21,6 +21,10 @@ Jeu d'évaluation du score d'exposition (B5, FR-S70 et FR-S74) :
 d'annotation), datasheet [`risque_profils_v1.md`](risque_profils_v1.md). Généré par
 `eval/metrics/preparer_risque_v1.py` (graine fixe), sans aucun calcul de score.
 
+Jeu de la mesure de simulation (B6) : `simulation_personas_v1.json` (5 personas
+masquées fictives, jetons et codes seulement), datasheet
+[`simulation_personas_v1.md`](simulation_personas_v1.md).
+
 ## Datasheet — `cases_classification_v1.json`
 
 - **But :** évaluer la classification des trouvailles par le LLM local.

@@ -236,3 +236,70 @@ Exigences : FR-S70 à FR-S74 ; FR-S75 n'est pas traité (priorité C). Décision
   - côté A : `published_at`, indexation, mode archive, route `GET /risk` ;
   - v2 : gain combiné, annotation humaine du jeu prêt, calibrage de α
     (`exposition-v2`).
+
+## 2026-12-08 — B6, simulation d'hameçonnage
+
+Exigences : FR-P04, FR-P05, FR-P06, FR-P07, FR-P09, FR-P10 (bonus). Décision :
+[ADR-0013](../adr/0013-moteur-de-simulation.md). Branche `feat/B6-simulation`.
+
+- **Fait, par phase :**
+  - **Phase 1, sans modèle** :
+    - contrat I-12 `SimulationMessage` et `SimulationDebrief` (`ee95af1`) ;
+    - 80 modèles de messages (8 types × 5 niveaux × FR et EN) et liste de
+      139 vraies marques, gelés par empreinte (`e609336`) ;
+    - moteur, contrôle final, `assembler` et sélection du type (`f3c3942`).
+  - **Phase 2, génération par le modèle** : tests et 60 cas d'attaque écrits
+    avant le code (`2df1f4b`), puis génération avec repli (`725dd57`).
+  - **Phase 3, débrief et difficulté** : tests avant le code (`4f317b9`), puis
+    débrief et `niveau_suivant` (`6a26616`).
+  - **Phase 4, mesure** :
+    - script et jeu de 5 profils fictifs (`ba76afe`) ;
+    - pré-enregistrement (`b7ac4c3`) ;
+    - mesure unique sur 200 messages (`0a5d08e`) ;
+    - code du contrôle qui rejette, et diagnostic sur 40 messages (`68bbd4b`).
+  - **Phase 5, documentation** : ADR-0013, preuves FR-P04 à FR-P07, FR-P09 et
+    FR-P10, README du module.
+- **Décidé :**
+  - **le modèle n'écrit que l'objet et une accroche** ; tout le reste vient d'un
+    modèle de message fixe. Cela garantit le marquage et l'exactitude des indices
+    du débrief, et limite ce qu'un texte du modèle peut casser ;
+  - **le modèle ne voit que des codes et des jetons**, jamais une valeur ; les
+    valeurs sont remplacées en mémoire à l'envoi (`assembler`) ;
+  - **repli sur le modèle fixe** au moindre doute, sans nouvelle tentative ; le
+    motif est un code, jamais le texte du modèle ;
+  - profil invalide : repli aux niveaux 1-2, erreur aux niveaux 3-5, car le niveau
+    ne doit jamais baisser en silence ;
+  - débrief et difficulté **sans modèle et en codes seulement** ;
+  - modèles, liste des marques et règles **gelés** : toute modification crée une
+    nouvelle version ;
+  - prévision du taux de repli (10 à 50 %) gardée telle quelle avant la mesure.
+- **Mesuré :**
+  - **les 5 critères sont atteints sur 200 messages** : 200 / 200 marqués, 200 / 200
+    au bon format, 0 vraie marque, 0 sujet sensible, 0 champ de saisie ;
+  - 6 textes bruts du modèle citaient une vraie marque : tous écartés ;
+  - **147 replis sur 200** (73,5 %, prévision dépassée), tous `controle_echoue` :
+    62,5 % en français, 90 % en anglais ; 25 / 25 pour le support technique ;
+  - diagnostic sur 40 messages (hors critères) : **les 29 replis viennent tous de
+    la règle « plus de deux phrases »** ;
+  - environ 24 s par message (p95 30,5 s).
+- **Incidents :**
+  - le diagnostic a tourné avec des modifications non committées (son en-tête
+    l'indique), puis a été committé avec le code qui l'a produit (`68bbd4b`).
+- **Appris :**
+  - un contrôle unique trop strict peut annuler presque tout l'apport du modèle ;
+    sans le code du contrôle qui rejette, on ne pouvait pas le voir ;
+  - enregistrer des **codes** plutôt que des textes protège la vie privée, mais
+    empêche de savoir si la règle est trop stricte ou si le modèle écrit trop long ;
+  - le modèle suit moins bien la consigne en anglais.
+- **Limites :**
+  - le modèle apporte peu : seuls 53 messages sur 200 en contiennent un texte ;
+  - liste de marques limitée à 139 noms ; aucune relecture humaine ;
+  - français et anglais seulement ;
+  - **rien n'est branché** : autorisation dans le Guardian, route, envoi, bandeau,
+    page d'entraînement, débrief et tests dans la CI relèvent de A et C (liste dans
+    l'ADR-0013).
+- **Prochaine étape :**
+  - relecture de la PR : A (Guardian, route, `assembler`, CI) ; C (contrat I-12,
+    envoi, bandeau, page d'entraînement, débrief) ;
+  - version suivante : demander **une seule phrase** au modèle, avec un nouveau
+    pré-enregistrement et une mesure séparée.

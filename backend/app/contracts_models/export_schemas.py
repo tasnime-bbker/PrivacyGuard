@@ -4,7 +4,7 @@
 Écrit un fichier versionné par modèle dans contracts/jsonschema/
 (raw_capture.v1.json, finding.v1.json, masked_document.v1.json,
 verified_identifier.v1.json, fraud_verdict.v1.json, persona.v1.json,
-risk.v1.json). À lancer depuis la racine
+risk.v1.json, simulation.v1.json). À lancer depuis la racine
 du dépôt :
 
     python backend/app/contracts_models/export_schemas.py
@@ -30,6 +30,7 @@ from app.contracts_models.models import (  # noqa: E402
 )
 from app.contracts_models.persona import PersonaSheet  # noqa: E402
 from app.contracts_models.risk import RiskAssessment  # noqa: E402
+from app.contracts_models.simulation import SimulationSchema  # noqa: E402
 
 SCHEMA_VERSION = "v1"
 
@@ -42,6 +43,8 @@ MODELS = {
     "fraud_verdict": FraudVerdict,
     "persona": PersonaSheet,
     "risk": RiskAssessment,
+    # I-12 : SimulationMessage et SimulationDebrief réunis dans un seul fichier.
+    "simulation": SimulationSchema,
 }
 
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button, MessageBar, ProgressBar, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { ArrowDownloadRegular, ArrowLeftRegular } from "@fluentui/react-icons";
 import { FileText, FolderLock, ArrowRight } from "lucide-react";
@@ -78,6 +79,7 @@ function FacebookSearchSummary({
 
 export default function ResultsPage() {
   const { tr } = useI18n();
+  const router = useRouter();
   const [findings, setFindings] = useState<ExposureFinding[]>([]);
   const [agentRuns, setAgentRuns] = useState<PlatformAgentRun[]>([]);
   const [searchDiagnostics, setSearchDiagnostics] = useState<SearchDiagnostics | null>(null);
@@ -502,6 +504,9 @@ export default function ResultsPage() {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
           <Button appearance="primary" icon={<ArrowLeftRegular />} onClick={() => { window.location.href = "/check"; }}>
             {tr("Relancer un Self-Search", "Run another self-check")}
+          </Button>
+          <Button appearance="primary" icon={<ArrowRight />} onClick={() => router.push("/espace/donnees")}>
+            {tr("Analyser mes résultats", "Analyse my results")}
           </Button>
           <Button icon={<ArrowDownloadRegular />} disabled={loading} onClick={() => void download(api.downloadResultsJson, "privacyguard-results.json")}>
             {tr("Télécharger en JSON", "Download all as JSON")}

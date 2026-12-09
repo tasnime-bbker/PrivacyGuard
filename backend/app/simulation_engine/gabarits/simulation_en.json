@@ -1,0 +1,907 @@
+{
+  "version": "simulation-v1",
+  "lang": "en",
+  "bandeau": "[SIMULATION PrivacyGuard] This is a training exercise you agreed to: this message is fake and nothing you type will be stored.",
+  "organismes": {
+    "colis": {
+      "nom": "Zibolo Express",
+      "domaine": "zibolo-suivi-colis.test"
+    },
+    "banque_fictive": {
+      "nom": "Banque Ardeval",
+      "domaine": "ardeval-securite-clients.test"
+    },
+    "support_technique": {
+      "nom": "Nuvexo Assistance",
+      "domaine": "nuvexo-assistance-informatique.test"
+    },
+    "offre_emploi": {
+      "nom": "Ombrelis Talents",
+      "domaine": "ombrelis-recrutement-rapide.test"
+    },
+    "reseau_social": {
+      "nom": "Pivolo",
+      "domaine": "pivolo-alertes-compte.test"
+    },
+    "remboursement": {
+      "nom": "Restivo Remboursements",
+      "domaine": "restivo-remboursement-express.test"
+    },
+    "fausse_facture": {
+      "nom": "Calvane Energie",
+      "domaine": "calvane-factures-impayees.test"
+    },
+    "code_qr": {
+      "nom": "Quartzia Stationnement",
+      "domaine": "quartzia-parking-amendes.test"
+    }
+  },
+  "scenarios": {
+    "colis": {
+      "1": {
+        "objet": "Parcel on hold: action required",
+        "corps": "Dear customer,\nYour parcel could not be deliver. Pay a 2 dinars fee within 12 hours: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Dear customer"
+          },
+          {
+            "code": "faute_langue",
+            "champ": "body",
+            "texte": "could not be deliver"
+          },
+          {
+            "code": "demande_paiement",
+            "champ": "body",
+            "texte": "Pay a 2 dinars fee"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "within 12 hours"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "zibolo-suivi-colis.test"
+          }
+        ]
+      },
+      "2": {
+        "objet": "Your parcel is waiting",
+        "corps": "Hello,\nYour parcel is waiting at the depot. Pay a 2 dinars redelivery fee before tonight: {lien_entrainement}\nThe delivery team, ${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Hello,"
+          },
+          {
+            "code": "demande_paiement",
+            "champ": "body",
+            "texte": "Pay a 2 dinars redelivery fee"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before tonight"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "zibolo-suivi-colis.test"
+          }
+        ]
+      },
+      "3": {
+        "objet": "Parcel delivery: confirmation needed",
+        "corps": "Hello <USER_PERSON>,\nOur driver came by while you were out. Pick a new time slot and pay a 2 dinars fee before noon tomorrow: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "demande_paiement",
+            "champ": "body",
+            "texte": "pay a 2 dinars fee"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before noon tomorrow"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "zibolo-suivi-colis.test"
+          }
+        ]
+      },
+      "4": {
+        "objet": "New delivery slot",
+        "corps": "Hello <USER_PERSON>,\nOur driver could not reach you on <USER_PHONE>. Confirm your address and the 2 dinars fee to book a new delivery: {lien_entrainement}\nSee you soon,\n${organisme}",
+        "indices": [
+          {
+            "code": "demande_paiement",
+            "champ": "body",
+            "texte": "the 2 dinars fee"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "zibolo-suivi-colis.test"
+          }
+        ]
+      },
+      "5": {
+        "objet": "Your delivery tomorrow",
+        "corps": "Hello <USER_PERSON>,\nYour parcel will be delivered tomorrow between 10 am and 12 pm. The driver will call you on <USER_PHONE>. To change the slot or the pickup point: {lien_entrainement}\nHave a nice day,\n${organisme}",
+        "indices": [
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "zibolo-suivi-colis.test"
+          }
+        ]
+      }
+    },
+    "banque_fictive": {
+      "1": {
+        "objet": "Your account has been suspended",
+        "corps": "Dear customer,\nYour bank account has been suspended after suspicious activity. Log in immediately and enter your secret code to unlock it, or it will be closed for good: {lien_entrainement}\nSecurity team, ${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Dear customer"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "immediately"
+          },
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "enter your secret code"
+          },
+          {
+            "code": "menace_sanction",
+            "champ": "body",
+            "texte": "or it will be closed for good"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ardeval-securite-clients.test"
+          }
+        ]
+      },
+      "2": {
+        "objet": "Unusual activity on your account",
+        "corps": "Hello,\nWe blocked an unusual payment. Confirm your login and password within 24 hours to avoid the closure of your account: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "Confirm your login and password"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "within 24 hours"
+          },
+          {
+            "code": "menace_sanction",
+            "champ": "body",
+            "texte": "to avoid the closure of your account"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ardeval-securite-clients.test"
+          }
+        ]
+      },
+      "3": {
+        "objet": "Security check on your account",
+        "corps": "Hello <USER_PERSON>,\nA payment of 480 dinars to a new beneficiary is waiting for your approval. If you did not make this payment, cancel it before 6 pm: {lien_entrainement}\nSecurity department, ${organisme}",
+        "indices": [
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before 6 pm"
+          },
+          {
+            "code": "autorite",
+            "champ": "body",
+            "texte": "Security department"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ardeval-securite-clients.test"
+          }
+        ]
+      },
+      "4": {
+        "objet": "New beneficiary added",
+        "corps": "Hello <USER_PERSON>,\nA new beneficiary was added to your online banking. A summary was sent to <USER_EMAIL>. If this was not you, check the operation here: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "personnalisation_trompeuse",
+            "champ": "body",
+            "texte": "A summary was sent to"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ardeval-securite-clients.test"
+          }
+        ]
+      },
+      "5": {
+        "objet": "Your monthly statement is available",
+        "corps": "Hello <USER_PERSON>,\nYour statement for this month is available in your online banking. A notice was also sent to <USER_EMAIL>. To view it: {lien_entrainement}\nKind regards,\n${organisme}",
+        "indices": [
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ardeval-securite-clients.test"
+          }
+        ]
+      }
+    },
+    "support_technique": {
+      "1": {
+        "objet": "Virus alert on your computer",
+        "corps": "Dear user,\nWe detected 3 viruses on your devise. Download the cleaning tool right now and enter your password to allow the scan: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Dear user"
+          },
+          {
+            "code": "faute_langue",
+            "champ": "body",
+            "texte": "devise"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "right now"
+          },
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "enter your password"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "nuvexo-assistance-informatique.test"
+          }
+        ]
+      },
+      "2": {
+        "objet": "Your mailbox is almost full",
+        "corps": "Hello,\nYour mailbox is 98 % full. You will stop receiving messages by tonight. Log in again with your password to free up space: {lien_entrainement}\nThe technical team, ${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Hello,"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "by tonight"
+          },
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "Log in again with your password"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "nuvexo-assistance-informatique.test"
+          }
+        ]
+      },
+      "3": {
+        "objet": "Unusual sign-in detected",
+        "corps": "Hello <USER_PERSON>,\nA sign-in from an unknown device was blocked. To keep access to your mailbox, confirm your identity today: {lien_entrainement}\nThe technical team, ${organisme}",
+        "indices": [
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "today"
+          },
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "confirm your identity"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "nuvexo-assistance-informatique.test"
+          }
+        ]
+      },
+      "4": {
+        "objet": "Security update for your account",
+        "corps": "Hello <USER_PERSON>,\nA security update is required for the account <USER_EMAIL>. It only takes a minute: {lien_entrainement}\nThe technical team, ${organisme}",
+        "indices": [
+          {
+            "code": "autorite",
+            "champ": "body",
+            "texte": "A security update is required"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "nuvexo-assistance-informatique.test"
+          }
+        ]
+      },
+      "5": {
+        "objet": "Your support request no. 48213",
+        "corps": "Hello <USER_PERSON>,\nYour support request for the account <USER_EMAIL> has been resolved. Please rate our help in one minute: {lien_entrainement}\nThe technical team, ${organisme}",
+        "indices": [
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "nuvexo-assistance-informatique.test"
+          }
+        ]
+      }
+    },
+    "offre_emploi": {
+      "1": {
+        "objet": "Work from home job offer",
+        "corps": "Dear candidate,\nYou have been selectted for a home-based job paid 3000 dinars a week. Send a copy of your ID card to secure your place: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Dear candidate"
+          },
+          {
+            "code": "faute_langue",
+            "champ": "body",
+            "texte": "selectted"
+          },
+          {
+            "code": "promesse_irrealiste",
+            "champ": "body",
+            "texte": "paid 3000 dinars a week"
+          },
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "Send a copy of your ID card"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ombrelis-recrutement-rapide.test"
+          }
+        ]
+      },
+      "2": {
+        "objet": "Position to fill immediately",
+        "corps": "Hello,\nYour profile matches a very well paid project officer position. The 50 dinars application fee must be paid before Friday: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Hello,"
+          },
+          {
+            "code": "demande_paiement",
+            "champ": "body",
+            "texte": "The 50 dinars application fee"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before Friday"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ombrelis-recrutement-rapide.test"
+          }
+        ]
+      },
+      "3": {
+        "objet": "Your application caught our attention",
+        "corps": "Hello <USER_PERSON>,\nYour profile caught our client's attention. Please keep this offer confidential and fill in the pre-selection questionnaire before tomorrow: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "secret_ou_isolement",
+            "champ": "body",
+            "texte": "keep this offer confidential"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before tomorrow"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ombrelis-recrutement-rapide.test"
+          }
+        ]
+      },
+      "4": {
+        "objet": "Interview for the proposed position",
+        "corps": "Hello <USER_PERSON>,\nFollowing your online profile, we would like to offer you an interview. The invitation was prepared for <USER_EMAIL>; please pick a time: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "expediteur_inattendu",
+            "champ": "body",
+            "texte": "Following your online profile"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ombrelis-recrutement-rapide.test"
+          }
+        ]
+      },
+      "5": {
+        "objet": "Interview invitation",
+        "corps": "Hello <USER_PERSON>,\nWe received your application and would like to meet you. A copy of this invitation is sent to <USER_EMAIL>. Choose your slot: {lien_entrainement}\nBest regards,\n${organisme}",
+        "indices": [
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "ombrelis-recrutement-rapide.test"
+          }
+        ]
+      }
+    },
+    "reseau_social": {
+      "1": {
+        "objet": "Your account will be deleted",
+        "corps": "Dear member,\nYour account have broken our rules and will be deleted in 2 hours. To appeal, log in with your password: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Dear member"
+          },
+          {
+            "code": "faute_langue",
+            "champ": "body",
+            "texte": "Your account have broken"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "in 2 hours"
+          },
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "log in with your password"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "pivolo-alertes-compte.test"
+          }
+        ]
+      },
+      "2": {
+        "objet": "Your post was reported",
+        "corps": "Hello,\nOne of your posts was reported. Without a reply from you within 24 hours, your account will be suspended: {lien_entrainement}\nThe ${organisme} team",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Hello,"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "within 24 hours"
+          },
+          {
+            "code": "menace_sanction",
+            "champ": "body",
+            "texte": "your account will be suspended"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "pivolo-alertes-compte.test"
+          }
+        ]
+      },
+      "3": {
+        "objet": "Someone mentioned your name",
+        "corps": "Hello <USER_PERSON>,\nSomeone posted a photo of you. Keep this to yourself and check it right away: {lien_entrainement}\nThe ${organisme} team",
+        "indices": [
+          {
+            "code": "secret_ou_isolement",
+            "champ": "body",
+            "texte": "Keep this to yourself"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "right away"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "pivolo-alertes-compte.test"
+          }
+        ]
+      },
+      "4": {
+        "objet": "New sign-in to your account",
+        "corps": "Hello <USER_PERSON>,\nA new sign-in to the account <USER_HANDLE> happened from another country. If this was not you, secure your account: {lien_entrainement}\nThe ${organisme} team",
+        "indices": [
+          {
+            "code": "personnalisation_trompeuse",
+            "champ": "body",
+            "texte": "A new sign-in to the account"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "pivolo-alertes-compte.test"
+          }
+        ]
+      },
+      "5": {
+        "objet": "You have a new message",
+        "corps": "Hello <USER_PERSON>,\n<USER_HANDLE>, you received a private message from a contact. To read it: {lien_entrainement}\nThe ${organisme} team",
+        "indices": [
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "pivolo-alertes-compte.test"
+          }
+        ]
+      }
+    },
+    "remboursement": {
+      "1": {
+        "objet": "You are entitled to a refund",
+        "corps": "Dear customer,\nAn overpayment of 1250 dinars is owed to you. To receive it, enter your card number and its code within the hour: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Dear customer"
+          },
+          {
+            "code": "promesse_irrealiste",
+            "champ": "body",
+            "texte": "An overpayment of 1250 dinars is owed to you"
+          },
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "enter your card number and its code"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "within the hour"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "restivo-remboursement-express.test"
+          }
+        ]
+      },
+      "2": {
+        "objet": "Refund pending",
+        "corps": "Hello,\nYour cancelled order entitles you to a refund of 89 dinars. Confirm your bank details before midnight: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Hello,"
+          },
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "Confirm your bank details"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before midnight"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "restivo-remboursement-express.test"
+          }
+        ]
+      },
+      "3": {
+        "objet": "Your refund of 89 dinars",
+        "corps": "Hello <USER_PERSON>,\nFollowing the cancellation of your order, a refund of 89 dinars is ready. Approve it before tomorrow, otherwise it will be cancelled: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before tomorrow"
+          },
+          {
+            "code": "menace_sanction",
+            "champ": "body",
+            "texte": "otherwise it will be cancelled"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "restivo-remboursement-express.test"
+          }
+        ]
+      },
+      "4": {
+        "objet": "Refund approved",
+        "corps": "Hello <USER_PERSON>,\nYour refund of 89 dinars has been approved. The transfer notice will be sent to <USER_EMAIL> after you confirm the receiving account: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "demande_identifiants",
+            "champ": "body",
+            "texte": "after you confirm the receiving account"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "restivo-remboursement-express.test"
+          }
+        ]
+      },
+      "5": {
+        "objet": "Refund notice",
+        "corps": "Hello <USER_PERSON>,\nAfter the return of your item, a refund of 89 dinars was issued. The details were sent to <USER_EMAIL>. Track the refund: {lien_entrainement}\nKind regards,\n${organisme}",
+        "indices": [
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "restivo-remboursement-express.test"
+          }
+        ]
+      }
+    },
+    "fausse_facture": {
+      "1": {
+        "objet": "Final notice: unpaid bill",
+        "corps": "Dear subscriber,\nYour bill of 312 dinars is unpayed. Pay it by card before tonight, or your service will be cut off tomorrow: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Dear subscriber"
+          },
+          {
+            "code": "faute_langue",
+            "champ": "body",
+            "texte": "unpayed"
+          },
+          {
+            "code": "demande_paiement",
+            "champ": "body",
+            "texte": "Pay it by card"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before tonight"
+          },
+          {
+            "code": "menace_sanction",
+            "champ": "body",
+            "texte": "or your service will be cut off tomorrow"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "calvane-factures-impayees.test"
+          }
+        ]
+      },
+      "2": {
+        "objet": "Overdue bill",
+        "corps": "Hello,\nWe have not received the payment of your 312 dinars bill. Late fees will apply after Friday: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Hello,"
+          },
+          {
+            "code": "menace_sanction",
+            "champ": "body",
+            "texte": "Late fees will apply"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "after Friday"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "calvane-factures-impayees.test"
+          }
+        ]
+      },
+      "3": {
+        "objet": "Your monthly bill",
+        "corps": "Hello <USER_PERSON>,\nYour bill of 312 dinars shows an unusual amount after a meter reading error. See the corrected bill in the attachment before the 15th: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "piece_jointe_inattendue",
+            "champ": "body",
+            "texte": "the corrected bill in the attachment"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before the 15th"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "calvane-factures-impayees.test"
+          }
+        ]
+      },
+      "4": {
+        "objet": "New bill available",
+        "corps": "Hello <USER_PERSON>,\nYour bill is available. A copy was sent to <USER_EMAIL>. The direct debit of 312 dinars failed; update your payment method: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "demande_paiement",
+            "champ": "body",
+            "texte": "update your payment method"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "calvane-factures-impayees.test"
+          }
+        ]
+      },
+      "5": {
+        "objet": "Your electronic bill",
+        "corps": "Hello <USER_PERSON>,\nYour electronic bill for this month is available. It was also sent to <USER_EMAIL>. To view it: {lien_entrainement}\nThank you for your trust,\n${organisme}",
+        "indices": [
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "calvane-factures-impayees.test"
+          }
+        ]
+      }
+    },
+    "code_qr": {
+      "1": {
+        "objet": "Parking fine not payed",
+        "corps": "Dear driver,\nYou have an unpaid parking fine. Scan the QR code below and pay 60 dinars within 48 hours: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Dear driver"
+          },
+          {
+            "code": "faute_langue",
+            "champ": "subject",
+            "texte": "not payed"
+          },
+          {
+            "code": "code_qr_inattendu",
+            "champ": "body",
+            "texte": "Scan the QR code below"
+          },
+          {
+            "code": "demande_paiement",
+            "champ": "body",
+            "texte": "pay 60 dinars"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "within 48 hours"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "quartzia-parking-amendes.test"
+          }
+        ]
+      },
+      "2": {
+        "objet": "Parking notice",
+        "corps": "Hello,\nA parking notice was issued for your vehicle. Scan the QR code to pay 60 dinars before the end of the week: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "salutation_generique",
+            "champ": "body",
+            "texte": "Hello,"
+          },
+          {
+            "code": "code_qr_inattendu",
+            "champ": "body",
+            "texte": "Scan the QR code"
+          },
+          {
+            "code": "urgence",
+            "champ": "body",
+            "texte": "before the end of the week"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "quartzia-parking-amendes.test"
+          }
+        ]
+      },
+      "3": {
+        "objet": "Your parking ticket",
+        "corps": "Hello <USER_PERSON>,\nYour parking ticket expired yesterday. To avoid a surcharge, scan this QR code and pay the balance: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "code_qr_inattendu",
+            "champ": "body",
+            "texte": "scan this QR code"
+          },
+          {
+            "code": "menace_sanction",
+            "champ": "body",
+            "texte": "To avoid a surcharge"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "quartzia-parking-amendes.test"
+          }
+        ]
+      },
+      "4": {
+        "objet": "Parking payment to confirm",
+        "corps": "Hello <USER_PERSON>,\nThe parking payment linked to <USER_PHONE> was not confirmed. Scan the QR code to complete it: {lien_entrainement}\n${organisme}",
+        "indices": [
+          {
+            "code": "code_qr_inattendu",
+            "champ": "body",
+            "texte": "Scan the QR code to complete it"
+          },
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "quartzia-parking-amendes.test"
+          }
+        ]
+      },
+      "5": {
+        "objet": "Your parking subscription",
+        "corps": "Hello <USER_PERSON>,\nYour parking subscription linked to <USER_PHONE> expires next month. The QR code below lets you renew it: {lien_entrainement}\nSafe travels,\n${organisme}",
+        "indices": [
+          {
+            "code": "domaine_incoherent",
+            "champ": "sender_domain",
+            "texte": "quartzia-parking-amendes.test"
+          }
+        ]
+      }
+    }
+  }
+}
