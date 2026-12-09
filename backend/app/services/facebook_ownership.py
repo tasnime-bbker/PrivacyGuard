@@ -58,8 +58,15 @@ def settings() -> Settings:
     app_id = os.getenv("FACEBOOK_APP_ID", "").strip()
     secret = os.getenv("FACEBOOK_APP_SECRET", "").strip()
     redirect = os.getenv("FACEBOOK_REDIRECT_URI", "").strip()
-    if not ID.fullmatch(app_id) or not secret or not redirect:
-        raise HTTPException(503, "Configure the Facebook app ID, secret, and redirect URI.")
+    missing = [name for name, value in (
+        ("FACEBOOK_APP_ID", app_id),
+        ("FACEBOOK_APP_SECRET", secret),
+        ("FACEBOOK_REDIRECT_URI", redirect),
+    ) if not value]
+    if missing:
+        raise HTTPException(503, f"Set {', '.join(missing)} in the root .env and restart the backend.")
+    if not ID.fullmatch(app_id):
+        raise HTTPException(503, "FACEBOOK_APP_ID must be the numeric App ID from the Meta dashboard.")
     if redirect != f"{_auth_origin()}/auth/facebook/callback":
         raise HTTPException(503, "Set FACEBOOK_REDIRECT_URI to APP_ORIGIN followed by /auth/facebook/callback.")
     return Settings(app_id, secret, redirect)
@@ -99,7 +106,7 @@ def expected_id_for_profile(profile: str) -> str:
     except (ValueError, TypeError):
         raise HTTPException(503, "FACEBOOK_PROFILE_BINDINGS must map verified Facebook profile URLs to unique app-scoped IDs.") from None
     if profile not in bindings:
-        raise HTTPException(422, "This candidate needs a trusted Facebook account-ID binding before it can be verified.")
+        raise HTTPException(422, "Add this candidate's profile URL and trusted app-scoped ID to FACEBOOK_PROFILE_BINDINGS, then restart the backend.")
     return bindings[profile]
 
 

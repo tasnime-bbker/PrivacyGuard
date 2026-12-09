@@ -24,7 +24,6 @@ export default function SelfCheckPage() {
   const [session, setSession] = useState("");
   const [cloudArchive, setCloudArchive] = useState(false);
   const [archiveAvailable, setArchiveAvailable] = useState(false);
-  const [variants, setVariants] = useState<string[]>([]);
   const stopRequested = useRef(false);
 
   // Integrated HIBP k-anonymity password breach check
@@ -210,37 +209,6 @@ export default function SelfCheckPage() {
                   }}
                 />
               )}
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  disabled={name.trim().length < 2}
-                  onClick={async () => {
-                    const response = await fetch("/api/name-variants", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ name }),
-                    });
-                    if (response.ok) {
-                      setVariants((await response.json()).variants.filter((variant: string) => variant !== name));
-                    }
-                  }}
-                >
-                  {tr("Suggérer des variantes orthographiques", "Suggest alternate spellings")}
-                </Button>
-                {variants.map((variant) => (
-                  <Button
-                    key={variant}
-                    type="button"
-                    onClick={() => {
-                      setName(variant);
-                      setVariants([]);
-                    }}
-                  >
-                    {variant}
-                  </Button>
-                ))}
-              </div>
 
               <Checkbox
                 className="consent-check"

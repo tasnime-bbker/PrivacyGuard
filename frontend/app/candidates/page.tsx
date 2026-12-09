@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Checkbox, MessageBar, Text } from "@fluentui/react-components";
+import { Button, Checkbox, MessageBar, Text, Tooltip } from "@fluentui/react-components";
 import { SearchRegular, ShieldCheckmarkRegular } from "@fluentui/react-icons";
 import { AppShell } from "../../components/AppShell";
 import { WorkflowProgress } from "../../components/WorkflowProgress";
@@ -319,16 +319,24 @@ export default function CandidatesPage() {
                           candidate.facebookVerified ? (
                             <span className="status-stamp">{tr("Facebook vérifié", "Facebook verified")}</span>
                           ) : (
-                            <Button
-                              size="small"
-                              icon={<ShieldCheckmarkRegular />}
-                              disabled={!selected.includes(candidate.id) || skipFacebookForTesting || openingFacebook || running || stopRequested}
-                              onClick={() => void verifyFacebook(candidate)}
+                            <Tooltip
+                              relationship="description"
+                              content={tr(
+                                "PrivacyGuard demande uniquement l’accès au profil Facebook de base pour vérifier votre nom, votre photo et l’identifiant de votre compte dans cette application.",
+                                "PrivacyGuard requests only Facebook’s basic profile permission to check your name, photo, and app-scoped account ID and verify this profile belongs to you."
+                              )}
                             >
-                              {verifyingFacebook === candidate.id
-                                ? tr("Ouvrir la vérification", "Open verification")
-                                : tr("Vérifier", "Verify")}
-                            </Button>
+                              <Button
+                                size="small"
+                                icon={<ShieldCheckmarkRegular />}
+                                disabledFocusable={!selected.includes(candidate.id) || skipFacebookForTesting || openingFacebook || running || stopRequested}
+                                onClick={() => void verifyFacebook(candidate)}
+                              >
+                                {verifyingFacebook === candidate.id
+                                  ? tr("Ouvrir la vérification", "Open verification")
+                                  : tr("Vérifier", "Verify")}
+                              </Button>
+                            </Tooltip>
                           )
                         )}
                       </div>
