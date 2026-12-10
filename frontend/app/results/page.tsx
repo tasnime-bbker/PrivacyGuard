@@ -31,7 +31,6 @@ import {
 import { AppShell } from "../../components/AppShell";
 import { WorkflowProgress } from "../../components/WorkflowProgress";
 import {
-  ResultFindingMatchControl,
   ResultsIntelligencePanel,
   useResultsIntelligence,
 } from "../../components/ResultsIntelligencePanel";
@@ -471,63 +470,58 @@ export default function ResultsPage() {
             </p>
           ) : (
             <div className="space-y-3">
-              {findings.slice(0, visibleFindings).map((item) => {
-                const domainMatches = intel.getMatchesForDomain(item.domain);
-                return (
-                  <div
-                    key={`${item.url}-${item.searched}`}
-                    className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 p-4 space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span
-                            className={`px-2 py-0.5 rounded-md font-bold border ${
-                              item.exactMatch
-                                ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700"
-                                : "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700"
-                            }`}
-                          >
-                            {item.exactMatch ? tr("Correspondance exacte", "Exact match") : tr("À vérifier", "Review")}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-200">
-                            {queryLabels[item.searchedType] ?? item.searchedType}
-                          </span>
-                          <span className="font-mono font-semibold text-slate-500 dark:text-slate-400">
-                            {item.domain}
-                          </span>
-                        </div>
-
-                        <a
-                          href={item.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#0f766e] dark:text-teal-400 hover:underline break-all"
+              {findings.slice(0, visibleFindings).map((item) => (
+                <div
+                  key={`${item.url}-${item.searched}`}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span
+                          className={`px-2 py-0.5 rounded-md font-bold border ${
+                            item.exactMatch
+                              ? "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700"
+                              : "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700"
+                          }`}
                         >
-                          <span>{item.title || item.url}</span>
-                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                        </a>
-
-                        {item.snippet && (
-                          <p className="text-xs text-slate-600 dark:text-slate-300 m-0 leading-relaxed">
-                            {item.snippet}
-                          </p>
-                        )}
+                          {item.exactMatch ? tr("Correspondance exacte", "Exact match") : tr("À vérifier", "Review")}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-200">
+                          {queryLabels[item.searchedType] ?? item.searchedType}
+                        </span>
+                        <span className="font-mono font-semibold text-slate-500 dark:text-slate-400">
+                          {item.domain}
+                        </span>
                       </div>
 
-                      <Link
-                        href={`/letters?url=${encodeURIComponent(item.url)}&domain=${encodeURIComponent(item.domain)}&title=${encodeURIComponent(item.title || item.domain)}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-bold whitespace-nowrap shrink-0 no-underline"
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#0f766e] dark:text-teal-400 hover:underline break-all"
                       >
-                        <FileText className="w-3.5 h-3.5" />
-                        {tr("Demande suppression / rectification", "Request erasure / rectification")}
-                      </Link>
+                        <span>{item.title || item.url}</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      </a>
+
+                      {item.snippet && (
+                        <p className="text-xs text-slate-600 dark:text-slate-300 m-0 leading-relaxed">
+                          {item.snippet}
+                        </p>
+                      )}
                     </div>
 
-                    <ResultFindingMatchControl matches={domainMatches} intel={intel} tr={tr} />
+                    <Link
+                      href={`/letters?url=${encodeURIComponent(item.url)}&domain=${encodeURIComponent(item.domain)}&title=${encodeURIComponent(item.title || item.domain)}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-bold whitespace-nowrap shrink-0 no-underline"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      {tr("Demande suppression / rectification", "Request erasure / rectification")}
+                    </Link>
                   </div>
-                );
-              })}
+                </div>
+              ))}
 
               {findings.length > visibleFindings && (
                 <div className="pt-1">
@@ -608,12 +602,6 @@ export default function ResultsPage() {
                     {run.platform === "Instagram" && run.message && (
                       <p className="text-xs text-slate-600 dark:text-slate-300 m-0">{run.message}</p>
                     )}
-
-                    <ResultFindingMatchControl
-                      matches={intel.getMatchesForDomain(run.platform)}
-                      intel={intel}
-                      tr={tr}
-                    />
 
                     {details.length > 0 && (
                       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
