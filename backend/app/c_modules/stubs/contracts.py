@@ -66,6 +66,7 @@ FIXTURE_FINDINGS: list[dict[str, Any]] = [
 SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     "urgent_delivery": {
         "brand": "RapidPost — La Poste Tunisienne",
+        "brand_en": "RapidPost — Tunisian Post",
         "is_phishing": True,
         "sender": "Service Dédouanement <notif@poste-express-tn.com>",
         "reply_to": "collect.paiement@gmail.com",
@@ -104,6 +105,7 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     },
     "legit_parcel_pickup": {
         "brand": "La Poste Tunisienne — RapidPost",
+        "brand_en": "Tunisian Post — RapidPost",
         "is_phishing": False,
         "sender": "Notifications RapidPost <notifications@poste.tn>",
         "reply_to": "notifications@poste.tn",
@@ -142,6 +144,7 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     },
     "bank_mfa_reset": {
         "brand": "BIAT Sécurité",
+        "brand_en": "BIAT Security",
         "is_phishing": True,
         "sender": "BIAT Sécurité <alerte@biat.com.tn.verify-client.net>",
         "reply_to": "helpdesk@verify-client.net",
@@ -180,11 +183,13 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     },
     "legit_bank_alert": {
         "brand": "BIAT — Information Sécurité",
+        "brand_en": "BIAT — Security Notice",
         "is_phishing": False,
         "sender": "BIAT Notification <no-reply@biat.com.tn>",
         "reply_to": "no-reply@biat.com.tn",
         "auth_header": "SPF: pass | DMARC: pass",
-        "preview_url": "Aucune URL externe (verification via application officielle)",
+        "preview_url": "Aucune URL externe (vérification via application officielle)",
+        "preview_url_en": "No external link (verify inside official BIAT app)",
         "fr": {
             "subject": "Information : connexion depuis un nouvel appareil",
             "body": (
@@ -218,6 +223,7 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     },
     "oauth_consent_trap": {
         "brand": "Workspace IT Security",
+        "brand_en": "Workspace IT Security",
         "is_phishing": True,
         "sender": "IT Operations <security@workspace-sso-check.com>",
         "reply_to": "helpdesk@workspace-sso-check.com",
@@ -296,6 +302,7 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     },
     "hr_policy_update": {
         "brand": "Portail Paie & RH",
+        "brand_en": "Payroll & HR Portal",
         "is_phishing": True,
         "sender": "Ressources Humaines <rh@portal-signature-docs.net>",
         "reply_to": "paie.externe@outlook.com",
@@ -332,6 +339,7 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     },
     "legit_campus_schedule": {
         "brand": "Scolarité INSAT",
+        "brand_en": "INSAT Academic Office",
         "is_phishing": False,
         "sender": "Scolarité INSAT <scolarite@insat.rnu.tn>",
         "reply_to": "scolarite@insat.rnu.tn",
@@ -368,6 +376,7 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     },
     "tax_refund_scam": {
         "brand": "Portail e-Fiscalité & CNSS",
+        "brand_en": "Tax & CNSS Portal",
         "is_phishing": True,
         "sender": "Administration Fiscale <remboursement@efiscalite-tn.org>",
         "reply_to": "dossier@efiscalite-tn.org",
@@ -440,11 +449,13 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     },
     "ceo_giftcard_fraud": {
         "brand": "Direction Générale",
+        "brand_en": "Executive Leadership",
         "is_phishing": True,
         "sender": "Directeur Financier <direction.finance.tn@gmail.com>",
         "reply_to": "direction.finance.tn@gmail.com",
         "auth_header": "SPF: pass (gmail.com) | DMARC: pass (gmail.com)",
-        "preview_url": "Aucun lien (demande de virement/modification RIB par email)",
+        "preview_url": "Aucun lien (demande de modification RIB par email)",
+        "preview_url_en": "No link (wire/IBAN update requested via email)",
         "fr": {
             "subject": "Re: Règlement fournisseur urgent — déplacement",
             "body": (
@@ -476,6 +487,7 @@ SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     },
     "homoglyph_google_alert": {
         "brand": "Support Sécurité Compte",
+        "brand_en": "Account Security Support",
         "is_phishing": True,
         "sender": "Alerte Compte <no-reply@accounts-g00gle-verify.com>",
         "reply_to": "support@accounts-g00gle-verify.com",
@@ -551,8 +563,10 @@ def stub_generate_simulation(
         "school": attrs.get("school", "INSAT"),
     }
     body = loc["body"].format(**ctx)
-    brand = tpl["brand"].format(**ctx)
+    raw_brand = tpl["brand_en"] if (loc_key == "en" and "brand_en" in tpl) else tpl["brand"]
+    brand = raw_brand.format(**ctx)
     subject_text = loc["subject"].format(**ctx)
+    preview_url = tpl.get("preview_url_en", tpl.get("preview_url", "")) if loc_key == "en" else tpl.get("preview_url", "")
     clues = list(loc["clues"])
 
     return {
@@ -565,7 +579,7 @@ def stub_generate_simulation(
         "sender": tpl.get("sender", brand),
         "reply_to": tpl.get("reply_to", tpl.get("sender", brand)),
         "auth_header": tpl.get("auth_header", "SPF: pass | DMARC: pass"),
-        "preview_url": tpl.get("preview_url", ""),
+        "preview_url": preview_url,
         "subject": f"{SIMULATION_MARKER} {subject_text}",
         "body_text": body,
         "simulation_marker": SIMULATION_MARKER,

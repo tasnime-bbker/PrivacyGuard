@@ -108,15 +108,36 @@ async def list_scenarios():
     ]
 
 
-def _scenario_meta(scenario_type: str) -> dict[str, object]:
+def _scenario_meta(scenario_type: str, lang: str = "fr") -> dict[str, object]:
     tpl = SIMULATION_SCENARIO_STUBS.get(scenario_type) or SIMULATION_SCENARIO_STUBS["urgent_delivery"]
+    is_en = str(lang or "fr").lower().startswith("en")
+    brand = tpl.get("brand_en", tpl["brand"]) if is_en else tpl["brand"]
+    preview_url = tpl.get("preview_url_en", tpl.get("preview_url", "")) if is_en else tpl.get("preview_url", "")
     return {
         "is_phishing": bool(tpl.get("is_phishing", True)),
-        "sender": tpl.get("sender", tpl["brand"]),
-        "reply_to": tpl.get("reply_to", tpl.get("sender", tpl["brand"])),
+        "sender": tpl.get("sender", brand),
+        "reply_to": tpl.get("reply_to", tpl.get("sender", brand)),
         "auth_header": tpl.get("auth_header", "SPF: pass | DMARC: pass"),
-        "preview_url": tpl.get("preview_url", ""),
+        "preview_url": preview_url,
+        "localized_brand": brand,
     }
+
+
+def _legacy_brand_label(stored_brand: str, scenario_type: str, lang: str) -> str:
+    is_en = str(lang or "fr").lower().startswith("en")
+    if scenario_type in SIMULATION_SCENARIO_STUBS:
+        tpl = SIMULATION_SCENARIO_STUBS[scenario_type]
+        return tpl.get("brand_en", tpl["brand"]) if is_en else tpl["brand"]
+    if not is_en:
+        return stored_brand
+    legacy_en = {
+        "ColisExpress Maghreb": "Parcel Express",
+        "Banque Azur Méditerranée": "Azure Mediterranean Bank",
+        "Direction Interne": "Executive Leadership",
+        "Support Sécurité Réseaux": "Social Security Support",
+        "Messagerie Cloud Pro": "Cloud Mail Pro",
+    }
+    return legacy_en.get(stored_brand, stored_brand)
 
 
 def _is_verdict_correct(is_phishing: bool, status: str) -> bool | None:
@@ -128,7 +149,11 @@ def _is_verdict_correct(is_phishing: bool, status: str) -> bool | None:
 
 
 @router.get("/inbox")
-async def list_simulations(user: Profile = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def list_simulations(
+    lang: str = "fr",
+    user: Profile = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     res = await db.execute(
         select(SimulationRecord).where(SimulationRecord.user_id == user.id).order_by(SimulationRecord.created_at.desc())
     )
@@ -136,7 +161,7 @@ async def list_simulations(user: Profile = Depends(get_current_user), db: AsyncS
     decided_rows = [r for r in rows if r.status in ("reported", "trusted", "clicked", "debriefed")]
     correct_count = sum(
         1 for r in decided_rows
-        if _is_verdict_correct(bool(_scenario_meta(r.scenario_type)["is_phishing"]), r.status) is True
+        if _is_verdict_correct(bool(_scenario_meta(r.scenario_type, lang)["is_phishing"]), r.status) is True
     )
     reported = sum(1 for r in rows if r.status == "reported")
     clicked = sum(1 for r in rows if r.status == "clicked")
@@ -150,9 +175,9 @@ async def list_simulations(user: Profile = Depends(get_current_user), db: AsyncS
                 "channel": s.channel,
                 "subject": s.subject,
                 "body_text": s.body_text,
-                "fictional_brand": s.fictional_brand,
-                **_scenario_meta(s.scenario_type),
-                "verdict_correct": _is_verdict_correct(bool(_scenario_meta(s.scenario_type)["is_phishing"]), s.status),
+                "fictional_brand": _legacy_brand_label(s.fictional_brand, s.scenario_type, lang),
+                **_scenario_meta(s.scenario_type, lang),
+                "verdict_correct": _is_verdict_correct(bool(_scenario_meta(s.scenario_type, lang)["is_phishing"]), s.status),
                 "clues": json.loads(s.clues_json or "[]"),
                 "status": s.status,
                 "reaction_delay_seconds": s.reaction_delay_seconds,
@@ -178,7 +203,9 @@ async def launch_simulation(
 ):
     st = await _get_or_init_settings(db, user.id)
     if st.paused:
-        raise HTTPException(status_code=409, detail="FR-P11: Simulation is paused by user")
+        # Automatically resume when user explicitly picks an in-app training case
+        st.paused = False
+        await db.commit()
 
     # FR-P11 Weekly cap (second simulation in same week blocked by default)
     if not body.bypass_weekly_cap_for_test:
@@ -189,7 +216,7 @@ async def launch_simulation(
                 SimulationRecord.created_at >= week_ago,
             )
         )
-        if recent.scalar_one_or_none():
+        if recent.scalars().first():
             raise HTTPException(status_code=429, detail="FR-P11: Second simulation in the same week is blocked by default")
 
     synthetic_pool = {

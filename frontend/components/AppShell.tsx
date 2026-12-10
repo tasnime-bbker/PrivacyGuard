@@ -336,8 +336,8 @@ export function AppShell({
               </h1>
               <p className="text-sm text-slate-600 leading-relaxed">
                 {tr(
-                  "Cet espace personnel est lié à votre compte authentifié (aucune session démo synthétique). Connectez-vous ou créez votre compte pour consulter vos données, générer des lettres RGPD et suivre vos exercices.",
-                  "This personal workspace reflects your authenticated account (no synthetic demo login). Sign in or create an account to access your scans, GDPR letters, fraud checks, and Tutor progress."
+                  "Cet espace personnel est lié à votre compte authentifié. Connectez-vous ou créez un compte pour accéder à vos analyses, lettres RGPD, inspections de fraude et cours.",
+                  "This personal workspace reflects your authenticated account. Sign in or create an account to access your scans, GDPR letters, fraud checks, and Tutor progress."
                 )}
               </p>
               <div className="flex flex-wrap gap-3 pt-2">

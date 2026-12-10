@@ -26,7 +26,6 @@ import {
   Trash2,
   ShieldAlert,
   ShieldCheck,
-  Shuffle,
   Layers,
 } from "lucide-react";
 import { apiFetch, TutorCatalogue } from "@/lib/api-client";
@@ -143,9 +142,11 @@ function TutorPage() {
   const [simOpenedAt, setSimOpenedAt] = useState<number>(Date.now());
   const [launchingSim, setLaunchingSim] = useState(false);
 
-  const loadSimulation = async () => {
+  const loadSimulation = async (lang: string = locale) => {
     try {
-      const box = await apiFetch<{ messages: SimMessage[]; stats: SimStats }>("/api/v1/simulation/inbox");
+      const box = await apiFetch<{ messages: SimMessage[]; stats: SimStats }>(
+        `/api/v1/simulation/inbox?lang=${encodeURIComponent(lang)}`
+      );
       setSimInbox(box.messages);
       setSimStats(box.stats);
       if (box.messages.length > 0 && !activeSimId) {
@@ -171,11 +172,11 @@ function TutorPage() {
 
   useEffect(() => {
     void loadCatalogue(locale);
+    void loadSimulation(locale);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locale]);
 
   useEffect(() => {
-    loadSimulation();
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
       const qTab = sp.get("tab");
@@ -348,14 +349,6 @@ function TutorPage() {
     } finally {
       setLaunchingSim(false);
     }
-  };
-
-  const launchRandomChallenge = async () => {
-    const recentTypes = new Set(simInbox.slice(0, 3).map((m) => m.scenario_type));
-    const pool = SIMULATOR_CASES.filter((c) => !recentTypes.has(c.key));
-    const candidates = pool.length ? pool : SIMULATOR_CASES;
-    const pick = candidates[Math.floor(Math.random() * candidates.length)];
-    await launchScenario(pick.key);
   };
 
   const recordSimDecision = async (id: string, event: "reported" | "trusted") => {
@@ -1042,15 +1035,6 @@ function TutorPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={launchingSim}
-                onClick={launchRandomChallenge}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-bold cursor-pointer shadow-sm disabled:opacity-50"
-              >
-                <Shuffle className="w-3.5 h-3.5" />
-                {tr("Défi aléatoire (Phishing ou Sûr ?)", "Blind Challenge (Phishing or Safe?)")}
-              </button>
               {(simStats?.total ?? 0) > 0 && (
                 <button
                   type="button"
@@ -1210,20 +1194,12 @@ function TutorPage() {
                     <div className="pt-1 flex flex-wrap gap-4">
                       <button
                         type="button"
-                        onClick={launchRandomChallenge}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#0f766e] dark:text-teal-400 hover:underline cursor-pointer"
-                      >
-                        <Shuffle className="w-3.5 h-3.5" />
-                        {tr("Passer au défi suivant", "Try next challenge")}
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => {
                           setTab("courses");
                           setSelectedModule("fraud_inspector");
                           setActiveLessonId(isPhishing ? "lesson-phishing-02" : "lesson-phishing-01");
                         }}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#0f766e] dark:text-teal-400 hover:underline cursor-pointer"
                       >
                         {tr("Voir le cours sur l'inspection d'en-têtes", "Review Header Inspection lesson")}
                         <ArrowRight className="w-3.5 h-3.5" />
