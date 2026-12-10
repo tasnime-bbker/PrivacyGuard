@@ -10,6 +10,7 @@ from typing import Any
 
 from app.contracts_models import PersonaSheet, RiskAssessment
 from app.contracts_models.pii import contains_cleartext_pii
+from app.llm_gateway import fournisseur_externe_actif
 from app.persona import vue_masquee
 
 from .chaine import TrouvailleAnalysee, est_nom_seul
@@ -56,12 +57,15 @@ def classement(analyse: Analyse) -> str | None:
 def vue_etat(analyse: Analyse | None) -> dict[str, Any]:
     if analyse is None:
         return {"etat": "non_lancee", "erreur": None, "classement": None, "trouvailles": 0,
-                "faits": 0, "total": 0, "bilan": None}
+                "faits": 0, "total": 0, "bilan": None,
+                "fournisseur_externe": fournisseur_externe_actif()}
     with analyse.verrou:
         bilan = asdict(analyse.bilan) if analyse.bilan is not None else None  # comptes seuls
         return {"etat": analyse.etat.value, "erreur": analyse.erreur,
                 "classement": classement(analyse), "trouvailles": len(analyse.trouvailles),
-                "faits": analyse.faits, "total": analyse.total, "bilan": bilan}
+                "faits": analyse.faits, "total": analyse.total, "bilan": bilan,
+                # Un booléen seulement (ADR-0014) : jamais l'URL, le modèle ni la clé.
+                "fournisseur_externe": fournisseur_externe_actif()}
 
 
 def vue_fiche(fiche: PersonaSheet) -> dict[str, Any]:

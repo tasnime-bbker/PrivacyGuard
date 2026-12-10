@@ -143,8 +143,8 @@ function AnalyseVide({ bilan }: { bilan?: Bilan }) {
 }
 
 const BANDEAUX = {
-  degrade: "Classement dégradé : le modèle local n'était pas disponible. Les catégories viennent de règles simples ; vérifiez-les avec attention.",
-  partiel: "Classement partiel : certaines trouvailles n'ont pas pu être classées par le modèle local.",
+  degrade: "Classement dégradé : le modèle d'IA n'était pas disponible. Les catégories viennent de règles simples ; vérifiez-les avec attention.",
+  partiel: "Classement partiel : certaines trouvailles n'ont pas pu être classées par le modèle d'IA.",
 } as const;
 
 function Probabilite({ valeur }: { valeur: number }) {

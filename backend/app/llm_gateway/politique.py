@@ -64,6 +64,7 @@ class MotifRefus(StrEnum):
     SORTIE_PII = "SORTIE_PII"
     UTILISATEUR_ABSENT = "UTILISATEUR_ABSENT"
     CONSENTEMENT_ABSENT = "CONSENTEMENT_ABSENT"
+    TEXTE_NON_MASQUE = "TEXTE_NON_MASQUE"
 
 
 class PolitiqueRefusee(ErreurPasserelle):
@@ -367,6 +368,20 @@ def verifier_champs(brut: str, schema: type[BaseModel]) -> None:
         )
 
 
+def verifier_texte_masque(prompt: str, systeme: str | None = None) -> None:
+    """Fournisseur externe (ADR-0014) : le prompt ET la consigne doivent passer le
+    MÊME contrôle que `MaskedDocument` (`contains_cleartext_pii`), sur leur forme de
+    contrôle. Sinon `PolitiqueRefusee(TEXTE_NON_MASQUE)` et rien ne part.
+
+    Même limite que `MaskedDocument` : un nom resté en clair n'est pas détectable.
+    """
+    from app.contracts_models.pii import contains_cleartext_pii
+
+    for partie in (systeme or "", prompt):
+        if contains_cleartext_pii(forme_de_controle(partie)):
+            raise _refuser(MotifRefus.TEXTE_NON_MASQUE)
+
+
 # --- Destination et consentement (FR-S32) -----------------------------------------
 class Destination(StrEnum):
     """Où part l'appel. `local` (Ollama) par défaut ; `cloud` jamais sans consentement."""
@@ -411,9 +426,11 @@ def verifier_destination(
 
 # --- Consommation (FR-S36) ---------------------------------------------------------
 # Coût en euros par million de tokens (entrée, sortie), par destination. Local :
-# nul. Aucun tarif cloud tant qu'aucun fournisseur n'est branché.
+# nul. Cloud (démo, ADR-0014) : le tarif de l'intermédiaire n'est pas connu du dépôt,
+# le coût est donc compté à 0 ; les TOKENS, eux, sont mesurés et journalisés.
 TARIFS_EUR_PAR_MILLION: dict[Destination, tuple[float, float]] = {
     Destination.local: (0.0, 0.0),
+    Destination.cloud: (0.0, 0.0),
 }
 
 

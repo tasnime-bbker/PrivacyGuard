@@ -114,12 +114,12 @@ def obtenir_services_simulation() -> ServicesSimulation:
     global _services
     with _verrou_services:
         if _services is None:
-            from app.llm_gateway import interroger_modele_valide
+            from app.llm_gateway import avec_fournisseur_externe, interroger_modele_valide
             from app.services.auth import auth_enabled, principal
 
             _services = ServicesSimulation(
                 registre=RegistreSimulations(), auth_active=auth_enabled, compte=principal.get,
-                consentement=_sans_consentement, interroger=interroger_modele_valide,
+                consentement=_sans_consentement, interroger=avec_fournisseur_externe(interroger_modele_valide),
                 horloge=lambda: datetime.now(UTC),
                 nouvel_id=lambda: f"sim-{uuid.uuid4().hex[:16]}")
         return _services

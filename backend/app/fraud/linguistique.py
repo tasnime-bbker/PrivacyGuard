@@ -26,6 +26,7 @@ from app.llm_gateway import (
     MODELE_DEFAUT,
     ErreurPasserelle,
     PolitiqueRefusee,
+    avec_fournisseur_externe,
     interroger_modele_valide,
     neutraliser,
 )
@@ -144,12 +145,17 @@ MAX_TEXTE_CAR = CONFIG_V1.max_texte_car
 construire_prompt = CONFIG_V1.construire_prompt
 
 
+# Partie B : fournisseur externe permis si l'opérateur l'active (ADR-0014) ;
+# sans `LLM_PROVIDER=openai_compatible`, c'est Ollama local comme avant.
+_INTERROGER_PAR_DEFAUT = avec_fournisseur_externe(interroger_modele_valide)
+
+
 def analyser_texte(
     texte_masque: str,
     *,
     modele: str = MODELE_DEFAUT,
     delai_s: float = DELAI_LINGUISTIQUE_S,
-    interroger: Interrogateur = interroger_modele_valide,
+    interroger: Interrogateur = _INTERROGER_PAR_DEFAUT,
     config: ConfigLinguistique = CONFIG_DEFAUT,
 ) -> ResultatLinguistique:
     """Un seul appel au modèle ; toute erreur donne un statut, jamais un signal inventé."""

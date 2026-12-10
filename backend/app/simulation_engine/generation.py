@@ -71,6 +71,7 @@ from app.llm_gateway import (
     MODELE_DEFAUT,
     PolitiqueRefusee,
     SortieNonConforme,
+    avec_fournisseur_externe,
     interroger_modele_valide,
     neutraliser,
 )
@@ -332,6 +333,11 @@ def _rejet(base: SimulationMessage, code: str,
     return _repli(base, FallbackReason.controle_echoue)
 
 
+# Partie B : fournisseur externe permis si l'opérateur l'active (ADR-0014) ;
+# sans `LLM_PROVIDER=openai_compatible`, c'est Ollama local comme avant.
+_INTERROGER_PAR_DEFAUT = avec_fournisseur_externe(interroger_modele_valide)
+
+
 def generer_message(
     user_id: str,
     type_scenario: str,
@@ -341,7 +347,7 @@ def generer_message(
     simulation_id: str,
     persona: PersonaMasquee,
     autorises: Collection[PersonaAttributeKind],
-    interroger: Callable[..., Any] = interroger_modele_valide,
+    interroger: Callable[..., Any] = _INTERROGER_PAR_DEFAUT,
     modele: str = MODELE_DEFAUT,
     horloge: Callable[[], datetime] = _maintenant,
     signaler_rejet: Callable[[str], None] | None = None,
