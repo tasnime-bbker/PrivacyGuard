@@ -115,6 +115,9 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 *.log
+*.db
+*.sqlite
+*.sqlite3
 .idea/
 .vscode/
 *.swp

@@ -1,153 +1,144 @@
 # PrivacyGuard
 
-**Boîte à outils de protection des données personnelles** — projet universitaire, 3 étudiants, 16 semaines.
+**Boîte à outils unifiée de protection des données personnelles, d'audit d'exposition numérique et de sensibilisation anti-fraude** — application bilingue (**FR / EN**, thème clair/sombre) conçue dans le respect du **RGPD** et de la **loi tunisienne n° 2004-63** sur la protection des données personnelles, avec priorité au traitement local.
 
-> L’application de revue personnelle utilise `backend/` et `frontend/`. Le dépôt contient aussi les modules de recherche et les services en cours de développement.
+> **Point d'entrée de l'application :** l'application web active repose sur [`frontend/`](frontend/) (**Next.js 15**) et [`backend/`](backend/) (**FastAPI**). Les autres répertoires (`services/`, `contracts/`, `apps/extension/`, `eval/`, `fixtures/`, `infra/`, `supabase/`, `docs/`) regroupent les contrats de données, l'extension navigateur, les suites d'évaluation, les migrations, les scripts CI et la documentation d'architecture.
 
-## But du projet
+---
 
-PrivacyGuard aide une personne à **découvrir, comprendre et réduire** son exposition de
-données personnelles, puis à **se sensibiliser** aux bonnes pratiques, le tout dans le
-respect du **RGPD** et avec un traitement **local** (LLM Ollama en local, pas d'envoi de
-données personnelles à un service tiers).
+## Fonctionnalités principales
 
-Pile technique : **FastAPI** (Python 3.11), **Next.js**, **Supabase** (PostgreSQL + pgvector),
-**Ollama** (LLM local), **Celery + Redis**, **Presidio + spaCy**.
+### 1. Self-Search, Audit d'Exposition & Scoring (`/check`, `/candidates`, `/results`)
+- **Découverte multi-sources encadrée** : recherche d'empreinte publique (requêtes Google / Serper + détection de profils via IDCrawl), collecte ciblée sur plateformes sociales après confirmation explicite de l'utilisateur (Facebook, Instagram, LinkedIn via Playwright / Apify), et vérification d'exposition d'e-mail / fuites de mots de passe.
+- **Évaluation du risque & Fiche Persona** (dans `/results`) : intégration du pipeline d'analyse (`backend/app/integration` -> `er` -> `persona` -> `risk`, exposé via `backend/app/api_analyse` et `session_risk_pipeline.py`) produisant un score d'exposition (0–99), le graphe de relations et la fiche *« Ce qu'un attaquant peut déduire »* strictement limitée aux constats confirmés par l'utilisateur (*« C'est moi »*).
 
-## Qui possède quoi
+### 2. Conformité RGPD / Loi 2004-63 & Signalements (`/letters`, `/reports`)
+- **Lettres juridiques déterministes (Jinja2)** : génération locale de requêtes (accès art. 15, rectification art. 16, effacement art. 17, opposition art. 21, déréférencement et loi tunisienne n° 2004-63) à partir de modèles figés et de champs bornés (aucune IA générative dans le texte juridique).
+- **Suivi des délais (30 jours) & revérification** : gestion des états (`draft`, `ready`, `sent`, `replied`, `resolved`, `escalated`), détection automatique d'échéance dépassée (`overdue`), revérification de l'URL cible (`/recheck`), export `.txt`, ouverture `mailto:` / Gmail Web et envoi SMTP serveur restreint à une liste blanche avec confirmation explicite journalisée.
+- **Preuves numériques & Escalade** : calcul d'empreinte **SHA-256** sur chaque constat, validation humaine obligatoire avant soumission (`human_validated`), annuaire d'organismes vérifiés et datés (INPDP, CNIL, ANSI/TunCERT, plateformes), export `.txt` / `mailto:` et chronologie d'escalade.
 
-| Membre | Rôle | Périmètre principal |
-|--------|------|---------------------|
-| **A** | Plateforme, confiance et collecte | `services/{api,collector,connectors,safe_inspect,remediation}`, `services/guardian` (avec B), `infra/`, `tools/trace`, `migrations/a`, `docs/security`, `docs/traceability`, `.github/` |
-| **B** (moi) | IA, pipeline de confidentialité et évaluation | `services/analysis`, `backend/app/{er,persona,risk,simulation_engine}`, `eval/`, `fixtures/`, `migrations/b`, `docs/evaluation` |
-| **C** | Produit, sensibilisation et conformité | `apps/`, `services/{letters,reports,form_analyzer,tutor,simulation_delivery}`, `packages/{ui,api-client}`, `migrations/c`, `docs/{ethics,dpia,legal,register}` |
+### 3. Inspecteur de Fraude Multi-Surfaces (`/fraud`, `/tools`)
+- **Analyse multi-canaux** : e-mails (texte brut, `.eml`, `.msg` ou captures d'écran lues par OCR), SMS / messages, liens et formulaires web (HTML, URL, capture ou extension Chrome MV3 dans [`apps/extension/`](apps/extension/)).
+- **Contrôles techniques & hybrides** : analyse des en-têtes MIME (`From`, `Reply-To`, `SPF`/`DKIM`/`DMARC`), vérification **DNS en direct** (`MX` / `SPF` / `DMARC` via `dnspython`), inspection *zero-click* avec neutralisation automatique des liens (`hxxp://` / `hxxps://`), et scoring hybride combinant heuristiques et LLM local (Ollama) sur texte préalablement masqué (PII). Fonctionne par défaut en mode éphémère (*Do not keep*).
+- **Audit de formulaires (RGPD art. 5)** : analyse uniquement la structure HTML, les libellés, les champs cachés suspects et les *dark patterns* — **jamais les valeurs saisies par l'utilisateur**.
 
-**Chemins partagés (double revue A + B) :** `services/guardian/` (contrôleur de politique),
-`backend/app/masking/`, `backend/app/llm_gateway/`. **Contrats (triple revue A + B + C) :** `contracts/`.
-L'autorité par chemin est définie dans [`.github/CODEOWNERS`](.github/CODEOWNERS) et chaque
-dossier porte un `README.md` d'une ligne précisant son but et son propriétaire.
+### 4. Tuteur Vie Privée, Assistant RAG & Simulateur Phishing (`/tutor`, `/simulation`)
+- **Parcours pédagogiques & quiz bilingues (FR / EN)** : leçons structurées autour du Self-Search, des droits RGPD / INPDP, de l'analyse de fraude/formulaires et de la sécurité des systèmes & réseaux.
+- **Assistant Q&A ancré (RAG)** : répond uniquement à partir des contenus de cours vérifiés de la plateforme et signale explicitement les questions hors périmètre.
+- **Simulateur de phishing (12 scénarios)** : mise en pratique mêlant e-mails/SMS frauduleux et communications légitimes.
 
-## Platform application
+### 5. Authentification & Espace Compte (`/account`, `/auth`)
+- Connexion via **Supabase Auth** (e-mail / mot de passe, confirmation par lien, réinitialisation, **Google OAuth**) et gestion du profil, des consentements et de l'export de compte, avec mode local de développement configurable (`AUTH_ENABLED=false`).
 
-See the [run guide](docs/platform-run-guide.md) for the existing self-check, new account controls, Supabase setup, and the RawCapture v2 integration. See [PROGRESS.md](PROGRESS.md) for verification status and the [platform threat model](docs/security/platform-threat-model.md) for deployment assumptions.
+---
 
-## Future work
+## Pile technique
 
-Add OAuth account connections to verify ownership of social profiles. The current account flow verifies control of the submitted email address and relies on the user’s confirmation when selecting social profiles.
+| Couche | Technologies |
+|---|---|
+| **Frontend** | Next.js 15, React 19, TypeScript, Tailwind CSS, Lucide Icons, Fluent UI, Supabase SSR |
+| **Backend API** | FastAPI (Python 3.11 / 3.13), Pydantic v2, SQLAlchemy Async (`aiosqlite` / `asyncpg`), Jinja2, `dnspython`, BeautifulSoup4 |
+| **Collecte & OCR** | Playwright (collecte sociale contrôlée), Tesseract OCR (`INSPECT_TESSERACT`), `extract-msg`, `openpyxl` |
+| **IA & Masquage** | Ollama en local (`qwen2.5`, etc.) ; passerelle externe optionnelle compatible OpenAI sur texte masqué (`ADR-0014`) |
+| **Auth, Stockage & Infra** | Supabase (Auth + PostgreSQL / Storage), Docker Compose, GitHub Actions (`ruff`, `pytest`, `tsc`, `Semgrep`, `gitleaks`) |
 
-## Démarrage en une commande
+---
 
-Prérequis : Docker + Docker Compose.
+## Organisation du dépôt
+
+```text
+PrivacyGuard/
+├── frontend/             # Application web Next.js 15 (interface utilisateur principale)
+├── backend/              # API FastAPI unifiée (c_modules, api_analyse, er/persona/risk, agents, services, tests)
+├── docker-compose.yml    # Orchestration locale conteneurisée (frontend + backend)
+├── .env.example          # Modèle complet des variables d'environnement (ne jamais committer .env)
+│
+├── contracts/            # Schémas JSON / OpenAPI / protocoles partagés (ex. raw_capture.v1/v2, finding.v1)
+├── services/             # Micro-services modulaires & modules Python vérifiés par la CI (dont safe_inspect)
+├── apps/                 # Extension navigateur MV3 (apps/extension/) & espace web historique
+├── packages/             # Paquets partagés (ui, api-client)
+├── eval/                 # Jeux d'évaluation et métriques IA (fraude, injection, classification)
+├── fixtures/             # Données exclusivement synthétiques pour les tests (contrôlées en CI)
+├── supabase/             # Schémas SQL, politiques RLS et seed Supabase
+├── migrations/           # Scripts de migration SQL / Alembic (a, b, c)
+├── infra/                # Scripts CI (check_fixtures_pii.py), Dockerfiles et configuration infra
+├── tools/                # Utilitaires de traçabilité (build_traceability.py)
+├── docs/                 # Guide d'exécution (platform-run-guide.md), ADR, sécurité, conformité
+└── .github/              # Workflows CI (ci.yml, platform.yml), CODEOWNERS et gabarits PR/Issues
+```
+
+---
+
+## Démarrage rapide
+
+### 1. Configuration de l'environnement
+
+Copiez `.env.example` vers `.env` à la racine du dépôt et adaptez les valeurs locales (ne jamais committer `.env`) :
 
 ```bash
-cp .env.example .env   # puis renseignez les valeurs locales (ne jamais committer .env)
-docker compose -f infra/docker-compose.yml up -d
+cp .env.example .env
 ```
 
-Cette commande démarre l'infrastructure locale : **PostgreSQL + pgvector**, **Redis** et
-**Ollama**. Les services applicatifs (`api`, `web`, …) restent commentés dans le
-`docker-compose.yml` tant que leurs `Dockerfile` n'existent pas (étape ultérieure).
+Variables utiles en développement local :
+- `APP_ENV=local`, `AUTH_ENABLED=false` (ou `true` avec `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`).
+- `SCAN_ARCHIVE_MODE=mock`, `EMAIL_CHECK_MODE=mock`, `PUBLIC_SEARCH_MODE=auto` (bascule automatiquement en mock si `SEARCH_API_KEY` est absent).
+- `OLLAMA_BASE_URL=http://localhost:11434` et `OLLAMA_MODEL=qwen2.5:7b` pour l'enrichissement IA local.
+- `ANALYSE_ENCRYPTION_KEY` et `PERSONA_HMAC_KEY` : clés base64 URL-safe de 32 octets requises pour le chiffrement de la fiche Persona et du scoring (voir `.env.example`).
 
-Vérifier/linter un service Python localement :
+Pour les configurations avancées (HTTPS local, Supabase Auth / Google OAuth, Facebook Ownership Verification, OCR Tesseract, LLM externe), consultez [`docs/platform-run-guide.md`](docs/platform-run-guide.md).
+
+### 2. Lancement en local (Backend + Frontend)
+
+**Backend (FastAPI — port `8000`) :**
+```bash
+cd backend
+python -m venv .venv
+# Windows PowerShell : .venv\Scripts\Activate.ps1
+# Linux / macOS      : source .venv/bin/activate
+pip install -r requirements.txt
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+**Frontend (Next.js — port `3000`) :**
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Ouvrez ensuite <http://127.0.0.1:3000>.
+
+### 3. Lancement via Docker Compose
 
 ```bash
-cd services/api
-pip install -r requirements-dev.txt
-ruff check .
-pytest
+docker compose up --build
 ```
 
-## Conventions de branches et de commits
+Docker Compose expose l'application sur <http://127.0.0.1:3000> et isole les volumes locaux (`local-results`, `application-state`).
 
-**Trunk-based** : `main` est **toujours publiable**. Branches **courtes** (< 3 jours),
-**fusion en squash**. Les fonctionnalités incomplètes passent derrière un **drapeau de
-fonctionnalité** (feature flag), **jamais** sur une branche longue.
+---
 
-**Noms de branches** `type/<ID>-<slug>` — l'**identifiant d'exigence est obligatoire pour
-`feat` et `fix`** :
+## Vérification, Tests & CI
 
-```
-feat/FR-S13-collecteur-poli
-fix/FR-S04-contournement
-docs/ADR-007-choix-llm
-chore/ci-semgrep
-```
+### Vérifications locales
+```bash
+# Vérification TypeScript frontend
+cd frontend
+npx tsc --noEmit
 
-Types : `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`.
-
-**Commits : Conventional Commits** + un pied de page `Refs: FR-S13`.
-
-```
-feat(guardian): collecteur poli respectant robots.txt
-
-Ajoute la signature du collecteur et son garde-fou de rate-limit.
-
-Refs: FR-S13
+# Tests backend (modules C, analyse, passerelle LLM et plateforme)
+cd ../backend
+pytest tests/test_member_c_c0_to_c8.py app/api_analyse/tests app/llm_gateway/tests
 ```
 
-## Flux de travail
+### Intégration continue (GitHub Actions)
+- [`.github/workflows/platform.yml`](.github/workflows/platform.yml) : vérifie `backend` (`ruff`, `pytest --cov`, `pip-audit`) et `frontend` (`tsc --noEmit`, `npm audit`).
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) : exécute `ruff` + `pytest` sur les modules modifiés, analyse statique **Semgrep**, détection de secrets **gitleaks** et validation PII sur `fixtures/` (`infra/ci/check_fixtures_pii.py`).
 
-1. Une **issue** par unité de travail (voir les modèles : Requirement, Bug, Spike, ADR,
-   Risk, Contract change, Eval task, Doc task). Chaque issue porte : **propriétaire**,
-   **priorité M/S/C** (MoSCoW), **module**, **estimation** et **critères d'acceptation**.
-2. Branche courte → PR en **squash** → revue par le·s propriétaire·s du chemin
-   (`CODEOWNERS`). Les chemins sensibles exigent **deux approbations**.
-3. La CI doit être **verte** (ruff, pytest + seuil de couverture, Semgrep, gitleaks,
-   dependency review) avant fusion.
-4. Décisions d'architecture → un **ADR** dans [`docs/adr/`](docs/adr/) (gabarit
-   [`0001-template.md`](docs/adr/0001-template.md)).
-5. **Journal** : une entrée courte par semaine et par membre dans
-   [`docs/journal/`](docs/journal/).
+---
 
-## Règles de sécurité **non négociables**
+## Règles de confidentialité & sécurité du dépôt
 
-1. **Aucun secret dans le dépôt.** Activez dans les réglages GitHub le *Secret scanning* et
-   la *Push protection* (voir [`docs/security/`](docs/security/)). La CI exécute **gitleaks**
-   et **Semgrep** à chaque push/PR.
-2. **La table de correspondance du masquage et les captures brutes ne sont jamais stockées
-   en clair ni versionnées.** Elles vivent en mémoire / dans un stockage chiffré hors dépôt
-   (patterns ignorés dans [`.gitignore`](.gitignore)).
-3. **`fixtures/` ne contient que des données synthétiques.** Une vérification CI
-   ([`infra/ci/check_fixtures_pii.py`](infra/ci/check_fixtures_pii.py)) **échoue** si un
-   fichier de fixtures contient un e-mail ou un téléphone **réel** hors domaines d'exemple.
-4. **Les journaux (logs) ne contiennent jamais de données personnelles.** Masquer/pseudonymiser
-   avant journalisation ; en cas de doute, ne pas journaliser la valeur.
-
-## Arborescence
-
-```
-privacyguard-ai/
-├─ .github/        workflows, modèles d'issues/PR, CODEOWNERS, dependabot
-├─ contracts/      openapi, jsonschema, protocols  (partagé — 2 approbations)
-├─ apps/           web (Next.js), extension (MV3)                         (C)
-├─ services/       12 services à plat :
-│                  api·collector·connectors·safe_inspect·remediation (A), guardian (A·B),
-│                  analysis (B), letters·reports·form_analyzer·tutor·simulation_delivery (C)
-├─ backend/app/    contracts_models·masking·llm_gateway·er·persona·risk·simulation_engine (B ; masking·llm_gateway A·B)
-├─ packages/       ui·api-client (C)
-├─ migrations/     a (A), b (B), c (C)  — Alembic
-├─ eval/           datasets, metrics, reports                            (B)
-├─ fixtures/       personas/pages/.eml synthétiques                      (B)
-├─ infra/          docker-compose, vault, ci                             (A)
-├─ tools/trace/    scripts de traçabilité                                (A)
-└─ docs/           spec, adr, architecture, journal (tous) ; ethics, dpia,
-                   legal, register (C) ; evaluation (B) ; security (A) ;
-                   evidence/FR-xxx, traceability
-```
-
-## Intégration continue
-
-Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — déclenché sur `push`
-vers `main` et sur chaque `pull_request` :
-
-- **ruff** (lint) + **pytest** avec seuil de couverture — uniquement sur les **projets Python
-  dont les fichiers changent** (matrice dynamique via `dorny/paths-filter`, pour économiser
-  le quota gratuit de minutes) ;
-- **Semgrep** (SAST) ;
-- **gitleaks** (secrets) ;
-- **fixtures-pii** (garde-fou données réelles dans `fixtures/`).
-
-> Pas de `dependency-review` : il exige GitHub Advanced Security (payant sur dépôt privé).
-
-Conçu pour **passer au vert sur un dépôt vide** (le seuil de couverture est provisoirement
-à 0 % — à relever dès que du code réel existe).
+1. **Aucun secret ni artefact personnel versionné** : les fichiers `.env`, clés (`*.key`, `*.pem`), bases SQLite locales (`*.db`), cookies et profils Chrome (`fb_cookies.json`, `ig_cookies.json`, `fb_chrome_profile/`, `ig_chrome_profile/`), ainsi que les résultats de scans (`fb_output/`, `.privacyguard/`) sont exclus via [`.gitignore`](.gitignore).
+2. **Données synthétiques uniquement dans `fixtures/`** : contrôlé automatiquement par la CI (`check_fixtures_pii.py`).
+3. **Masquage PII avant tout appel LLM** : les textes envoyés vers Ollama ou une API externe optionnelle sont préalablement pseudonymisés.
