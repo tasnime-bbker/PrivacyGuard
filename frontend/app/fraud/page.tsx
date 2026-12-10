@@ -544,7 +544,7 @@ function FraudPage() {
         <p>{tr("Vérifiez un e-mail, un SMS, un lien ou un formulaire suspect.", "Check a suspicious email, text, link, or form.")}</p>
       </header>
 
-      <div className="inspection-editor">
+      <div className="pg-console-panel inspection-editor">
         <form onSubmit={analyze} className="inspection-form" aria-busy={loading}>
           <div className="inspection-bar">
             <label>{tr("Support", "Format")}
@@ -586,153 +586,155 @@ function FraudPage() {
             </label>
           </div>
 
-          {inputMethod === "paste" && (
-            <div className="inspection-message">
-              <label htmlFor="inspection-text">
-                {surface === "form" ? tr("Code HTML", "HTML source") : tr("Texte à inspecter", "Text to inspect")}
-              </label>
-              <textarea id="inspection-text" rows={7} value={content} readOnly={loading}
-                onChange={(event) => setContent(event.target.value)}
-                placeholder={surface === "form" ? tr("Collez le code HTML ici", "Paste the HTML here")
-                  : tr("Collez le contenu du message ici", "Paste the message here")} />
-            </div>
-          )}
-
-          {inputMethod === "file" && (
-            <div className="space-y-3">
-              <label className="inspection-import flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 hover:border-teal-600 cursor-pointer transition-colors text-center">
-                <Upload className="w-6 h-6 text-teal-700 dark:text-teal-400" />
-                <div className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                  {tr(
-                    "Cliquez pour importer une capture d'écran ou un fichier (.eml / .html / .txt)",
-                    "Click to upload a screenshot or file (.eml / .html / .txt)"
-                  )}
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  {tr(
-                    "Les captures d'écran sont lues automatiquement (OCR) avec vérification de l'émetteur.",
-                    "Screenshots are read automatically via OCR along with sender verification."
-                  )}
-                </div>
-                <input
-                  type="file"
-                  accept=".eml,.msg,.txt,.html,.htm,image/*"
-                  onChange={handleFileUpload}
-                  disabled={loading}
-                  className="sr-only"
-                />
-              </label>
-
-              {uploadedFileName && (
-                <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-teal-50/60 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-xs">
-                  <span className="font-semibold text-teal-900 dark:text-teal-200 flex items-center gap-2">
-                    <ImageIcon className="w-4 h-4" />
-                    {uploadedFileName}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={clearAttachment}
-                    className="p-1 rounded-lg hover:bg-teal-100 dark:hover:bg-teal-900 text-teal-800 dark:text-teal-200"
-                    title={tr("Retirer", "Remove")}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-
-              {screenshotPreview && (
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 flex flex-col sm:flex-row gap-3 items-start">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={screenshotPreview}
-                    alt={tr("Aperçu de la capture", "Screenshot preview")}
-                    className="max-h-44 rounded-lg border border-slate-200 dark:border-slate-700 object-contain bg-white"
-                  />
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    {tr(
-                      "La capture sélectionnée sera analysée automatiquement par OCR et inspection anti-fraude dès que vous lancerez l'analyse.",
-                      "The selected screenshot will be read automatically via OCR and analyzed when you run the inspection."
-                    )}
-                  </p>
-                </div>
-              )}
-
-              {!screenshotPreview && uploadedFileName && (
-                <textarea
-                  rows={5}
-                  aria-label={tr("Texte du fichier", "File text")}
-                  readOnly={loading}
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs bg-slate-50 dark:bg-slate-900/60 font-mono"
-                />
-              )}
-            </div>
-          )}
-
-          {inputMethod === "link" && (
-            <div className="space-y-2">
-              <label htmlFor="inspection-link" className="block text-sm font-semibold">
-                {surface === "form"
-                  ? tr("URL de la page contenant le formulaire à auditer", "Web page URL containing the form to audit")
-                  : tr("Lien suspect à inspecter (sans jamais l'ouvrir dans le navigateur)", "Suspicious URL to inspect safely (never opened in a browser)")}
-              </label>
-              <input
-                id="inspection-link"
-                type="url"
-                readOnly={loading}
-                value={linkUrl}
-                onChange={(e) => setLinkUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-sm font-mono"
-              />
-            </div>
-          )}
-
-          <details className="inspection-options">
-            <summary>{tr("Confidentialité et analyse", "Privacy and analysis")}</summary>
-            <div className="inspection-switches">
-              <ConsentSwitch
-                checked={doNotKeep}
-                onChange={setDoNotKeep}
-                label={tr("Mode « Ne pas conserver »", "'Do not keep' privacy mode")}
-                description={tr("Rien n'est enregistré en base si activé.", "Nothing is persisted to the database when enabled.")}
-              />
-              {surface !== "form" && (
-                <ConsentSwitch
-                  checked={useAi}
-                  onChange={setUseAi}
-                  label={tr("Enrichissement IA contextuel local", "Local contextual AI enrichment")}
-                  description={tr("Masque les données personnelles avant analyse locale.", "Masks personal details before local analysis.")}
-                />
-              )}
-            </div>
-          </details>
-
-          <div className="inspection-actions">
-            <button
-              type="submit"
-              disabled={loading}
-              className="pg-button"
-            >
-              {loading
-                ? tr("Inspection en cours…", "Inspecting…")
-                : surface === "form"
-                ? tr("Inspecter le formulaire", "Inspect form")
-                : tr("Inspecter", "Inspect")}
-              <ArrowRight size={17} aria-hidden="true" />
-            </button>
-            {(content || linkUrl || uploadedFileName || verdict) && (
-              <button
-                type="button"
-                onClick={resetInspector}
-                disabled={loading}
-                className="pg-button pg-button-secondary"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                {tr("Vider l'entrée", "Clear input")}
-              </button>
+          <div className="inspection-input">
+            {inputMethod === "paste" && (
+              <div className="inspection-message">
+                <label htmlFor="inspection-text">
+                  {surface === "form" ? tr("Code HTML", "HTML source") : tr("Texte à inspecter", "Text to inspect")}
+                </label>
+                <textarea id="inspection-text" rows={7} value={content} readOnly={loading}
+                  onChange={(event) => setContent(event.target.value)}
+                  placeholder={surface === "form" ? tr("Collez le code HTML ici", "Paste the HTML here")
+                    : tr("Collez le contenu du message ici", "Paste the message here")} />
+              </div>
             )}
+
+            {inputMethod === "file" && (
+              <div className="space-y-3">
+                <label className="inspection-import flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 hover:border-teal-600 cursor-pointer transition-colors text-center">
+                  <Upload className="w-6 h-6 text-teal-700 dark:text-teal-400" />
+                  <div className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    {tr(
+                      "Cliquez pour importer une capture d'écran ou un fichier (.eml / .html / .txt)",
+                      "Click to upload a screenshot or file (.eml / .html / .txt)"
+                    )}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    {tr(
+                      "Les captures d'écran sont lues automatiquement (OCR) avec vérification de l'émetteur.",
+                      "Screenshots are read automatically via OCR along with sender verification."
+                    )}
+                  </div>
+                  <input
+                    type="file"
+                    accept=".eml,.msg,.txt,.html,.htm,image/*"
+                    onChange={handleFileUpload}
+                    disabled={loading}
+                    className="sr-only"
+                  />
+                </label>
+
+                {uploadedFileName && (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-teal-50/60 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-xs">
+                    <span className="font-semibold text-teal-900 dark:text-teal-200 flex items-center gap-2">
+                      <ImageIcon className="w-4 h-4" />
+                      {uploadedFileName}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearAttachment}
+                      className="p-1 rounded-lg hover:bg-teal-100 dark:hover:bg-teal-900 text-teal-800 dark:text-teal-200"
+                      title={tr("Retirer", "Remove")}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                {screenshotPreview && (
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 flex flex-col sm:flex-row gap-3 items-start">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={screenshotPreview}
+                      alt={tr("Aperçu de la capture", "Screenshot preview")}
+                      className="max-h-44 rounded-lg border border-slate-200 dark:border-slate-700 object-contain bg-white"
+                    />
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {tr(
+                        "La capture sélectionnée sera analysée automatiquement par OCR et inspection anti-fraude dès que vous lancerez l'analyse.",
+                        "The selected screenshot will be read automatically via OCR and analyzed when you run the inspection."
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {!screenshotPreview && uploadedFileName && (
+                  <textarea
+                    rows={5}
+                    aria-label={tr("Texte du fichier", "File text")}
+                    readOnly={loading}
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs bg-slate-50 dark:bg-slate-900/60 font-mono"
+                  />
+                )}
+              </div>
+            )}
+
+            {inputMethod === "link" && (
+              <div className="space-y-2">
+                <label htmlFor="inspection-link" className="block text-sm font-semibold">
+                  {surface === "form"
+                    ? tr("URL de la page contenant le formulaire à auditer", "Web page URL containing the form to audit")
+                    : tr("Lien suspect à inspecter (sans jamais l'ouvrir dans le navigateur)", "Suspicious URL to inspect safely (never opened in a browser)")}
+                </label>
+                <input
+                  id="inspection-link"
+                  type="url"
+                  readOnly={loading}
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-sm font-mono"
+                />
+              </div>
+            )}
+
+            <details className="inspection-options">
+              <summary>{tr("Confidentialité et analyse", "Privacy and analysis")}</summary>
+              <div className="inspection-switches">
+                <ConsentSwitch
+                  checked={doNotKeep}
+                  onChange={setDoNotKeep}
+                  label={tr("Mode « Ne pas conserver »", "'Do not keep' privacy mode")}
+                  description={tr("Rien n'est enregistré en base si activé.", "Nothing is persisted to the database when enabled.")}
+                />
+                {surface !== "form" && (
+                  <ConsentSwitch
+                    checked={useAi}
+                    onChange={setUseAi}
+                    label={tr("Enrichissement IA contextuel local", "Local contextual AI enrichment")}
+                    description={tr("Masque les données personnelles avant analyse locale.", "Masks personal details before local analysis.")}
+                  />
+                )}
+              </div>
+            </details>
+
+            <div className="inspection-actions">
+              <button
+                type="submit"
+                disabled={loading}
+                className="pg-button"
+              >
+                {loading
+                  ? tr("Inspection en cours…", "Inspecting…")
+                  : surface === "form"
+                  ? tr("Inspecter le formulaire", "Inspect form")
+                  : tr("Inspecter", "Inspect")}
+                <ArrowRight size={17} aria-hidden="true" />
+              </button>
+              {(content || linkUrl || uploadedFileName || verdict) && (
+                <button
+                  type="button"
+                  onClick={resetInspector}
+                  disabled={loading}
+                  className="pg-button pg-button-secondary"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {tr("Vider l'entrée", "Clear input")}
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </div>

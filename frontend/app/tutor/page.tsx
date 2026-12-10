@@ -425,10 +425,7 @@ function TutorPage() {
     <div className="training">
       {tab === "courses" && !activeLesson && (
         <header className="pg-page-heading training-heading">
-          <div>
-            <h1>{tr("Apprendre et s’entraîner", "Learn and practise")}</h1>
-            <p>{tr("Des leçons et des exercices pour protéger vos données.", "Lessons and exercises to help you protect your data.")}</p>
-          </div>
+          <h1>{tr("Apprendre et s’entraîner", "Learn and practise")}</h1>
           {data && (
             <div className="training-progress">
               <label htmlFor="tutor-progress">{data.completed_count}/{data.total_lessons} {tr("leçons validées", "lessons completed")}</label>
@@ -703,7 +700,7 @@ function TutorPage() {
           ) : (
             <>
               {nextLesson && selectedModule === "all" && !searchQuery.trim() && (
-                <button type="button" className="training-spotlight" onClick={() => setActiveLessonId(nextLesson.id)}>
+                <button type="button" className="pg-console-panel training-spotlight" onClick={() => setActiveLessonId(nextLesson.id)}>
                   <span>
                     <span className="training-spotlight-label">{tr("Prochaine leçon", "Next lesson")}</span>
                     <span className="training-spotlight-title">{nextLesson.title}</span>
@@ -845,7 +842,6 @@ function TutorPage() {
                             <span>
                               {lesson.module_label && <span className="training-lesson-module">{lesson.module_label}</span>}
                               <strong>{lesson.title}</strong>
-                              <span className="training-lesson-summary">{lesson.summary}</span>
                             </span>
                             <span className="training-lesson-meta">
                               {completedSet.has(lesson.id) && <CheckCircle2 size={16} aria-label={tr("Validé", "Completed")} />}

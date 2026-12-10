@@ -249,27 +249,28 @@ function ResultsContent() {
 
   return (
     <main className="scan-page results-page">
-      <ScanJourney current="results" />
-      <header className="pg-page-heading results-heading">
-        <div>
-          <h1>{tr("Vos résultats", "Your findings")}</h1>
-          <p>{tr("Vérifiez les correspondances avant de demander un retrait.", "Review your matches before requesting a removal.")}</p>
+      <div className="pg-console-panel results-overview">
+        <ScanJourney current="results" />
+        <header className="pg-page-heading results-heading">
+          <div>
+            <h1>{tr("Vos résultats", "Your findings")}</h1>
+            <p>{tr("Vérifiez chaque correspondance avant d’agir.", "Check each match before taking action.")}</p>
+          </div>
+          <Link className="pg-button" href="/espace/donnees">{tr("Analyser les résultats", "Analyse my findings")}<ArrowRight size={16} /></Link>
+        </header>
+        <div className="results-tabs" role="group" aria-label={tr("Sections des résultats", "Findings sections")}>
+          <button type="button" aria-pressed={tab === "web"} onClick={() => setTab("web")}>
+            <Globe2 size={18} aria-hidden="true" />{tr("Web", "Web")}<span>{findings.length}</span>
+          </button>
+          <button type="button" aria-pressed={tab === "accounts"} onClick={() => setTab("accounts")}>
+            <UsersRound size={18} aria-hidden="true" />{tr("Comptes", "Accounts")}<span>{agentRuns.length}</span>
+          </button>
+          <button type="button" aria-pressed={tab === "actions"} onClick={() => setTab("actions")}>
+            <Download size={18} aria-hidden="true" />{tr("Actions et exports", "Actions and exports")}
+          </button>
         </div>
-        <Link className="pg-button" href="/espace/donnees">{tr("Analyser les résultats", "Analyse my findings")}<ArrowRight size={16} /></Link>
-      </header>
-      {error && <MessageBar className="results-message" intent="error">{error}</MessageBar>}
-
-      <div className="results-tabs" role="group" aria-label={tr("Sections des résultats", "Findings sections")}>
-        <button type="button" aria-pressed={tab === "web"} onClick={() => setTab("web")}>
-          <Globe2 size={18} aria-hidden="true" />{tr("Web", "Web")}<span>{findings.length}</span>
-        </button>
-        <button type="button" aria-pressed={tab === "accounts"} onClick={() => setTab("accounts")}>
-          <UsersRound size={18} aria-hidden="true" />{tr("Comptes", "Accounts")}<span>{agentRuns.length}</span>
-        </button>
-        <button type="button" aria-pressed={tab === "actions"} onClick={() => setTab("actions")}>
-          <Download size={18} aria-hidden="true" />{tr("Actions et exports", "Actions and exports")}
-        </button>
       </div>
+      {error && <MessageBar className="results-message" intent="error">{error}</MessageBar>}
 
       {tab === "web" && (
         <section className="pg-panel results-content" aria-label={tr("Résultats web", "Web findings")}>
@@ -302,7 +303,12 @@ function ResultsContent() {
                     <span className="result-match" data-match={finding.exactMatch}>
                       {finding.exactMatch ? tr("Correspondance exacte", "Exact match") : tr("À vérifier", "Review")}
                     </span>
-                    {finding.snippet && <p className="result-snippet">{finding.snippet}</p>}
+                    {finding.snippet && (
+                      <details className="result-preview">
+                        <summary>{tr("Voir l’extrait", "Show excerpt")}</summary>
+                        <p className="result-snippet">{finding.snippet}</p>
+                      </details>
+                    )}
                     <Link className="result-removal" href={"/letters?url=" + encodeURIComponent(finding.url)
                       + "&domain=" + encodeURIComponent(finding.domain) + "&title=" + encodeURIComponent(finding.title)}>
                       {tr("Demander le retrait", "Request removal")}

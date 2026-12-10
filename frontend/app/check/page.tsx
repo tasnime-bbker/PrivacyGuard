@@ -155,9 +155,9 @@ function ScanForm() {
 
   return (
     <main className="scan-page scan-start">
-      <header className="pg-page-heading scan-start-heading">
+      <header className="pg-page-heading pg-console-panel scan-start-heading">
         <h1>{tr("Vérifier mon exposition", "Check my exposure")}</h1>
-          <p>{tr("Indiquez le nom sous lequel vos profils et publications apparaissent.", "Enter the name that appears on your profiles and posts.")}</p>
+        <p>{tr("Utilisez le nom qui figure sur vos profils publics.", "Use the name on your public profiles.")}</p>
         <ScanJourney current="details" />
       </header>
       <div className="check-layout">

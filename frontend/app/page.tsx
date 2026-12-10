@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowDown, LockKeyhole, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ExposureSample } from "@/components/ExposureSample";
+import { MessageDrill } from "@/components/MessageDrill";
 import { ToolDirectory } from "@/components/ToolDirectory";
 import { apiClient, setStoredToken, type UserProfile } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
@@ -12,7 +13,7 @@ import { useToast } from "@/components/ui";
 
 
 type AuthMode = "login" | "signup" | "recover" | "reset-password";
-const signedInDestinations = new Set(["/check", "/candidates", "/results", "/fraud", "/forms", "/tutor", "/tools",
+const signedInDestinations = new Set(["/check", "/candidates", "/results", "/fraud", "/forms", "/tutor", "/tutor?tab=training", "/tools",
   "/espace", "/espace/tableau-de-bord", "/espace/donnees", "/espace/tableau", "/espace/risque", "/espace/escroc",
   "/espace/verifier", "/espace/entrainement", "/espace/actions", "/espace/qualite", "/letters", "/reports", "/compliance"]);
 
@@ -243,7 +244,10 @@ export default function LandingPage() {
             <h2 id="landing-tools-title">{tr("Vos outils de sécurité", "Your security tools")}</h2>
             <Link href="/hub" className="pg-text-link">{tr("Voir le catalogue", "Browse the toolkit")}<ArrowRight size={16} /></Link>
           </div>
-          <ToolDirectory guest={!user} />
+          <div className="landing-workbench">
+            <ToolDirectory guest={!user} />
+            <MessageDrill />
+          </div>
         </section>
 
         {!user && (
@@ -251,7 +255,7 @@ export default function LandingPage() {
             <div className="access-intro">
               <LockKeyhole size={26} strokeWidth={1.6} />
               <h2 id="access-title">{authTitle}</h2>
-              <p>{tr("Connectez-vous pour faire une recherche sur vous-même et consulter vos résultats.", "Sign in to run a self-check and review your findings.")}</p>
+              <p>{tr("Connectez-vous pour utiliser les outils.", "Sign in to use the toolkit.")}</p>
             </div>
             <div className="access-form">
               {checking ? <p role="status">{tr("Vérification de votre session…", "Checking your session…")}</p> : (
