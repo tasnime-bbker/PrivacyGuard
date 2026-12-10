@@ -26,7 +26,7 @@ import {
 import { apiFetch, LegalLetter } from "@/lib/api-client";
 import { api } from "../../src/api";
 import type { ExposureFinding } from "../../src/api/types";
-import { Badge, Card, Stepper, useConfirm, useToast } from "@/components/ui";
+import { Badge, Card, useConfirm, useToast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 interface ControllerMatch {
@@ -101,7 +101,6 @@ function LettersPage() {
   const { tr } = useI18n();
   const { pushToast } = useToast();
   const confirm = useConfirm();
-  const [step, setStep] = useState(0);
   const [letters, setLetters] = useState<LegalLetter[]>([]);
   const [controllers, setControllers] = useState<ControllerMatch[]>([]);
   const [sessionFindings, setSessionFindings] = useState<ExposureFinding[]>([]);
@@ -166,7 +165,6 @@ function LettersPage() {
           setControllerEmail("");
         }
         setFromSearchLabel(qTitle || qDomain || qUrl);
-        setStep(1);
       }
     }
   }, []);
@@ -190,7 +188,6 @@ function LettersPage() {
     setControllerName(social ? social.legalEntity : cleanHost || f.title || "Site web");
     setControllerEmail("");
     setFromSearchLabel(f.title || cleanHost || f.url);
-    setStep(1);
   };
 
   const generateLetter = async (e: React.FormEvent) => {
@@ -221,7 +218,6 @@ function LettersPage() {
         tr("Lettre prête — vous pouvez encore la modifier ou la supprimer avant envoi.", "Letter prepared — you can still edit or delete it before sending."),
         "success"
       );
-      setStep(2);
       await loadAll();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
@@ -418,29 +414,17 @@ function LettersPage() {
 
   return (
     <div className="space-y-8 pb-6">
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-        <div className="space-y-2">
-          <h1 className="check-title flex items-center gap-3">
-            <FileText className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
-            {tr("Lettres RGPD & Suivi des Délais", "GDPR Letters & Deadline Tracker")}
-          </h1>
-          <p className="check-intro !mb-0 max-w-2xl">
-            {tr(
-              "1. Contactez directement le responsable du site ou le DPO du réseau social pour supprimer ou rectifier vos données. 2. Sans réponse après 30 jours, escaladez vers les organismes officiels.",
-              "1. Contact the website owner or social platform DPO directly to erase or rectify your data. 2. If unanswered after 30 days, escalate to official authorities."
-            )}
-          </p>
-        </div>
-        <div className="shrink-0">
-          <Stepper
-            steps={[
-              tr("1. Site & Destinataire", "1. Target & Recipient"),
-              tr("2. Lettre & Envoi email", "2. Letter & Email"),
-              tr("3. Suivi 30j / Escalade", "3. 30d Track / Escalate"),
-            ]}
-            current={step}
-          />
-        </div>
+      <div className="space-y-2">
+        <h1 className="check-title flex items-center gap-3">
+          <FileText className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
+          {tr("Lettres RGPD & Suivi des Délais", "GDPR Letters & Deadline Tracker")}
+        </h1>
+        <p className="check-intro !mb-0 max-w-2xl">
+          {tr(
+            "1. Contactez directement le responsable du site ou le DPO du réseau social pour supprimer ou rectifier vos données. 2. Sans réponse après 30 jours, escaladez vers les organismes officiels.",
+            "1. Contact the website owner or social platform DPO directly to erase or rectify your data. 2. If unanswered after 30 days, escalate to official authorities."
+          )}
+        </p>
       </div>
 
       {fromSearchLabel ? (
