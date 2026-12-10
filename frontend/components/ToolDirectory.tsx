@@ -56,7 +56,7 @@ export function ToolDirectory({ expanded = false, guest = false }: { expanded?: 
             <button key={key} type="button" aria-pressed={selected === index} aria-controls="tool-launch-panel"
               onClick={() => setSelected(index)}>
               <Icon size={20} aria-hidden="true" />
-              {tr(...category)}
+              {tr(category[0], category[1])}
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           ))}
@@ -71,10 +71,10 @@ export function ToolDirectory({ expanded = false, guest = false }: { expanded?: 
             <section className="tool-entry" key={tool.key} aria-labelledby={`tool-title-${tool.key}`}>
               <div className="tool-entry-main">
                 {expanded && <Icon size={23} className="tool-directory-icon" aria-hidden="true" />}
-                <Heading id={`tool-title-${tool.key}`}>{tr(...tool.title)}</Heading>
-                <p>{tr(...tool.description)}</p>
+                <Heading id={`tool-title-${tool.key}`}>{tr(tool.title[0], tool.title[1])}</Heading>
+                <p>{tr(tool.description[0], tool.description[1])}</p>
                 <Link href={href} className="pg-button">
-                  {tr(...tool.action)}<ArrowRight size={17} aria-hidden="true" />
+                  {tr(tool.action[0], tool.action[1])}<ArrowRight size={17} aria-hidden="true" />
                 </Link>
               </div>
               <ul>

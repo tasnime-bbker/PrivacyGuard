@@ -6,7 +6,7 @@ import { UserCheck, Trash2, Save, Plus, X, Download } from "lucide-react";
 import { AppShell } from "../../components/AppShell";
 import { apiClient, setStoredToken, type UserProfile } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
-import { useToast } from "@/components/ui";
+import { useConfirm, useToast } from "@/components/ui";
 
 type AccountStatus = {
   enabled: boolean;
@@ -38,6 +38,7 @@ async function supabaseAuthCall<T>(route: string, body?: Record<string, string>)
 export default function AccountPage() {
   const { tr } = useI18n();
   const { pushToast } = useToast();
+  const confirm = useConfirm();
 
   const [account, setAccount] = useState<AccountStatus>({ enabled: false });
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -161,9 +162,12 @@ export default function AccountPage() {
   };
 
   const handlePurgeActivity = async () => {
-    if (!window.confirm(tr("Supprimer vos lettres, signalements, audits et progression ?", "Delete all your letters, reports, form audits, and Tutor progress?"))) {
-      return;
-    }
+    if (!await confirm({
+      title: tr("Purger l’historique d’activité", "Clear activity history"),
+      message: tr("Supprimer vos lettres, signalements, audits et progression ?", "Delete all your letters, reports, form audits, and Tutor progress?"),
+      confirmLabel: tr("Tout supprimer", "Delete all"),
+      tone: "danger",
+    })) return;
     try {
       await fetch("/api/v1/auth/me/purge", { method: "DELETE", credentials: "include", headers: { Authorization: `Bearer ${window.localStorage.getItem("pg_access_token") || ""}` } });
       pushToast(tr("Historique et activités purgés", "Activity data purged"), "success");
@@ -173,9 +177,12 @@ export default function AccountPage() {
   };
 
   const handleDeleteAccount = async () => {
-    if (!window.confirm(tr("Supprimer définitivement votre compte personnel et toutes vos données ?", "Permanently delete your account and all your data?"))) {
-      return;
-    }
+    if (!await confirm({
+      title: tr("Supprimer le compte", "Delete account"),
+      message: tr("Supprimer définitivement votre compte personnel et toutes vos données ?", "Permanently delete your account and all your data?"),
+      confirmLabel: tr("Supprimer mon compte", "Delete account"),
+      tone: "danger",
+    })) return;
     try {
       if (account.enabled) {
         await fetch("/api/me/data", { method: "DELETE", credentials: "include" });
@@ -413,7 +420,7 @@ export default function AccountPage() {
             {/* LEFT 2 COLS: ESSENTIAL PERSONAL ACCOUNT DATA */}
             <form
               onSubmit={handleSaveProfile}
-              className="lg:col-span-2 rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-6 shadow-[5px_5px_0_#0f766e] space-y-5"
+              className="pg-panel lg:col-span-2 space-y-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2 m-0">
@@ -499,7 +506,7 @@ export default function AccountPage() {
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0f766e] dark:bg-teal-500 hover:bg-teal-800 dark:hover:bg-teal-400 disabled:opacity-60 text-white dark:text-slate-950 text-xs font-bold border-2 border-slate-900 shadow-[3px_3px_0_#0f1722] cursor-pointer transition-all"
+                  className="pg-button"
                 >
                   <Save className="w-4 h-4" />
                   {savingProfile ? tr("Enregistrement...", "Saving...") : tr("Enregistrer mes données", "Save personal data")}

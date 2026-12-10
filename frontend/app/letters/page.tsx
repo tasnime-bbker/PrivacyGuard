@@ -26,7 +26,7 @@ import {
 import { apiFetch, LegalLetter } from "@/lib/api-client";
 import { api } from "../../src/api";
 import type { ExposureFinding } from "../../src/api/types";
-import { Badge, Card, Stepper, useToast } from "@/components/ui";
+import { Badge, Card, Stepper, useConfirm, useToast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 interface ControllerMatch {
@@ -100,6 +100,7 @@ function LettersPage() {
   const router = useRouter();
   const { tr } = useI18n();
   const { pushToast } = useToast();
+  const confirm = useConfirm();
   const [step, setStep] = useState(0);
   const [letters, setLetters] = useState<LegalLetter[]>([]);
   const [controllers, setControllers] = useState<ControllerMatch[]>([]);
@@ -258,7 +259,12 @@ function LettersPage() {
   };
 
   const deleteDraft = async (id: string) => {
-    if (!window.confirm(tr("Supprimer ce brouillon de lettre RGPD ?", "Delete this GDPR letter draft?"))) return;
+    if (!await confirm({
+      title: tr("Supprimer le brouillon", "Delete draft"),
+      message: tr("Supprimer ce brouillon de lettre RGPD ?", "Delete this GDPR letter draft?"),
+      confirmLabel: tr("Supprimer", "Delete"),
+      tone: "danger",
+    })) return;
     try {
       await apiFetch(`/api/v1/letters/${id}`, { method: "DELETE" });
       if (editingId === id) setEditingId(null);

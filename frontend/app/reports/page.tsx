@@ -18,12 +18,13 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch, IncidentReport, LegalLetter, VerifiedRecipient } from "@/lib/api-client";
-import { Badge, Card, useToast } from "@/components/ui";
+import { Badge, Card, useConfirm, useToast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 function ReportsPage() {
   const { tr } = useI18n();
   const { pushToast } = useToast();
+  const confirm = useConfirm();
   const [recipients, setRecipients] = useState<VerifiedRecipient[]>([]);
   const [reports, setReports] = useState<IncidentReport[]>([]);
   const [letters, setLetters] = useState<LegalLetter[]>([]);
@@ -219,7 +220,12 @@ function ReportsPage() {
   };
 
   const deleteDraft = async (id: string) => {
-    if (!window.confirm(tr("Supprimer ce brouillon de signalement ?", "Delete this report draft?"))) return;
+    if (!await confirm({
+      title: tr("Supprimer le brouillon", "Delete draft"),
+      message: tr("Supprimer ce brouillon de signalement ?", "Delete this report draft?"),
+      confirmLabel: tr("Supprimer", "Delete"),
+      tone: "danger",
+    })) return;
     try {
       await apiFetch(`/api/v1/reports/${id}`, { method: "DELETE" });
       if (editingId === id) setEditingId(null);

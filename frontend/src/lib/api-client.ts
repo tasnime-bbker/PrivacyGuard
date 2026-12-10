@@ -150,6 +150,8 @@ export interface FormAnalysisResult {
   };
   policy_summary: { found: boolean; links: string[]; summary: string };
   dark_patterns: Array<{ pattern: string; severity?: string; detail: string }>;
+  red_flags?: Array<{ category: string; label: string; severity: string; points: number; excerpt: string; detail: string }>;
+  suspicion_status?: "not_suspicious" | "suspicious" | "highly_suspicious";
   exposure_correlation: Array<{ attribute: string; exposed_on: string; note: string }>;
   recommendations: string[];
   analysis_duration_ms: number;

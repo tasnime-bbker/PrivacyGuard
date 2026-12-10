@@ -19,7 +19,7 @@
   --panel: var(--surface-solid, #ffffff);
   --panel-2: var(--surface-2, #e9ede6);
   --line: var(--border-soft, #d5dcd1);
-  --radius: 6px;
+  --radius: 10px;
   --ombre: none;
 
   --low: #16a34a;
@@ -122,7 +122,7 @@
 .page { display: grid; gap: 20px; }
 
 /* --- En-tête et aide ------------------------------------------------------------------ */
-.entete h1 { margin: 0; font: 400 clamp(37px, 5vw, 64px)/1.03 var(--display-font, Georgia, serif); letter-spacing: -.025em; }
+.entete h1 { margin: 0; font: 670 clamp(30px, 4vw, 53px)/1.08 var(--body-font, system-ui); letter-spacing: -.025em; }
 .entete p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 
 .aide {

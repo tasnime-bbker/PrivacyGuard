@@ -9,6 +9,7 @@ import { ArrowDownloadRegular } from "@fluentui/react-icons";
 import { FileText, FolderLock, ArrowRight, ArrowUpRight, Search, Download, Globe2, UsersRound } from "lucide-react";
 import { AppShell } from "../../components/AppShell";
 import { ScanJourney } from "@/components/ScanJourney";
+import { useConfirm } from "@/components/ui";
 import { api } from "../../src/api";
 import type { ExposureFinding, PlatformAgentRun, ScanPageState, SearchDiagnostics } from "../../src/api/types";
 import { useI18n } from "@/lib/i18n";
@@ -79,6 +80,7 @@ function FacebookSearchSummary({
 
 function ResultsContent() {
   const { tr } = useI18n();
+  const confirm = useConfirm();
   const [state, setState] = useState<ScanPageState | null>(null);
   const [tab, setTab] = useState<"web" | "accounts" | "actions">("web");
   const [query, setQuery] = useState("");
@@ -544,16 +546,15 @@ function ResultsContent() {
             disabled={loading}
             onClick={async () => {
               const sessionId = window.sessionStorage.getItem("privacyGuardSession");
-              if (
-                !sessionId ||
-                !window.confirm(
-                  tr(
-                    "Supprimer cette analyse de votre compte ? Les fichiers locaux resteront sur cet appareil.",
-                    "Delete this scan from your account? Local result files will remain on this device."
-                  )
-                )
-              )
-                return;
+              if (!sessionId || !await confirm({
+                title: tr("Supprimer la recherche", "Delete scan"),
+                message: tr(
+                  "Supprimer cette analyse de votre compte ? Les fichiers locaux resteront sur cet appareil.",
+                  "Delete this scan from your account? Local result files will remain on this device."
+                ),
+                confirmLabel: tr("Supprimer", "Delete"),
+                tone: "danger",
+              })) return;
               try {
                 await api.deleteSession(sessionId);
                 window.location.assign("/check");
@@ -585,16 +586,15 @@ function ResultsContent() {
               disabled={loading}
               onClick={async () => {
                 const sessionId = window.sessionStorage.getItem("privacyGuardSession");
-                if (
-                  !sessionId ||
-                  !window.confirm(
-                    tr(
-                      "Vérifier votre email avec XposedOrNot et son empreinte avec Gravatar ?",
-                      "Check your verified email with XposedOrNot and check its hash with Gravatar?"
-                    )
-                  )
-                )
-                  return;
+                if (!sessionId || !await confirm({
+                  title: tr("Vérifier votre adresse e-mail", "Check your email address"),
+                  message: tr(
+                    "Vérifier votre email avec XposedOrNot et son empreinte avec Gravatar ?",
+                    "Check your verified email with XposedOrNot and check its hash with Gravatar?"
+                  ),
+                  confirmLabel: tr("Vérifier", "Check"),
+                  tone: "primary",
+                })) return;
                 try {
                   const path = `/api/session/${encodeURIComponent(sessionId)}`;
                   const consent = await fetch(`${path}/consent`, {

@@ -4,7 +4,7 @@ import "./globals.css";
 import "./design.css";
 import { ThemeProvider } from "@/lib/theme";
 import { I18nProvider } from "@/lib/i18n";
-import { ToastProvider } from "@/components/ui";
+import { ConfirmProvider, ToastProvider } from "@/components/ui";
 
 const sans = localFont({ src: "./fonts/instrument-sans.woff2", variable: "--font-instrument-sans", weight: "400 700", display: "swap" });
 const serif = localFont({
@@ -35,7 +35,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <ThemeProvider>
           <I18nProvider>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              <ConfirmProvider>{children}</ConfirmProvider>
+            </ToastProvider>
           </I18nProvider>
         </ThemeProvider>
       </body>
