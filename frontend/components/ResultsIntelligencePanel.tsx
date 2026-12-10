@@ -55,7 +55,7 @@ function normalizeHost(raw: string): string {
     .toLowerCase()
     .replace(/^https?:\/\//, "")
     .split("/")[0]
-    .replace(/^www\./, "");
+    .replace(/^(www|m|fr|en|web|l)\./, "");
 }
 
 export interface ResultsIntelligenceState {
@@ -511,7 +511,7 @@ export function ResultsIntelligencePanel({
   tr: Translator;
 }) {
   const [selectedScenario, setSelectedScenario] = useState<ScenarioAttaque | null>(null);
-  const [showAllFindings, setShowAllFindings] = useState(false);
+  const [showAllFindings, setShowAllFindings] = useState(true);
 
   const confirmedCount = intel.trouvailles.filter((t) => t.statut === "confirmed").length;
   const toReviewCount = intel.trouvailles.filter((t) => t.statut === "to_review" || t.statut === "new").length;
@@ -546,7 +546,7 @@ export function ResultsIntelligencePanel({
   return (
     <div className="space-y-6 mt-8">
       {/* HEADER + PIPELINE STATUS */}
-      <section className="rounded-3xl border-2 border-slate-900 dark:border-teal-500/40 bg-white dark:bg-slate-900 p-6 shadow-[5px_5px_0_#0f766e] space-y-5">
+      <section id="exposure-score" className="rounded-3xl border-2 border-slate-900 dark:border-teal-500/40 bg-white dark:bg-slate-900 p-6 shadow-[5px_5px_0_#0f766e] space-y-5 scroll-mt-24">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0f766e] dark:text-teal-400">
@@ -866,7 +866,7 @@ export function ResultsIntelligencePanel({
       </section>
 
       {/* PERSONA & RELATIONSHIP GRAPH (STRICTLY CONFIRMED FINDINGS OF VERIFIED USER) */}
-      <section className="rounded-3xl border-2 border-slate-900 dark:border-teal-500/40 bg-white dark:bg-slate-900 p-6 shadow-[5px_5px_0_#0f1722] space-y-5">
+      <section id="persona-graph" className="rounded-3xl border-2 border-slate-900 dark:border-teal-500/40 bg-white dark:bg-slate-900 p-6 shadow-[5px_5px_0_#0f1722] space-y-5 scroll-mt-24">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0f766e] dark:text-teal-400">

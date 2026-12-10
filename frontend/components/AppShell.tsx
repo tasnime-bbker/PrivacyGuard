@@ -157,9 +157,9 @@ export function AppShell({
   ];
 
   const selfSearchSteps = [
-    { href: "/check", label: tr("1. Données perso & Mot de passe", "1. Details & Password") },
-    { href: "/candidates", label: tr("2. Comptes & Scraping", "2. Accounts & Scraping") },
-    { href: "/results", label: tr("3. Résultats", "3. Results") },
+    { href: "/check", label: tr("1. Détails du profil", "1. Profile Details") },
+    { href: "/candidates", label: tr("2. Confirmer le compte", "2. Confirm Account") },
+    { href: "/results", label: tr("3. Résultats & Score", "3. Exposure Results & Score") },
     { href: "/letters", label: tr("4. Lettres RGPD", "4. GDPR Letters") },
     { href: "/reports", label: tr("5. Signalements", "5. Reports") },
   ];
