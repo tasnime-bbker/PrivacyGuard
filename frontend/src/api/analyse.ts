@@ -138,6 +138,8 @@ function lireEtat(v: unknown): T.EtatAnalyse {
     faits: nombre(o.faits, "faits"),
     total: nombre(o.total, "total"),
     ...(bilan ? { bilan } : {}),
+    ...(o.fournisseur_externe !== undefined && booleen(o.fournisseur_externe, "fournisseur externe")
+      ? { fournisseurExterne: true as const } : {}),
   };
 }
 

@@ -33,7 +33,7 @@ from email.parser import BytesParser
 from typing import Literal, Protocol
 
 from app.contracts_models import FraudVerdict
-from app.llm_gateway import MODELE_DEFAUT, interroger_modele_valide
+from app.llm_gateway import MODELE_DEFAUT, avec_fournisseur_externe, interroger_modele_valide
 
 from . import bareme as _bareme
 from .exposition import AUCUNE_EXPOSITION, SourceExposition, correler
@@ -117,12 +117,17 @@ def extraire_texte(message: MessageSuspect) -> str:
     return f"{sujet}\n{corps}".strip()
 
 
+# Partie B : fournisseur externe permis si l'opérateur l'active (ADR-0014) ;
+# sans `LLM_PROVIDER=openai_compatible`, c'est Ollama local comme avant.
+_INTERROGER_PAR_DEFAUT = avec_fournisseur_externe(interroger_modele_valide)
+
+
 def analyser_message(
     message: MessageSuspect,
     *,
     masqueur: Masqueur = masqueur_par_defaut,
     inspecteur: InspecteurTechnique | None = None,
-    interroger: Interrogateur = interroger_modele_valide,
+    interroger: Interrogateur = _INTERROGER_PAR_DEFAUT,
     exposition: SourceExposition = AUCUNE_EXPOSITION,
     modele: str = MODELE_DEFAUT,
     delai_modele_s: float = DELAI_LINGUISTIQUE_S,

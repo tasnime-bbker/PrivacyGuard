@@ -572,3 +572,14 @@ td .ligneBoutons { margin: 0; }
 .blocScore[data-principal] .carte { border: 2px solid var(--brand); box-shadow: 4px 4px 0 var(--shadow-offset); }
 .blocScore[data-principal] .scoreLigne { font-size: 28px; }
 .sansCoupure { white-space: nowrap; }
+
+/* --- Mode démo : fournisseur d'IA externe (ADR-0014) ------------------------------ */
+.bandeauDemo {
+  margin: 0 0 16px;
+  padding: 8px 14px;
+  border: 1.5px dashed var(--attention-bord);
+  border-radius: 12px;
+  background: var(--attention-fond);
+  color: var(--attention-texte);
+  font-size: 13.5px;
+}

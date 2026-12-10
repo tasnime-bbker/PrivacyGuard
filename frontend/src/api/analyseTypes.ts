@@ -100,6 +100,8 @@ export type EtatAnalyse = {
   total: number;
   /** Présent une fois l'analyse terminée. */
   bilan?: Bilan;
+  /** Présent (vrai) seulement si un service d'IA externe est utilisé (mode démo). */
+  fournisseurExterne?: true;
 };
 
 export type Trouvaille = {

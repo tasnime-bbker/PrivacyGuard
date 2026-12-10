@@ -4,14 +4,20 @@ Codes d'erreur rendus (jamais de texte du sous-processus) :
 - `MASQUAGE_INDISPONIBLE` : le masquage n'est pas installé ;
 - `DELAI_DEPASSE` : le travailleur a dépassé le délai, il est arrêté ;
 - `ANALYSE_ECHOUEE` : plantage, sortie illisible ou mal formée.
+
+Les lignes `{"repli": "<NomErreur>"}` du travailleur sont comptées, puis journalisées
+par motif (un nom de classe d'erreur, jamais de texte).
 """
 
 from __future__ import annotations
 
 import json
+import logging
+import re
 import subprocess
 import sys
 import threading
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -23,6 +29,9 @@ DOSSIER_BACKEND = Path(__file__).resolve().parents[2]
 DELAI_DEFAUT_S = 30 * 60.0  # le classement prend plusieurs secondes par document
 
 Fin = Callable[[ResultatAnalyse | None, str | None], None]
+
+_journal = logging.getLogger(__name__)
+_MOTIF = re.compile(r"[A-Za-z]{1,64}")
 
 
 class LanceurSousProcessus:
@@ -45,8 +54,9 @@ class LanceurSousProcessus:
         processus = subprocess.Popen(  # noqa: S603 - commande fixe, sans entrée utilisateur
             self.commande, cwd=self.dossier, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE)
+        replis: Counter[str] = Counter()
         lecteur = threading.Thread(target=_lire_progression,
-                                   args=(processus.stderr, progression), daemon=True)
+                                   args=(processus.stderr, progression, replis), daemon=True)
         lecteur.start()
         depasse = threading.Event()
 
@@ -68,6 +78,7 @@ class LanceurSousProcessus:
         finally:
             minuterie.cancel()
         lecteur.join(timeout=5)
+        _journaliser_replis(replis)
         if depasse.is_set():
             return None, "DELAI_DEPASSE"
         if code == CODE_MASQUAGE_INDISPONIBLE:
@@ -80,12 +91,24 @@ class LanceurSousProcessus:
             return None, "ANALYSE_ECHOUEE"
 
 
-def _lire_progression(flux, progression: Progression) -> None:
-    """Lit les lignes {"faits", "total"} ; ignore toute autre ligne sans la garder."""
+def _journaliser_replis(replis: Counter[str]) -> None:
+    for motif, nombre in sorted(replis.items()):
+        _journal.warning("analyse : %d repli(s) de classement, motif %s", nombre, motif)
+
+
+def _lire_progression(flux, progression: Progression,
+                      replis: Counter[str] | None = None) -> None:
+    """Lit les lignes {"faits", "total"} et compte les lignes {"repli": motif} ; ignore
+    toute autre ligne sans la garder. Un motif qui n'est pas un nom de classe est ignoré."""
     for brute in flux:
         try:
             ligne = json.loads(brute.decode("utf-8", errors="ignore"))
         except ValueError:
+            continue
+        if isinstance(ligne, dict) and set(ligne) == {"repli"}:
+            motif = ligne["repli"]
+            if replis is not None and isinstance(motif, str) and _MOTIF.fullmatch(motif):
+                replis[motif] += 1
             continue
         if isinstance(ligne, dict) and set(ligne) == {"faits", "total"}:
             try:

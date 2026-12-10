@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppShell } from "../../components/AppShell";
+import { BandeauFournisseur } from "../../components/espace/BandeauFournisseur";
 import { NavigationEspace } from "../../components/espace/Navigation";
 import styles from "../../components/espace/espace.module.css";
 
@@ -10,7 +11,7 @@ export default function LayoutEspace({ children }: { children: ReactNode }) {
     <AppShell requireAuth>
       <div className={styles.espace} lang="fr">
         <NavigationEspace />
-        <main className={styles.contenu}>{children}</main>
+        <main className={styles.contenu}><BandeauFournisseur />{children}</main>
       </div>
     </AppShell>
   );

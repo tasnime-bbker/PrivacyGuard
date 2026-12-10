@@ -129,6 +129,48 @@ Valeurs par défaut (ADR-0002) :
 structurée) ou `None` (modèle libre). `systeme` reste optionnel : sans consigne
 système, un seul message `user` est envoyé.
 
+## Fournisseur externe pour la démo (ADR-0014)
+
+Par défaut, rien ne change : tout part vers Ollama local. Pour la démo seulement,
+`LLM_PROVIDER=openai_compatible` (avec `LLM_API_BASE_URL`, `LLM_API_KEY`,
+`LLM_API_MODEL`) envoie vers une API compatible OpenAI les appels qui passent
+`fournisseur_externe_autorise=True` — seuls ceux de la partie B le font, via
+`avec_fournisseur_externe(interroger_modele_valide)` comme valeur par défaut de leur
+paramètre `interroger`. Les autres appelants restent sur Ollama.
+
+- Avant l'envoi : contrôle `TEXTE_NON_MASQUE` (même détecteur que `MaskedDocument`), puis
+  la politique habituelle ; refus = rien ne part.
+- Même délai, même reprise, mêmes erreurs typées ; configuration incomplète →
+  `FournisseurMalConfigure` (nomme la variable, jamais sa valeur).
+- La clé n'apparaît ni dans les journaux, ni dans les erreurs, ni dans `repr`.
+- En-tête `User-Agent: PrivacyGuard-demo/1.0` : l'agent par défaut d'urllib est refusé
+  par certains pare-feu (403). Un 403 sans corps JSON → « appel bloqué avant le
+  fournisseur externe » ; le corps n'est jamais cité.
+- Journal : `destination cloud`, modèle, durée, tokens ; jamais le contenu.
+- `interroger_modele_image` (image en base64, format OpenAI) : prévue, non utilisée.
+- Comparaison local / externe : `eval/metrics/comparer_fournisseurs.py`.
+
+### Limite de débit (429) et rythme (`debit.py`)
+
+Sur le chemin externe seulement (Ollama inchangé : un 429 y reste une 4xx,
+`ModeleIndisponible`, sans reprise) :
+
+- **HTTP 429** → attente puis nouvelle tentative, **au plus 3**, indépendamment de
+  `reprise`. Attente = `Retry-After` (en secondes) s'il est valide, sinon 2 s, 4 s, 8 s ;
+  chaque attente est plafonnée à 30 s. Après la 3ᵉ reprise : `LimiteDebitAtteinte`
+  (motif de repli lisible). Journal : « 429, attente X s, tentative n » seulement,
+  jamais le corps de la réponse ni la clé.
+- **`LLM_API_MAX_RPM`** (facultatif, requêtes par minute ; vide = pas de limite) :
+  intervalle minimal de `60 / LLM_API_MAX_RPM` secondes entre deux envois externes,
+  reprises comprises. Le rythme est partagé par tout le processus et sûr entre fils.
+  Valeur invalide (non numérique, nulle, négative) → `FournisseurMalConfigure`.
+  Offre gratuite de Groq : **25** recommandé.
+- `dormir` (paramètre de `interroger_modele`, `interroger_modele_valide` et
+  `interroger_modele_image`, `time.sleep` par défaut) réalise ces attentes ; les tests
+  l'injectent et ne dorment jamais.
+- `delai_s` vaut pour **chaque** requête : les attentes se font entre deux requêtes et
+  ne l'entament pas.
+
 ## Délai d'attente ≠ budget de performance
 
 Le `delai_s` de la passerelle est un **garde-fou contre un processus bloqué**,
@@ -157,6 +199,7 @@ volontairement large pour absorber le chargement à froid du modèle sans faire
 Exceptions (toutes dérivées de `ErreurPasserelle`, définies dans `erreurs.py` et
 `politique.py`) :
 - `ModeleIndisponible` (4xx) ;
+- `LimiteDebitAtteinte` (fournisseur externe : 429 après 3 nouvelles tentatives) ;
 - `ErreurServeur` (5xx après reprise) ;
 - `DelaiDepasse` ;
 - `ErreurReseau` ;

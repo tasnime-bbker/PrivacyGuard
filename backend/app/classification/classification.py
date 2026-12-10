@@ -36,6 +36,7 @@ from app.llm_gateway import (
     MODELE_DEFAUT,
     ErreurPasserelle,
     PolitiqueRefusee,
+    avec_fournisseur_externe,
     interroger_modele_valide,
     neutraliser,
 )
@@ -158,12 +159,17 @@ def _replier(
     )
 
 
+# Partie B : fournisseur externe permis si l'opérateur l'active (ADR-0014) ;
+# sans `LLM_PROVIDER=openai_compatible`, c'est Ollama local comme avant.
+_INTERROGER_PAR_DEFAUT = avec_fournisseur_externe(interroger_modele_valide)
+
+
 def classifier_signalement(
     document: MaskedDocument,
     *,
     modele: str = MODELE_DEFAUT,
     delai_s: float = DELAI_CLASSIFICATION_S,
-    interroger: Interrogateur = interroger_modele_valide,
+    interroger: Interrogateur = _INTERROGER_PAR_DEFAUT,
 ) -> ResultatClassification:
     """Classe un signalement (document masqué) en une catégorie + un score de confiance.
 
