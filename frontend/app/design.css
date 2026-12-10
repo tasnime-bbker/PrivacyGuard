@@ -798,6 +798,13 @@ html.dark .landing-cta .pg-button:not(.pg-button-secondary):hover:not(:disabled)
   .training-lesson-meta { flex-direction: column; gap: 4px; }
 }
 
+@media (max-width: 360px) {
+  .site-nav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .site-nav a { display: grid; place-items: center; min-height: 36px; padding: 6px 3px; text-align: center; white-space: normal; font-size: 12px; line-height: 1.18; }
+  .scan-journey { flex-wrap: wrap; gap: 7px 13px; font-size: 13px; }
+  .scan-journey li + li::before { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
   body { transition: none; }
