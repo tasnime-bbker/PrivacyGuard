@@ -457,6 +457,7 @@ async def verify_identity(payload: IdentityRequest, request: Request):
         raise HTTPException(403, "Use the verified email from your PrivacyGuard account.")
     session_id = str(uuid4())
     session = session_store.create(session_id, payload.model_dump(exclude={"use_test_email"}))
+    session["use_test_email"] = bool(payload.use_test_email)
     if account:
         session.update(owner_id=account.id, owner_email=account.email, verified=True)
     update_progress(session, "ready", "Identity details recorded for this local session", 0)
@@ -518,7 +519,9 @@ async def discover(payload: DiscoveryRequest, request: Request):
         ],
         "locked_platform_ids": sorted(platforms),
         "scraper_platform_ids": sorted(platforms & SCRAPER_PLATFORMS),
-        "facebook_verification_required": auth_enabled(),
+        "facebook_verification_required": auth_enabled() and not (
+            bool(session.get("use_test_email")) and local_testing_allowed(request)
+        ),
         "local_testing": local_testing_allowed(request),
         "state": session["discovery_state"],
     }
@@ -638,7 +641,9 @@ async def confirm_candidates(payload: ConfirmationRequest, request: Request):
         raise HTTPException(400, "A selected account is not available any more. Only confirmed accounts are kept; run a new self-check to choose again.")
 
     selected = [by_id[candidate_id] for candidate_id in dict.fromkeys(payload.candidate_ids)]
-    skip_facebook = payload.skip_facebook_verification_for_testing
+    skip_facebook = payload.skip_facebook_verification_for_testing or (
+        bool(session.get("use_test_email")) and local_testing_allowed(request)
+    )
     if skip_facebook and not local_testing_allowed(request):
         raise HTTPException(403, "Skipping Facebook verification is available on localhost only.")
     if auth_enabled():
@@ -673,7 +678,9 @@ async def search_platforms(payload: PlatformSearchRequest, request: Request):
 
     runnable = [candidate for candidate in selected if candidate["platform"] in requested_platforms]
     if auth_enabled():
-        testing = session.get("skip_facebook_verification_for_testing") and local_testing_allowed(request)
+        testing = (
+            session.get("skip_facebook_verification_for_testing") or session.get("use_test_email")
+        ) and local_testing_allowed(request)
         facebook_ownership.require_verified(session, runnable, testing=testing)
     task = start_task(session, "platforms", lambda: collect_platforms(session, runnable, sorted(requested_platforms), payload.session_id))
     return {"runs": await wait_for_task(session, task)}

@@ -117,6 +117,7 @@ function LettersPage() {
   );
   const [fromSearchLabel, setFromSearchLabel] = useState("");
   const [confirmSendMap, setConfirmSendMap] = useState<Record<string, boolean>>({});
+  const [quickEmailMap, setQuickEmailMap] = useState<Record<string, string>>({});
 
   // Inline editing state for un-sent letters (draft / ready)
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -308,10 +309,11 @@ function LettersPage() {
 
   const sendLetter = async (
     id: string,
-    channel: "copy" | "download" | "email",
+    channel: "copy" | "download" | "email" | "gmail",
     bodyText: string,
     subject: string,
-    recipientEmail?: string
+    recipientEmail?: string,
+    storedEmail?: string
   ) => {
     const confirmed = Boolean(confirmSendMap[id]);
     if (!confirmed) {
@@ -321,14 +323,24 @@ function LettersPage() {
       );
       return;
     }
-    if (channel === "email" && recipientEmail) {
-      const mailtoHref = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
-      window.location.href = mailtoHref;
+    const cleanRecipient = (recipientEmail || "").trim();
+    if ((channel === "email" || channel === "gmail") && !cleanRecipient) {
+      pushToast(
+        tr("Saisissez l'adresse e-mail du destinataire avant d'envoyer.", "Enter the recipient's email address before sending."),
+        "error"
+      );
+      return;
     }
     try {
+      if ((channel === "email" || channel === "gmail") && cleanRecipient && cleanRecipient !== (storedEmail || "").trim()) {
+        await apiFetch(`/api/v1/letters/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ controller_email: cleanRecipient }),
+        });
+      }
       await apiFetch(`/api/v1/letters/${id}/send`, {
         method: "POST",
-        body: JSON.stringify({ channel, confirm_send: true }),
+        body: JSON.stringify({ channel: channel === "gmail" ? "email" : channel, confirm_send: true }),
       });
       if (channel === "copy") {
         navigator.clipboard.writeText(`${subject}\n\n${bodyText}`);
@@ -340,7 +352,13 @@ function LettersPage() {
         a.download = `demande-rgpd-${id.slice(0, 8)}.txt`;
         a.click();
         pushToast(tr("Lettre téléchargée (.txt) et délai de 30 jours démarré", "Letter downloaded (.txt) and 30-day deadline started"), "success");
+      } else if (channel === "gmail") {
+        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(cleanRecipient)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+        window.open(gmailUrl, "_blank", "noopener,noreferrer");
+        pushToast(tr("Brouillon Gmail ouvert et suivi de 30 jours démarré", "Gmail compose opened and 30-day tracking started"), "success");
       } else {
+        const mailtoHref = `mailto:${encodeURIComponent(cleanRecipient)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+        window.location.href = mailtoHref;
         pushToast(tr("Client email ouvert vers le destinataire et suivi 30j démarré", "Mail client opened to recipient and 30d tracking started"), "success");
       }
       await loadAll();
@@ -836,27 +854,67 @@ function LettersPage() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(confirmSendMap[l.id])}
-                      onChange={(e) => setConfirmSendMap((prev) => ({ ...prev, [l.id]: e.target.checked }))}
-                    />
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    {tr("Je confirme l'envoi au destinataire", "I confirm sending to recipient")}
-                  </label>
+                <div className="space-y-3 pt-3 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(confirmSendMap[l.id])}
+                        onChange={(e) => setConfirmSendMap((prev) => ({ ...prev, [l.id]: e.target.checked }))}
+                      />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      {tr("Je confirme l'envoi au destinataire", "I confirm sending to recipient")}
+                    </label>
 
-                  <div className="flex flex-wrap gap-2">
-                    {l.controller_email && (
-                      <button
-                        type="button"
-                        onClick={() => sendLetter(l.id, "email", l.body_text, l.subject, l.controller_email)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
-                      >
-                        <Mail className="w-3.5 h-3.5" /> {tr("Envoyer par email", "Send by email")}
-                      </button>
+                    {!l.controller_email && (
+                      <div className="flex items-center gap-2">
+                        <label className="text-[11px] font-semibold text-slate-600">
+                          {tr("Email destinataire :", "Recipient email:")}
+                        </label>
+                        <input
+                          type="email"
+                          placeholder="dpo@site.com"
+                          value={quickEmailMap[l.id] ?? ""}
+                          onChange={(e) => setQuickEmailMap((prev) => ({ ...prev, [l.id]: e.target.value }))}
+                          className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs w-48 bg-white"
+                        />
+                      </div>
                     )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sendLetter(
+                          l.id,
+                          "email",
+                          l.body_text,
+                          l.subject,
+                          quickEmailMap[l.id] ?? l.controller_email,
+                          l.controller_email
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Mail className="w-3.5 h-3.5" /> {tr("Envoyer par email", "Send by email")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sendLetter(
+                          l.id,
+                          "gmail",
+                          l.body_text,
+                          l.subject,
+                          quickEmailMap[l.id] ?? l.controller_email,
+                          l.controller_email
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-[#0f766e] text-xs font-bold cursor-pointer"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> {tr("Ouvrir dans Gmail", "Open in Gmail")}
+                    </button>
                     <button
                       type="button"
                       onClick={() => sendLetter(l.id, "copy", l.body_text, l.subject)}
