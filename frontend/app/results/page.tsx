@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Button, MessageBar, ProgressBar, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { ArrowDownloadRegular, ArrowLeftRegular } from "@fluentui/react-icons";
 import { FileText, FolderLock, ArrowRight } from "lucide-react";
 import { AppShell } from "../../components/AppShell";
 import { WorkflowProgress } from "../../components/WorkflowProgress";
+import {
+  ResultFindingMatchControl,
+  ResultsIntelligencePanel,
+  useResultsIntelligence,
+} from "../../components/ResultsIntelligencePanel";
 import { api } from "../../src/api";
 import type { ExposureFinding, PlatformAgentRun, SearchDiagnostics } from "../../src/api/types";
 import { useI18n } from "@/lib/i18n";
@@ -81,7 +85,7 @@ function FacebookSearchSummary({
 export default function ResultsPage() {
   const { tr } = useI18n();
   const confirm = useConfirm();
-  const router = useRouter();
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const [findings, setFindings] = useState<ExposureFinding[]>([]);
   const [agentRuns, setAgentRuns] = useState<PlatformAgentRun[]>([]);
   const [searchDiagnostics, setSearchDiagnostics] = useState<SearchDiagnostics | null>(null);
@@ -171,8 +175,15 @@ export default function ResultsPage() {
   );
 
   useEffect(() => {
+    setSessionId(typeof window !== "undefined" ? window.sessionStorage.getItem("privacyGuardSession") : null);
     void load();
   }, [load]);
+
+  const intel = useResultsIntelligence(
+    sessionId,
+    !loading && (searchDiagnostics?.status === "complete" || findings.length > 0 || agentRuns.length > 0),
+    tr
+  );
 
   useEffect(() => {
     if (searchDiagnostics?.status !== "running" || error) return;
@@ -295,6 +306,11 @@ export default function ResultsPage() {
                         {item.title || item.url}
                       </a>
                       <p className="result-snippet">{item.snippet}</p>
+                      <ResultFindingMatchControl
+                        matches={intel.getMatchesForDomain(item.domain)}
+                        intel={intel}
+                        tr={tr}
+                      />
                     </TableCell>
                     <TableCell>
                       <Link
@@ -341,6 +357,11 @@ export default function ResultsPage() {
                     {run.recordCount} {tr("éléments trouvés", "items found")}
                   </p>
                 )}
+                <ResultFindingMatchControl
+                  matches={intel.getMatchesForDomain(run.platform)}
+                  intel={intel}
+                  tr={tr}
+                />
                 {profileDetails(run)}
                 {run.platform === "LinkedIn" && !run.records?.length && (
                   <p>{tr("Les détails du profil LinkedIn sont indisponibles.", "LinkedIn profile details are unavailable.")}</p>
@@ -500,12 +521,11 @@ export default function ResultsPage() {
           </section>
         )}
 
+        <ResultsIntelligencePanel intel={intel} tr={tr} />
+
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
           <Button appearance="primary" icon={<ArrowLeftRegular />} onClick={() => { window.location.href = "/check"; }}>
             {tr("Relancer un Self-Search", "Run another self-check")}
-          </Button>
-          <Button appearance="primary" icon={<ArrowRight />} onClick={() => router.push("/espace/donnees")}>
-            {tr("Analyser mes résultats", "Analyse my results")}
           </Button>
           <Button icon={<ArrowDownloadRegular />} disabled={loading} onClick={() => void download(api.downloadResultsJson, "privacyguard-results.json")}>
             {tr("Télécharger en JSON", "Download all as JSON")}

@@ -6,14 +6,12 @@ import {
   Search,
   ShieldAlert,
   GraduationCap,
-  UserCheck,
   ArrowRight,
   Sparkles,
   Radar,
   ShieldCheck,
   Mail,
   KeyRound,
-  LayoutDashboard,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -93,7 +91,7 @@ export default function LandingPage() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setActiveRadarIdx((prev) => (prev + 1) % 5);
+      setActiveRadarIdx((prev) => (prev + 1) % 3);
     }, 2800);
     return () => clearInterval(timer);
   }, []);
@@ -214,20 +212,8 @@ export default function LandingPage() {
     {
       num: "03",
       title: tr("Tuteur Vie Privée", "Privacy Tutor"),
-      status: tr("24 Cours • Quiz • Lab Phishing", "24 Lessons • Quizzes • Phishing Lab"),
-      detail: tr("Assistant IA sourcé + 8 scénarios pratiques de phishing", "Grounded AI tutor + 8 hands-on phishing scenarios"),
-    },
-    {
-      num: "04",
-      title: tr("Mon espace d'analyse", "My analysis space"),
-      status: tr("Risque • Escroc • Entraînement", "Risk • Scammer • Training"),
-      detail: tr("Ce qui est exposé sur vous, votre score de risque et quoi faire", "What is exposed about you, your risk score and what to do"),
-    },
-    {
-      num: "05",
-      title: tr("Mon Compte", "My Account"),
-      status: tr("Identifiants & Contrôle", "Identity & Controls"),
-      detail: tr("Gestion complète de vos données personnelles, MFA & export", "Full personal data management, MFA, export & deletion"),
+      status: tr("Cours • Quiz • Lab Phishing", "Lessons • Quizzes • Phishing Lab"),
+      detail: tr("Assistant IA sourcé + scénarios pratiques de phishing", "Grounded AI tutor + hands-on phishing scenarios"),
     },
   ];
 
@@ -236,10 +222,10 @@ export default function LandingPage() {
       num: "01",
       href: "/check",
       title: tr("Self-Search & Passage à l'action", "Self-Search & Action Flow"),
-      badge: tr("Données perso • Mot de passe • Scraping • RGPD", "Personal data • Password • Scraping • GDPR"),
+      badge: tr("Données perso • Mot de passe • Résultats • RGPD", "Personal data • Password • Results • GDPR"),
       desc: tr(
-        "Vérifiez votre exposition (nom, email, mot de passe HIBP), confirmez vos profils sociaux, analysez les résultats puis générez vos lettres RGPD ou signalements.",
-        "Check your public exposure (name, email, HIBP password check), confirm social accounts, inspect results, then send GDPR letters or incident reports."
+        "Vérifiez votre exposition (nom, email, mot de passe HIBP), confirmez vos profils sociaux, évaluez le score de risque et la fiche escroc, puis générez vos lettres RGPD ou signalements.",
+        "Check your public exposure (name, email, HIBP password check), confirm social accounts, review your risk score and persona graph, then send GDPR letters or incident reports."
       ),
       icon: Search,
       accent: "bg-[#0f766e] dark:bg-teal-500 text-white dark:text-slate-950",
@@ -262,15 +248,14 @@ export default function LandingPage() {
       icon: ShieldAlert,
       accent: "bg-rose-600 text-white",
       quickLinks: [
-        { href: "/fraud", label: tr("Inspecter Email / Msg / Lien", "Inspect Email / Msg / Link") },
-        { href: "/forms", label: tr("Auditer un Formulaire", "Audit a Form") },
+        { href: "/fraud", label: tr("Ouvrir l'Inspecteur", "Open Inspector") },
       ],
     },
     {
       num: "03",
       href: "/tutor",
       title: tr("Tuteur Vie Privée & Lab Phishing", "Privacy Tutor & Phishing Lab"),
-      badge: tr("Assistant IA • 24 Cours • 8 Scénarios Phishing", "AI Assistant • 24 Lessons • 8 Phishing Drills"),
+      badge: tr("Assistant IA • Cours • Quiz • Phishing Lab", "AI Assistant • Lessons • Quizzes • Phishing Lab"),
       desc: tr(
         "Apprenez les réflexes cybersécurité, entraînez-vous dans le simulateur anti-phishing sans risque, posez vos questions à l'assistant IA et consultez le volet conformité.",
         "Build security habits through guided lessons, multi-question quizzes, a safe phishing lab, and an offline privacy assistant."
@@ -282,127 +267,93 @@ export default function LandingPage() {
         { href: "/tutor?tab=training", label: tr("Lab Phishing", "Phishing Lab") },
       ],
     },
-    {
-      num: "04",
-      href: "/account",
-      title: tr("Mon Compte & Identité", "My Account & Identity"),
-      badge: tr("Profil • Identifiants • Sécurité MFA • Export", "Profile • Identifiers • Security • Export"),
-      desc: tr(
-        "Créez, modifiez ou supprimez vos données de profil personnel (nom, emails, téléphone, ville, employeur, pseudos), gérez votre mot de passe, 2FA et exports.",
-        "Create, update, or delete your personal profile details (name, emails, phone, city, handles), manage MFA security, and export/purge data."
-      ),
-      icon: UserCheck,
-      accent: "bg-slate-900 text-white",
-      quickLinks: [{ href: "/account", label: tr("Gérer mon compte", "Manage account") }],
-    },
-    {
-      num: "05",
-      href: "/espace/tableau-de-bord",
-      title: tr("Mon espace d'analyse", "My analysis space"),
-      badge: tr("Score de risque • Ce qu'un escroc sait • Plan d'action • Entraînement", "Risk score • What a scammer knows • Action plan • Training"),
-      desc: tr(
-        "Après votre self-search, l'analyse masque vos données, vous confirmez ce qui vous concerne, puis vous voyez votre score de risque, ce qu'un escroc pourrait faire et les actions pour réduire votre exposition.",
-        "After your self-search, the analysis masks your data, you confirm what is about you, then you see your risk score, what a scammer could do and the actions to reduce your exposure."
-      ),
-      icon: LayoutDashboard,
-      accent: "bg-[#0f766e] dark:bg-teal-500 text-white dark:text-slate-950",
-      quickLinks: [
-        { href: "/espace/tableau-de-bord", label: tr("Ouvrir mon espace", "Open my space") },
-        { href: "/espace/risque", label: tr("Mon risque", "My risk") },
-      ],
-      wide: true,
-    },
   ];
 
   return (
     <AppShell>
       <main className="landing-main space-y-12">
-        {/* HERO SECTION */}
-        <section className="toolkit-hero">
-          <div className="landing-copy pg-animate-up">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border-2 border-slate-900 bg-[#c7f241] text-slate-950 text-xs font-extrabold uppercase tracking-wider mb-5 shadow-[2px_2px_0_#0f1722]">
-              <Sparkles className="w-3.5 h-3.5" />
-              {tr("Atelier Protection & Vie Privée", "Privacy & Security Studio")}
-            </div>
-            <h1>
-              {tr(
-                "Voyez ce qui vous expose. Bloquez les fraudes. Agissez.",
-                "See what exposes you. Stop fraud. Take action."
-              )}
-            </h1>
-            <p className="landing-description">
-              {tr(
-                "Une plateforme unifiée pilotée par IA locale pour auditer votre empreinte numérique, inspecter vos e-mails, messages et formulaires suspects, et exercer vos droits RGPD & INPDP.",
-                "A unified local-AI workspace to audit your public footprint, pinpoint fraud across emails, messages, and forms, and exercise your privacy rights."
-              )}
-            </p>
+        {/* HERO SECTION (only shown before login) */}
+        {!checking && !user ? (
+          <section className="toolkit-hero">
+            <div className="landing-copy pg-animate-up">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border-2 border-slate-900 bg-[#c7f241] text-slate-950 text-xs font-extrabold uppercase tracking-wider mb-5 shadow-[2px_2px_0_#0f1722]">
+                <Sparkles className="w-3.5 h-3.5" />
+                {tr("Atelier Protection & Vie Privée", "Privacy & Security Studio")}
+              </div>
+              <h1>
+                {tr(
+                  "Voyez ce qui vous expose. Bloquez les fraudes. Agissez.",
+                  "See what exposes you. Stop fraud. Take action."
+                )}
+              </h1>
+              <p className="landing-description">
+                {tr(
+                  "Une plateforme unifiée pilotée par IA locale pour auditer votre empreinte numérique, inspecter vos e-mails, messages et formulaires suspects, et exercer vos droits RGPD & INPDP.",
+                  "A unified local-AI workspace to audit your public footprint, pinpoint fraud across emails, messages, and forms, and exercise your privacy rights."
+                )}
+              </p>
 
-            <div className="flex flex-wrap gap-3">
-              {user ? (
-                <a className="landing-action" href="#sections-hub">
-                  {tr("Accéder à mes 5 espaces", "Open my 5 workspaces")} <ArrowRight className="w-4 h-4" />
-                </a>
-              ) : (
+              <div className="flex flex-wrap gap-3">
                 <a className="landing-action" href="#auth-panel">
                   {tr("Se connecter / Créer un compte", "Sign in / Create account")} <ArrowRight className="w-4 h-4" />
                 </a>
-              )}
-            </div>
-          </div>
-
-          {/* ANIMATED PRIVACY RADAR STUDIO PREVIEW */}
-          <div className="pg-animate-up-delay-1 pg-float">
-            <div className="rounded-3xl border-2 border-slate-900 dark:border-teal-500/40 bg-[#0f1722] text-white p-6 shadow-[8px_8px_0_#0f766e] space-y-5 relative overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="relative w-9 h-9 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center">
-                    <Radar className="w-5 h-5 text-[#c7f241] pg-radar-sweep" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-bold tracking-wider uppercase text-[#c7f241]">
-                      {tr("Moniteur PrivacyGuard", "PrivacyGuard Monitor")}
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      {tr("5 modules connectés à votre compte", "5 workspaces bound to your account")}
-                    </div>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-[11px] font-semibold text-emerald-300">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 pg-pulse-dot" />
-                  {tr("Actif", "Live")}
-                </span>
               </div>
+            </div>
 
-              <div className="space-y-2.5">
-                {radarItems.map((item, idx) => {
-                  const isHighlighted = idx === activeRadarIdx;
-                  return (
-                    <div
-                      key={item.num}
-                      className={`p-3.5 rounded-2xl border transition-all duration-300 ${isHighlighted
-                          ? "bg-slate-800/90 border-[#c7f241] translate-x-1"
-                          : "bg-slate-900/50 border-slate-800/80 opacity-80"
-                        }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-mono text-xs font-bold text-[#c7f241]">{item.num}</span>
-                          <span className="text-sm font-bold text-white">{item.title}</span>
-                        </div>
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-950 text-slate-300 border border-slate-700">
-                          {item.status}
-                        </span>
+            {/* ANIMATED PRIVACY RADAR STUDIO PREVIEW */}
+            <div className="pg-animate-up-delay-1 pg-float">
+              <div className="rounded-3xl border-2 border-slate-900 dark:border-teal-500/40 bg-[#0f1722] text-white p-6 shadow-[8px_8px_0_#0f766e] space-y-5 relative overflow-hidden">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="relative w-9 h-9 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center">
+                      <Radar className="w-5 h-5 text-[#c7f241] pg-radar-sweep" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold tracking-wider uppercase text-[#c7f241]">
+                        {tr("Moniteur PrivacyGuard", "PrivacyGuard Monitor")}
                       </div>
-                      <p className="text-xs text-slate-400 mt-1 pl-7">{item.detail}</p>
+                      <div className="text-[11px] text-slate-400">
+                        {tr("3 outils connectés à votre compte", "3 core tools bound to your account")}
+                      </div>
                     </div>
-                  );
-                })}
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-700 text-[11px] font-semibold text-emerald-300">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 pg-pulse-dot" />
+                    {tr("Actif", "Live")}
+                  </span>
+                </div>
+
+                <div className="space-y-2.5">
+                  {radarItems.map((item, idx) => {
+                    const isHighlighted = idx === activeRadarIdx;
+                    return (
+                      <div
+                        key={item.num}
+                        className={`p-3.5 rounded-2xl border transition-all duration-300 ${isHighlighted
+                            ? "bg-slate-800/90 border-[#c7f241] translate-x-1"
+                            : "bg-slate-900/50 border-slate-800/80 opacity-80"
+                          }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <span className="font-mono text-xs font-bold text-[#c7f241]">{item.num}</span>
+                            <span className="text-sm font-bold text-white">{item.title}</span>
+                          </div>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-950 text-slate-300 border border-slate-700">
+                            {item.status}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 mt-1 pl-7">{item.detail}</p>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        ) : null}
 
-        {/* AUTH PANEL OR 4 WORKSPACE SECTIONS */}
+        {/* AUTH PANEL OR 3 CORE WORKSPACE TOOLS */}
         {!checking && !user ? (
           <section
             id="auth-panel"
@@ -691,20 +642,28 @@ export default function LandingPage() {
             </div>
           </section>
         ) : user ? (
-          <section id="sections-hub" className="space-y-5 pg-animate-up">
-            <div>
-              <h2 className="text-2xl font-black text-slate-900">
-                {tr("Choisissez votre espace de protection", "Choose your workspace")}
-              </h2>
+          <section id="sections-hub" className="space-y-6 pg-animate-up py-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                  {tr("Votre boîte à outils PrivacyGuard", "Your PrivacyGuard Toolkit")}
+                </h1>
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                  {tr(
+                    "Choisissez l'un des 3 espaces pour analyser votre exposition, inspecter un message ou apprendre à vous protéger.",
+                    "Select one of the 3 core tools to audit your exposure, inspect a suspicious message, or train your privacy reflexes."
+                  )}
+                </p>
+              </div>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-5">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {workspaceSections.map((sec) => {
                 const Icon = sec.icon;
                 return (
                   <div
                     key={sec.num}
-                    className={`rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-6 shadow-[5px_5px_0_#0f766e] flex flex-col justify-between gap-4 hover:-translate-y-1 transition-all duration-200${sec.wide ? " md:col-span-2" : ""}`}
+                    className="rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-[5px_5px_0_#0f766e] flex flex-col justify-between gap-4 hover:-translate-y-1 transition-all duration-200"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-3">
@@ -712,24 +671,24 @@ export default function LandingPage() {
                           <Icon className="w-5 h-5" />
                         </div>
                         <span className="font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#c7f241] text-slate-950 border border-slate-900">
-                          Section {sec.num}
+                          {sec.num}
                         </span>
                       </div>
                       <div>
-                        <h3 className="text-lg font-extrabold text-slate-900">{sec.title}</h3>
+                        <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">{sec.title}</h3>
                         <div className="text-[11px] font-semibold text-[#0f766e] dark:text-teal-400 mt-0.5">{sec.badge}</div>
                       </div>
-                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{sec.desc}</p>
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{sec.desc}</p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                       {sec.quickLinks.map((ql, idx) => (
                         <Link
                           key={ql.href}
                           href={ql.href}
                           className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${idx === 0
                               ? "bg-[#0f1722] dark:bg-teal-500 text-white dark:text-slate-950 hover:bg-[#0f766e]"
-                              : "bg-slate-100 text-slate-800 hover:bg-slate-200"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
                             }`}
                         >
                           {ql.label}

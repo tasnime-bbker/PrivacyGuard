@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createDarkTheme, createLightTheme, FluentProvider, type BrandVariants } from "@fluentui/react-components";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -9,6 +9,8 @@ import {
   ShieldAlert,
   GraduationCap,
   UserCheck,
+  ChevronDown,
+  ChevronUp,
   LogOut,
   LogIn,
   Lock,
@@ -46,6 +48,30 @@ export function AppShell({
   const { theme: colorMode, toggleTheme } = useTheme();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setUserMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userMenuOpen]);
+
+  useEffect(() => {
+    setUserMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     let active = true;
@@ -128,12 +154,6 @@ export function AppShell({
       active: inTutor,
       icon: GraduationCap,
     },
-    {
-      href: "/account",
-      label: tr("Mon Compte", "My Account"),
-      active: inAccount,
-      icon: UserCheck,
-    },
   ];
 
   const selfSearchSteps = [
@@ -204,24 +224,68 @@ export function AppShell({
             </div>
 
             {!checkingAuth && user ? (
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/account"
-                  title={user.email}
-                  className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-800 hover:border-slate-900"
-                >
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="max-w-[130px] truncate">{user.display_name || user.email}</span>
-                </Link>
+              <div className="relative" ref={userMenuRef}>
                 <button
                   type="button"
-                  onClick={handleLogout}
-                  title={tr("Déconnexion", "Sign out")}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-slate-900 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-600 hover:border-rose-600 hover:text-white text-slate-900 dark:text-slate-100 text-xs font-bold transition-colors cursor-pointer"
+                  onClick={() => setUserMenuOpen((open) => !open)}
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
+                  title={user.email}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 text-xs font-bold transition-all cursor-pointer ${
+                    userMenuOpen || inAccount
+                      ? "border-[#0f766e] bg-teal-50 dark:bg-teal-950/60 text-[#0f766e] dark:text-teal-300"
+                      : "border-slate-900 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 hover:border-[#0f766e]"
+                  }`}
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>{tr("Déconnexion", "Sign out")}</span>
+                  <UserCheck className="w-3.5 h-3.5 shrink-0 text-[#0f766e] dark:text-teal-400" />
+                  <span className="max-w-[130px] truncate">{user.display_name || user.email}</span>
+                  {userMenuOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                  )}
                 </button>
+
+                {userMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-56 rounded-2xl border-2 border-slate-900 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-[4px_4px_0_#0f766e] py-1.5 z-50"
+                  >
+                    <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                        {user.display_name || user.email}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {user.email}
+                      </div>
+                    </div>
+                    <Link
+                      href="/account"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-bold transition-colors ${
+                        inAccount
+                          ? "bg-teal-50 dark:bg-teal-950/60 text-[#0f766e] dark:text-teal-300"
+                          : "text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <UserCheck className="w-4 h-4 text-[#0f766e] dark:text-teal-400" />
+                      <span>{tr("Mon Compte", "My Account")}</span>
+                    </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        void handleLogout();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer text-left"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>{tr("Déconnexion", "Sign out")}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             ) : !checkingAuth ? (
               <Link
