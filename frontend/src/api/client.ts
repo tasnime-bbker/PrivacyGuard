@@ -1,4 +1,4 @@
-import type { ApiClient, Candidate, ExposureFinding, PlatformAgentRun, SearchDiagnostics, SearchSource, WorkflowProgress } from "./types";
+import type { ApiClient, Candidate, ExposureFinding, PlatformAgentRun, ScanPageState, SearchDiagnostics, SearchSource, WorkflowProgress } from "./types";
 import { apiBaseForPage } from "../lib/api-base";
 
 const apiBase = apiBaseForPage(process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api", "/api");
@@ -6,7 +6,17 @@ const sessionKey = "privacyGuardSession";
 const identityKey = "privacyGuardIdentity";
 const confirmationKey = "privacyGuardConfirmation";
 
+export function clearStoredScan() {
+  for (const key of [sessionKey, identityKey, confirmationKey]) window.sessionStorage.removeItem(key);
+}
+
 export class CheckStoppedError extends Error {}
+
+class RequestError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+  }
+}
 
 type StoredIdentity = { name: string; email: string; phone?: string };
 type StoredConfirmation = { urls: string[]; handles: string[]; allowedPlatformIds: string[] };
@@ -53,7 +63,7 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
   if (!response.ok) {
     const error = body && typeof body === "object" ? (body as { error?: { code?: unknown; message?: unknown } }).error : undefined;
     if (error?.code === "CHECK_STOPPED") throw new CheckStoppedError("This self-check was stopped.");
-    throw new Error(typeof error?.message === "string" ? error.message : `Request failed (${response.status}).`);
+    throw new RequestError(response.status, typeof error?.message === "string" ? error.message : `Request failed (${response.status}).`);
   }
   return body;
 }
@@ -241,6 +251,25 @@ function mapSearchDiagnostics(body: Record<string, unknown>): SearchDiagnostics 
   };
 }
 
+function mapScanState(value: unknown): ScanPageState {
+  return value === "ready" || value === "profiles" || value === "collecting" ? value : "start";
+}
+
+async function readScanView(view: "page" | "state"): Promise<Record<string, unknown>> {
+  const session = window.sessionStorage.getItem(sessionKey);
+  if (!session) return { state: "start" };
+  try {
+    return record(await request(`/results/${encodeURIComponent(session)}?view=${view}`, { cache: "no-store" }));
+  } catch (error) {
+    if (error instanceof RequestError && error.status === 404) return { state: "start" };
+    throw error;
+  }
+}
+
+export async function getScanState(): Promise<ScanPageState> {
+  return mapScanState((await readScanView("state")).state);
+}
+
 export const liveClient: ApiClient = {
   async verifyIdentity(input) {
     const { useTestEmail, ...identity } = input;
@@ -282,11 +311,12 @@ export const liveClient: ApiClient = {
   },
 
   async getResultsPage() {
-    const sessionId = readSession();
-    const body = record(await request(`/results/${encodeURIComponent(sessionId)}?view=page`));
+    const body = await readScanView("page");
+    const state = mapScanState(body.state);
     return {
-      findings: Array.isArray(body.results) ? body.results.map(mapExposureFinding) : [],
-      agentRuns: Array.isArray(body.agent_runs) ? body.agent_runs.map(mapAgentRun) : [],
+      state,
+      findings: state === "ready" && Array.isArray(body.results) ? body.results.map(mapExposureFinding) : [],
+      agentRuns: state === "ready" && Array.isArray(body.agent_runs) ? body.agent_runs.map(mapAgentRun) : [],
       diagnostics: mapSearchDiagnostics(body),
     };
   },

@@ -2,14 +2,15 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Field, Input, MessageBar } from "@fluentui/react-components";
-import { LockClosedRegular, MailRegular, SearchRegular, ShieldKeyholeRegular } from "@fluentui/react-icons";
+import { LockClosedRegular, SearchRegular, ShieldKeyholeRegular } from "@fluentui/react-icons";
 import { AppShell } from "../../components/AppShell";
+import { ScanJourney } from "@/components/ScanJourney";
 import { WorkflowProgress } from "../../components/WorkflowProgress";
 import { api } from "../../src/api";
 import { CheckStoppedError } from "../../src/api/client";
 import { useI18n } from "@/lib/i18n";
 
-export default function SelfCheckPage() {
+function ScanForm() {
   const { tr } = useI18n();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -136,194 +137,105 @@ export default function SelfCheckPage() {
     }
   }
 
+  async function publicOnly() {
+    if (!session || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      await api.searchExposure(consent);
+      if (!stopRequested.current) window.location.assign("/results");
+    } catch (reason) {
+      if (!stopRequested.current && !(reason instanceof CheckStoppedError)) {
+        setError(tr("La recherche publique a échoué.", "The public search could not be completed."));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <AppShell>
-      <main>
-        <div className="page-grid">
-          <section className="rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-6 sm:p-7 shadow-[5px_5px_0_#0f766e] space-y-4">
-            <p className="landing-kicker">
-              {tr("SECTION 01 · SELF-SEARCH (DONNÉES PERSO)", "SECTION 01 · SELF-SEARCH (PERSONAL DATA)")}
-            </p>
-            <h1 className="check-title">
-              {tr("Vos données personnelles, votre contrôle.", "Your details, your decision.")}
-            </h1>
-            <p className="check-intro">
-              {tr(
-                "Saisissez votre nom et votre email pour rechercher vos profils sociaux correspondants et expositions publiques, puis confirmez uniquement les comptes que vous contrôlez.",
-                "Enter your name and email to find possible matching social profiles and public web results, then confirm only accounts you control."
-              )}
-            </p>
-
-            <form onSubmit={runCheck} className="space-y-4">
-              <div className="ledger">
-                <div className="ledger-row">
-                  <span>01 / {tr("NOM COMPLET", "FULL NAME")}</span>
-                  <Field>
-                    <Input
-                      aria-label={tr("Nom complet", "Full name")}
-                      autoComplete="off"
-                      required
-                      value={name}
-                      onChange={(_, data) => setName(data.value)}
-                    />
-                  </Field>
-                  <span className="status-stamp">{tr("Requis", "Required")}</span>
-                </div>
-                <div className="ledger-row">
-                  <span>02 / EMAIL</span>
-                  <Field>
-                    <Input
-                      aria-label={tr("E-mail", "Email")}
-                      type="email"
-                      autoComplete="email"
-                      contentBefore={<MailRegular />}
-                      required
-                      readOnly={!authReady || Boolean(verifiedEmail && !useTestEmail)}
-                      value={email}
-                      onChange={(_, data) => setEmail(data.value)}
-                    />
-                  </Field>
-                  <span className="status-stamp">
-                    {verifiedEmail && !useTestEmail ? tr("Vérifié", "Verified") : tr("Requis", "Required")}
-                  </span>
-                </div>
-              </div>
-
-              {localTesting && verifiedEmail && (
-                <Checkbox
-                  size="medium"
-                  checked={useTestEmail}
-                  label={tr("Utiliser un autre e-mail pour le test local", "Use a different email for local testing")}
-                  onChange={(_, data) => {
-                    const enabled = data.checked === true;
-                    setUseTestEmail(enabled);
-                    if (!enabled) setEmail(verifiedEmail);
-                  }}
-                />
-              )}
-
-              <Checkbox
-                className="consent-check"
-                checked={consent}
-                onChange={(_, data) => setConsent(data.checked === true)}
-                label={tr(
-                  "Ce sont bien mes informations et j'autorise une recherche ponctuelle sur mes propres comptes uniquement.",
-                  "These are my details, and I authorize a one-time search for my own possible accounts."
-                )}
-              />
-              {archiveAvailable && (
-                <Checkbox
-                  className="consent-check"
-                  checked={cloudArchive}
-                  onChange={(_, data) => setCloudArchive(data.checked === true)}
-                  label={tr(
-                    "Enregistrer une copie privée chiffrée de ce scan dans mon compte.",
-                    "Save a private copy of this scan in my account."
-                  )}
-                />
-              )}
-
-              {error && (
-                <MessageBar intent="error" style={{ marginTop: 12 }}>
-                  {error}
-                </MessageBar>
-              )}
-
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button
-                  appearance="primary"
-                  type="submit"
-                  icon={<SearchRegular />}
-                  disabled={!authReady || !consent || loading}
-                >
-                  {loading
-                    ? tr("Recherche & Découverte en cours...", "Starting account review")
-                    : tr("Trouver mes comptes (IDCrawl + Web)", "Find my accounts")}
-                </Button>
-
-                {error && (
-                  <Button
-                    type="button"
-                    disabled={loading}
-                    onClick={async () => {
-                      setLoading(true);
-                      setError("");
-                      try {
-                        await api.searchExposure(consent);
-                        if (!stopRequested.current) window.location.assign("/results");
-                      } catch (reason) {
-                        if (!stopRequested.current && !(reason instanceof CheckStoppedError)) {
-                          setError(tr("La recherche publique a échoué.", "The public search could not be completed."));
-                        }
-                      } finally {
-                        setLoading(false);
-                      }
-                    }}
-                  >
-                    {tr("Continuer avec la recherche publique seule", "Continue with public search only")}
-                  </Button>
-                )}
-              </div>
-            </form>
-
-            <WorkflowProgress
-              key={session}
-              enabled={Boolean(session)}
-              working={loading}
-              onStopRequested={() => {
-                stopRequested.current = true;
-                setError("");
-              }}
-            />
-          </section>
-
-          {/* RIGHT SIDEBAR: HIBP K-ANONYMITY PASSWORD BREACH CHECK */}
-          <aside className="summary-panel space-y-4" aria-labelledby="password-check">
-            <div className="flex items-center gap-2 font-extrabold text-sm uppercase tracking-wide text-slate-900">
-              <ShieldKeyholeRegular className="w-5 h-5 text-[#0f766e] dark:text-teal-400" />
-              <h2 id="password-check" className="m-0 text-sm font-extrabold">
-                {tr("Vérification Mot de Passe (HIBP)", "Check a Password (HIBP)")}
-              </h2>
-            </div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {tr(
-                "Votre navigateur hache le mot de passe en local et n'envoie que les 5 premiers caractères SHA-1 (k-anonymat strict) pour vérifier s'il a fuité.",
-                "Your browser hashes locally and sends only the first 5 SHA-1 characters to Pwned Passwords (k-anonymity)."
-              )}
-            </p>
-            <Field label={tr("Mot de passe à vérifier", "Password")}>
-              <Input
-                type="password"
-                autoComplete="off"
-                contentBefore={<LockClosedRegular />}
-                value={password}
-                onChange={(_, data) => setPassword(data.value)}
-              />
+    <main className="scan-page scan-start">
+      <header className="pg-page-heading scan-start-heading">
+        <h1>{tr("Vérifier mon exposition", "Check my exposure")}</h1>
+          <p>{tr("Indiquez le nom sous lequel vos profils et publications apparaissent.", "Enter the name that appears on your profiles and posts.")}</p>
+        <ScanJourney current="details" />
+      </header>
+      <div className="check-layout">
+        <section className="pg-panel check-details" aria-label={tr("Vos informations", "Your details")}>
+          <form onSubmit={runCheck} className="scan-fields">
+            <Field label={tr("Nom complet", "Full name")} required>
+              <Input autoComplete="off" required value={name} disabled={loading}
+                onChange={(_, data) => setName(data.value)} />
             </Field>
-            <Button
-              appearance="primary"
-              disabled={!password || passwordStatus === tr("Vérification en cours...", "Checking…")}
-              onClick={() => void checkPassword()}
-            >
-              {tr("Tester ce mot de passe", "Check password")}
-            </Button>
-            {passwordStatus && (
-              <div
-                role="status"
-                className={`p-3 rounded-xl text-xs font-semibold border ${
-                  passwordLeaked === true
-                    ? "bg-rose-50 border-rose-200 text-rose-900"
-                    : passwordLeaked === false
-                    ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                    : "bg-slate-50 border-slate-200 text-slate-700"
-                }`}
-              >
-                {passwordStatus}
-              </div>
-            )}
-          </aside>
-        </div>
-      </main>
-    </AppShell>
+            <Field label={tr("Adresse e-mail", "Email address")} required
+              hint={verifiedEmail && !useTestEmail ? tr("Adresse vérifiée de votre compte", "Verified account email") : undefined}>
+              <Input type="email" autoComplete="email" required value={email} disabled={loading}
+                readOnly={!authReady || Boolean(verifiedEmail && !useTestEmail)}
+                onChange={(_, data) => setEmail(data.value)} />
+            </Field>
+            <div className="scan-choices">
+              <Checkbox checked={consent} disabled={loading} onChange={(_, data) => setConsent(data.checked === true)}
+                label={tr("J’autorise une recherche sur mes propres données.", "I agree to a search of my own information.")} />
+              {(archiveAvailable || (localTesting && verifiedEmail)) && (
+                <details>
+                  <summary>{tr("Options de recherche", "Scan options")}</summary>
+                  {localTesting && verifiedEmail && (
+                    <Checkbox checked={useTestEmail} disabled={loading}
+                      label={tr("Utiliser un autre e-mail pour le test local", "Use a different email for local testing")}
+                      onChange={(_, data) => {
+                        setUseTestEmail(data.checked === true);
+                        if (data.checked !== true) setEmail(verifiedEmail);
+                      }} />
+                  )}
+                  {archiveAvailable && (
+                    <Checkbox checked={cloudArchive} disabled={loading}
+                      label={tr("Conserver une copie privée chiffrée dans mon compte", "Save a private, encrypted copy to my account")}
+                      onChange={(_, data) => setCloudArchive(data.checked === true)} />
+                  )}
+                </details>
+              )}
+            </div>
+            {error && <MessageBar intent="error">{error}</MessageBar>}
+            <div className="scan-form-actions">
+              <Button appearance="primary" type="submit" icon={<SearchRegular />} disabled={!authReady || !consent || loading}>
+                {loading ? tr("Recherche en cours…", "Searching…") : tr("Trouver mes profils", "Find my profiles")}
+              </Button>
+              {error && session && (
+                <Button type="button" disabled={loading || !consent} onClick={() => void publicOnly()}>
+                  {tr("Recherche publique seulement", "Public search only")}
+                </Button>
+              )}
+            </div>
+          </form>
+          <WorkflowProgress key={session} enabled={Boolean(session)} working={loading} onStopRequested={() => {
+            stopRequested.current = true;
+            setError("");
+          }} />
+        </section>
+
+        <aside className="pg-panel scan-sidebar" aria-labelledby="password-check">
+          <ShieldKeyholeRegular className="text-[var(--blue)] text-2xl" />
+          <h2 id="password-check">{tr("Un mot de passe a-t-il fuité ?", "Has a password leaked?")}</h2>
+          <p>{tr("Cherchez un mot de passe dans les fuites connues.", "Look up a password in known breaches.")}</p>
+          <details className="mt-4">
+            <summary>{tr("Vérifier un mot de passe", "Check a password")}</summary>
+            <Field label={tr("Mot de passe", "Password")} className="mb-3">
+              <Input type="password" autoComplete="off" contentBefore={<LockClosedRegular />}
+                value={password} onChange={(_, data) => setPassword(data.value)} />
+            </Field>
+            <p className="mb-3">{tr("La vérification envoie seulement le début de son empreinte.", "The check sends only the first part of its hash.")}</p>
+            <Button appearance="primary" disabled={!password || passwordStatus === tr("Vérification en cours...", "Checking…")}
+              onClick={() => void checkPassword()}>{tr("Vérifier", "Check")}</Button>
+            {passwordStatus && <MessageBar className="mt-3" intent={passwordLeaked === true ? "warning" : passwordLeaked === false ? "success" : "info"}>
+              {passwordStatus}
+            </MessageBar>}
+          </details>
+        </aside>
+      </div>
+    </main>
   );
+}
+
+export default function SelfCheckPage() {
+  return <AppShell requireAuth><ScanForm /></AppShell>;
 }

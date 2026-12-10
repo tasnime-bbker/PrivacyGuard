@@ -19,8 +19,8 @@
   --panel: var(--surface-solid, #ffffff);
   --panel-2: var(--surface-2, #e9ede6);
   --line: var(--border-soft, #d5dcd1);
-  --radius: 16px;
-  --ombre: 0 10px 28px -18px rgba(15, 23, 34, 0.35);
+  --radius: 6px;
+  --ombre: none;
 
   --low: #16a34a;
   --medium: #d97706;
@@ -46,18 +46,18 @@
   grid-template-columns: 230px minmax(0, 1fr);
   gap: 20px;
   width: 100%;
-  max-width: 1480px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 20px 12px 64px;
   box-sizing: border-box;
   color: var(--ink);
-  font-family: "Inter", "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--body-font, system-ui);
   font-size: 15px;
   line-height: 1.55;
 }
 
 :global(html.dark) .espace {
-  --brand-texte: #5eead4;
+  --brand-texte: var(--blue);
   --brand-soft: color-mix(in srgb, var(--blue, #14b8a6) 14%, var(--surface-solid, #111827));
   --brand-bord: color-mix(in srgb, var(--blue, #14b8a6) 45%, var(--surface-solid, #111827));
   --sur-brand: #041311;
@@ -97,11 +97,13 @@
   box-shadow: var(--ombre);
 }
 .menu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.menuGroupe + .menuGroupe { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.menuGroupe > p { color: var(--muted); padding: 0 8px; margin: 0 0 5px; font-size: 12px; font-weight: 700; }
 .menu a {
   display: block;
   padding: 9px 12px;
   border: 1.5px solid transparent;
-  border-radius: 12px;
+  border-radius: 5px;
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
@@ -111,17 +113,16 @@
 }
 .menu a:hover:not([aria-current="page"]) { color: var(--ink); background: var(--brand-soft); }
 .menu a[aria-current="page"] {
-  background: var(--brand);
-  color: var(--sur-brand);
-  border-color: var(--border-strong);
-  box-shadow: 2px 2px 0 var(--shadow-offset);
+  background: var(--brand-soft);
+  color: var(--brand-texte);
+  border-color: var(--brand-bord);
 }
 
 .contenu { min-width: 0; }
 .page { display: grid; gap: 20px; }
 
 /* --- En-tête et aide ------------------------------------------------------------------ */
-.entete h1 { margin: 0; font-size: clamp(1.5rem, 2.4vw, 1.95rem); font-weight: 800; letter-spacing: -0.01em; }
+.entete h1 { margin: 0; font: 400 clamp(37px, 5vw, 64px)/1.03 var(--display-font, Georgia, serif); letter-spacing: -.025em; }
 .entete p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
 
 .aide {

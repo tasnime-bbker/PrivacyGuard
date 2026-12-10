@@ -19,15 +19,25 @@ export const PAGES_ESPACE = [
 /** Menu latéral de l'espace d'analyse ; la page courante porte `aria-current`. */
 export function NavigationEspace() {
   const chemin = usePathname();
+  const sections = [
+    { titre: "Comprendre mon exposition", pages: PAGES_ESPACE.slice(0, 5) },
+    { titre: "Agir et s’entraîner", pages: PAGES_ESPACE.slice(5, 8) },
+    { titre: "Sources", pages: PAGES_ESPACE.slice(8) },
+  ];
   return (
     <nav className={styles.menu} aria-label="Espace d'analyse">
-      <ul>
-        {PAGES_ESPACE.map((page) => (
-          <li key={page.href}>
-            <Link href={page.href} aria-current={chemin === page.href ? "page" : undefined}>{page.titre}</Link>
-          </li>
-        ))}
-      </ul>
+      {sections.map((section) => (
+        <div key={section.titre} className={styles.menuGroupe}>
+          <p>{section.titre}</p>
+          <ul>
+            {section.pages.map((page) => (
+              <li key={page.href}>
+                <Link href={page.href} aria-current={chemin === page.href ? "page" : undefined}>{page.titre}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }

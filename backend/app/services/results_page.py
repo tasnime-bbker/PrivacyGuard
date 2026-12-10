@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 RUN_FIELDS = ("source", "platform", "state", "message", "profile", "record_count", "image_count", "facebook_profile_access")
 PROFILE_FIELDS = {
@@ -58,6 +58,37 @@ def run_preview(run: dict) -> dict:
     return preview
 
 
-def results_page(summary: dict) -> dict:
+def scan_page_state(
+    summary: dict, session: dict | None,
+) -> Literal["start", "profiles", "collecting", "ready"]:
+    platform_capture = any(
+        run.get("state") in {"complete", "partial"}
+        for run in summary.get("agent_runs", [])
+        if isinstance(run, dict)
+    )
+    public_capture = summary.get("search_status") == "complete" or bool(summary.get("results"))
+    if session is None:
+        return "ready" if public_capture or platform_capture else "start"
+
+    stopped = session.get("stopped")
+    tasks = session.get("tasks", {})
+    if not stopped and any(not task.done() for task in tasks.values()):
+        return "collecting"
+    if platform_capture or (public_capture and (
+        session.get("public_results_requested") or session.get("platform_collection_done") or stopped
+    )):
+        return "ready"
+    if stopped or not (session.get("discovery_state") or session.get("search_started")):
+        return "start"
+    return "profiles"
+
+
+def results_page(summary: dict, state: str) -> dict:
+    if state != "ready":
+        return {"state": state, "results": [], "agent_runs": []}
     fields = ("results", "sources", "search_status", "search_error", "search_queries")
-    return {**select_fields(summary, fields), "agent_runs": [run_preview(run) for run in summary.get("agent_runs", [])]}
+    return {
+        **select_fields(summary, fields),
+        "state": state,
+        "agent_runs": [run_preview(run) for run in summary.get("agent_runs", [])],
+    }

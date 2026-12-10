@@ -206,27 +206,17 @@ export default function AccountPage() {
 
   return (
     <AppShell>
-      <main className="space-y-6 pg-animate-up">
-        <div>
-          <p className="landing-kicker">
-            {tr("Section 04 · Mon Compte & Identité", "Section 04 · My Account & Identity")}
-          </p>
-          <h1 className="check-title">
-            {tr("Gestion du compte & données personnelles", "Account & Personal Data Management")}
-          </h1>
-          <p className="check-intro">
-            {tr(
-              "Gérez votre profil personnel utilisé pour pré-remplir vos recherches Self-Search et lettres RGPD, configurez votre sécurité MFA et contrôlez vos données.",
-              "Manage your personal profile used to pre-fill Self-Search and GDPR letters, configure MFA security, and control your data."
-            )}
-          </p>
-        </div>
+      <main className="tool-page space-y-6">
+        <header className="pg-page-heading">
+          <h1>{tr("Mon compte", "My account")}</h1>
+          <p>{tr("Retrouvez vos informations, vos recherches enregistrées et les options de confidentialité.", "Find your details, saved scans, and privacy settings.")}</p>
+        </header>
 
         {error && <MessageBar intent="error">{error}</MessageBar>}
         {message && <MessageBar intent="success">{message}</MessageBar>}
 
         {!isAuthenticated ? (
-          <section className="max-w-lg rounded-3xl border-2 border-slate-900 dark:border-slate-700 bg-white p-6 shadow-[5px_5px_0_#0f766e] space-y-4">
+          <section className="max-w-lg pg-panel space-y-4">
             {isEntryMode ? (
               <div className="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-xl">
                 <button

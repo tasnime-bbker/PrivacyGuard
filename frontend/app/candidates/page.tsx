@@ -1,22 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Button, Checkbox, MessageBar, Text, Tooltip } from "@fluentui/react-components";
 import { SearchRegular, ShieldCheckmarkRegular } from "@fluentui/react-icons";
 import { AppShell } from "../../components/AppShell";
+import { ScanJourney } from "@/components/ScanJourney";
 import { WorkflowProgress } from "../../components/WorkflowProgress";
 import { api } from "../../src/api";
-import { CheckStoppedError } from "../../src/api/client";
+import { CheckStoppedError, getScanState } from "../../src/api/client";
 import type { Candidate } from "../../src/api/types";
 import { useI18n } from "@/lib/i18n";
 
-export default function CandidatesPage() {
+function ProfileReview() {
   const { tr } = useI18n();
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [scraperPlatforms, setScraperPlatforms] = useState<string[]>([]);
   const [confirmed, setConfirmed] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [needsIdentity, setNeedsIdentity] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [incomplete, setIncomplete] = useState(false);
@@ -72,8 +75,23 @@ export default function CandidatesPage() {
   }
 
   useEffect(() => {
-    void load();
-    return () => facebookPopup.current?.close();
+    let active = true;
+    void getScanState().then(
+      (state) => {
+        if (!active) return;
+        if (state === "start") {
+          setNeedsIdentity(true);
+          setLoading(false);
+        } else {
+          void load();
+        }
+      },
+      () => { if (active) void load(); },
+    );
+    return () => {
+      active = false;
+      facebookPopup.current?.close();
+    };
   }, []);
 
   async function verifyFacebook(candidate: Candidate) {
@@ -159,11 +177,17 @@ export default function CandidatesPage() {
     try {
       const confirmation = await api.confirmCandidates(selected, confirmed, skipFacebookForTesting);
       if (stopRequestedRef.current) return;
-      const publicSearch = api.searchExposure(true).catch(() => {});
       if (confirmation.allowedPlatformIds.length) {
-        await Promise.all([api.searchPlatforms(confirmation.allowedPlatformIds), publicSearch]);
+        await Promise.all([
+          api.searchPlatforms(confirmation.allowedPlatformIds),
+          api.searchExposure(true).catch(() => {}),
+        ]);
       } else {
-        await publicSearch;
+        await api.searchExposure(true);
+      }
+      if (stopRequestedRef.current) return;
+      if (await getScanState() !== "ready") {
+        throw new Error(tr("Aucune source n’a pu être vérifiée. Réessayez ou lancez une recherche publique.", "No source could be checked. Try again or run a public search."));
       }
       if (!stopRequestedRef.current) window.location.assign("/results");
     } catch (reason) {
@@ -203,19 +227,27 @@ export default function CandidatesPage() {
     (candidate) => candidate.platform === "Facebook" && selected.includes(candidate.id) && !candidate.facebookVerified
   );
 
+  if (needsIdentity) {
+    return (
+      <main className="empty-page">
+        <div className="empty-state">
+          <h1>{tr("Commencez par une recherche", "Start with a scan")}</h1>
+          <p>{tr("Saisissez vos informations pour trouver les profils correspondants.", "Enter your details to find matching profiles.")}</p>
+          <Link className="pg-button" href="/check">{tr("Lancer une recherche", "Start a scan")}</Link>
+        </div>
+      </main>
+    );
+  }
+
   return (
-    <AppShell requireAuth>
-      <main>
-        <p className="landing-kicker">
-          {tr("SECTION 01 · SELF-SEARCH / COMPTES & SCRAPING", "SECTION 01 · SELF-SEARCH / ACCOUNT MATCHES")}
-        </p>
-        <h1 className="check-title">{tr("Confirmez vos comptes", "Confirm your accounts")}</h1>
-        <p className="check-intro">
-          {tr(
-            "Vérifiez les profils candidats détectés et confirmez uniquement ceux qui vous appartiennent. Vous pouvez inspecter l'activité publique sur Facebook, Instagram et LinkedIn.",
-            "Review possible matches and confirm your profiles. You can check activity on Facebook, Instagram, and LinkedIn."
-          )}
-        </p>
+    <main className="scan-page">
+      <ScanJourney current="profiles" />
+      <header className="pg-page-heading">
+        <h1>{tr("Quels profils sont les vôtres ?", "Which profiles are yours?")}</h1>
+        <p>{tr("Cochez les comptes qui vous appartiennent pour vérifier leur activité publique.", "Select your own profiles to check their public activity.")}</p>
+      </header>
+      <div className="review-layout">
+        <div className="review-profiles">
         <WorkflowProgress
           enabled
           working={loading || running}
@@ -247,7 +279,7 @@ export default function CandidatesPage() {
           [...groups]
             .sort(([left], [right]) => left.localeCompare(right))
             .map(([platform, profiles]) => (
-              <section className="candidate-platform" key={platform} aria-label={platform}>
+              <section className="candidate-platform pg-panel" key={platform} aria-label={platform}>
                 <div className="candidate-platform-heading">
                   <h2>{platform}</h2>
                   {platform === "Facebook" && facebookRequired && localTesting && (
@@ -269,10 +301,11 @@ export default function CandidatesPage() {
                     <span className="status-stamp">{tr("Correspondance profil", "Profile match")}</span>
                   )}
                 </div>
-                <div className="ledger">
+                <div>
                   {profiles.map((candidate) => (
-                    <div className="candidate-row" key={candidate.id}>
+                    <div className="candidate-row" key={candidate.id} data-selected={selected.includes(candidate.id)}>
                       <Checkbox
+                        disabled={running || stopRequested}
                         checked={selected.includes(candidate.id)}
                         onChange={(_, data) =>
                           setSelected((current) =>
@@ -307,7 +340,7 @@ export default function CandidatesPage() {
                           {candidate.displayName ?? tr("Compte possible", "Possible account")}
                         </Text>
                         <a href={candidate.profile} target="_blank" rel="noreferrer">
-                          {candidate.profile}
+                          {tr("Ouvrir le profil", "Open profile")}
                         </a>
                         {candidate.headline && <Text block>{candidate.headline}</Text>}
                       </div>
@@ -322,8 +355,8 @@ export default function CandidatesPage() {
                             <Tooltip
                               relationship="description"
                               content={tr(
-                                "PrivacyGuard demande uniquement l’accès au profil Facebook de base pour vérifier votre nom, votre photo et l’identifiant de votre compte dans cette application.",
-                                "PrivacyGuard requests only Facebook’s basic profile permission to check your name, photo, and app-scoped account ID and verify this profile belongs to you."
+                                "Seul le profil de base est demandé pour vérifier le nom, la photo et l’identifiant Facebook.",
+                                "Only basic profile access is requested to verify your name, photo, and Facebook ID."
                               )}
                             >
                               <Button
@@ -346,27 +379,29 @@ export default function CandidatesPage() {
               </section>
             ))
         ) : !error && !incomplete && !stopRequested ? (
-          <MessageBar intent="info">
-            {tr(
-              "Aucun profil social correspondant n'a été trouvé. Vous pouvez tout de même lancer la recherche publique.",
-              "No matching social profiles were found. You can still run the public search."
-            )}
-          </MessageBar>
+          <p className="candidate-empty">
+            {tr("Aucun profil correspondant. Vous pouvez continuer avec la recherche publique.", "No matching profiles. You can continue with the public web search.")}
+          </p>
         ) : null}
-        <div className="candidate-actions">
+        </div>
+        <aside className="candidate-actions pg-panel" aria-labelledby="selected-profiles">
+          <h2 id="selected-profiles" aria-live="polite">{selected.length === 0 ? tr("Votre sélection", "Your selection") :
+            selected.length === 1 ? tr("1 profil sélectionné", "1 profile selected") :
+            tr(`${selected.length} profils sélectionnés`, `${selected.length} profiles selected`)}</h2>
           {needsFacebookVerification && (
-            <Text>{tr("Vérifiez les profils Facebook sélectionnés pour continuer.", "Verify the selected Facebook profiles to continue.")}</Text>
+            <p role="status">{tr("Vérifiez les profils Facebook sélectionnés pour continuer.", "Verify the selected Facebook profiles to continue.")}</p>
           )}
-          <Checkbox
+          {selected.length > 0 && <Checkbox
             checked={confirmed}
+            disabled={running || stopRequested}
             onChange={(_, data) => setConfirmed(data.checked === true)}
             label={tr(
               "Je confirme que chaque profil sélectionné m'appartient.",
               "I confirm every selected profile belongs to me."
             )}
-          />
+          />}
           <div className="action-row">
-            <Button
+            {selected.length > 0 && <Button
               appearance="primary"
               icon={<ShieldCheckmarkRegular />}
               disabled={!selected.length || !confirmed || loading || running || stopRequested || needsFacebookVerification}
@@ -377,13 +412,17 @@ export default function CandidatesPage() {
                 : hasScraperSelection
                 ? tr("Analyser les comptes sélectionnés", "Check selected accounts")
                 : tr("Enregistrer les profils sélectionnés", "Save selected profiles")}
-            </Button>
+            </Button>}
             <Button icon={<SearchRegular />} disabled={loading || running || stopRequested} onClick={() => void runPublicOnly()}>
               {tr("Recherche publique uniquement", "Public search only")}
             </Button>
           </div>
-        </div>
-      </main>
-    </AppShell>
+        </aside>
+      </div>
+    </main>
   );
+}
+
+export default function CandidatesPage() {
+  return <AppShell requireAuth><ProfileReview /></AppShell>;
 }

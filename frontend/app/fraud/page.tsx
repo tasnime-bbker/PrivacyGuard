@@ -2,12 +2,11 @@
 
 import { CWorkspaceShell } from "@/components/CWorkspaceShell";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ShieldAlert,
   ShieldCheck,
-  Lock,
   Upload,
   Send,
   GraduationCap,
@@ -116,8 +115,8 @@ const PRESET_SCAM_EXAMPLES: Array<{
 }> = [
   {
     id: "eml_spoof",
-    labelFr: "Email usurpé (Objet + Émetteur + Corps)",
-    labelEn: "Spoofed Email (Subject + Sender + Body)",
+    labelFr: "E-mail usurpé",
+    labelEn: "Spoofed email",
     kind: "eml",
     content:
       "From: \"BIAT Sécurité\" <alerte@support-client-info.top>\n" +
@@ -129,32 +128,32 @@ const PRESET_SCAM_EXAMPLES: Array<{
   },
   {
     id: "sms_delivery",
-    labelFr: "SMS Colis / Douane",
-    labelEn: "SMS Parcel / Customs",
+    labelFr: "SMS de livraison",
+    labelEn: "Delivery text",
     kind: "sms",
     content:
       "URGENT Poste Tunisienne: Votre colis TN-84920 est bloqué en douane. Payez 3,5 TND sous 24h et validez votre carte sur http://p0ste-tn-verif.xyz/login",
   },
   {
     id: "whatsapp_d17",
-    labelFr: "Message WhatsApp / D17",
-    labelEn: "WhatsApp / D17 trap",
+    labelFr: "Message de paiement",
+    labelEn: "Payment message",
     kind: "messaging",
     content:
       "Bonjour, j'achète votre article sur Tayara. Pour recevoir le paiement sur D17 / Flouci immédiatement, ouvrez ce lien https://bit.ly/3xRecevoirD17 et scannez ce QR code avec votre code PIN.",
   },
   {
     id: "extortion",
-    labelFr: "Harcèlement / Chantage",
-    labelEn: "Harassment / Blackmail",
+    labelFr: "Chantage",
+    labelEn: "Blackmail",
     kind: "text",
     content:
       "Votre webcam a enregistré une vidéo intime. Si vous ne versez pas 900 USD en bitcoin (BTC) sous 48h, je vais publier vos photos et diffuser à vos contacts.",
   },
   {
     id: "form_excessive",
-    labelFr: "Formulaire piégé (Champs excessifs)",
-    labelEn: "Risky Form (Excessive fields)",
+    labelFr: "Formulaire intrusif",
+    labelEn: "Intrusive form",
     kind: "form",
     formUrl: "https://shop.example.com/newsletter",
     formPurpose: "inscription newsletter",
@@ -168,8 +167,8 @@ const PRESET_SCAM_EXAMPLES: Array<{
   },
   {
     id: "clean_msg",
-    labelFr: "Message légitime (test)",
-    labelEn: "Legitimate notice (test)",
+    labelFr: "Message légitime",
+    labelEn: "Legitimate message",
     kind: "text",
     content:
       "Information La Poste Tunisienne : votre recommandé est disponible au guichet habituel sur présentation de votre pièce d'identité. Suivi officiel sur https://www.poste.tn",
@@ -179,7 +178,7 @@ const PRESET_SCAM_EXAMPLES: Array<{
 function FraudPage() {
   const { tr } = useI18n();
   const { pushToast } = useToast();
-  const [content, setContent] = useState(PRESET_SCAM_EXAMPLES[0].content);
+  const [content, setContent] = useState("");
   const [inputKind, setInputKind] = useState<FraudChannelKind>("eml");
   const [formUrl, setFormUrl] = useState("");
   const [formPurpose, setFormPurpose] = useState("inscription newsletter");
@@ -192,6 +191,12 @@ function FraudPage() {
   const [selectedRecipient, setSelectedRecipient] = useState("rec-tuncert");
   const [createdReportId, setCreatedReportId] = useState<string | null>(null);
   const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
+  const messageField = useRef<HTMLTextAreaElement>(null);
+  const verdictHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (verdict) verdictHeading.current?.focus();
+  }, [verdict]);
 
   useEffect(() => {
     return () => {
@@ -408,13 +413,15 @@ function FraudPage() {
     }
   };
 
-  const channelTabs: Array<{ id: FraudChannelKind; label: string }> = [
-    { id: "eml", label: tr("Email (.eml / texte)", "Email (.eml / text)") },
+  const channelOptions: Array<{ id: FraudChannelKind; label: string }> = [
+    { id: "eml", label: tr("E-mail", "Email") },
+    { id: "msg", label: tr("Fichier Outlook", "Outlook file") },
+    { id: "text", label: tr("Texte libre", "Plain text") },
     { id: "sms", label: "SMS" },
-    { id: "messaging", label: tr("Message / WhatsApp", "Message / WhatsApp") },
-    { id: "url", label: tr("Lien / URL", "Link / URL") },
+    { id: "messaging", label: tr("Messagerie / WhatsApp", "Chat / WhatsApp") },
+    { id: "url", label: tr("Lien", "Link") },
     { id: "screenshot", label: tr("Capture d'écran", "Screenshot") },
-    { id: "form", label: tr("Formulaire (Champs)", "Form (Inputs)") },
+    { id: "form", label: tr("Formulaire", "Form") },
   ];
 
   const playbookSteps =
@@ -423,94 +430,37 @@ function FraudPage() {
   const isDangerous = verdict && (verdict.risk_level === "critical" || verdict.risk_level === "high");
 
   return (
-    <div className="space-y-6 pg-animate-up">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="landing-kicker">
-            {tr("Section 02 · Agent Anti-Fraude & Conformité", "Section 02 · Fraud & Form Inspector Agent")}
-          </p>
-          <h1 className="check-title flex items-center gap-2.5">
-            <ShieldAlert className="w-7 h-7 text-rose-600 dark:text-rose-400 shrink-0" />
-            {tr("Inspecteur Multi-Supports (Email, Message, Lien, Formulaire)", "Multi-Surface Fraud Inspector")}
-          </h1>
-          <p className="check-intro !mb-0 max-w-3xl">
-            {tr(
-              "Détecte exactement les parties suspectes (objet, adresse émetteur, corps d'e-mail, liens piégés ou champs de saisie d'un formulaire) et identifie le type d'attaque (usurpation, harcèlement, phishing, collecte abusive) avec score 0–100.",
-              "Pinpoints suspicious fragments (email subject, sender, body, links, or form input fields) and identifies attack types (impersonation, harassment, phishing, excessive collection) with a 0–100 risk score."
-            )}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="emerald">
-            <Link2Off className="w-3.5 h-3.5" /> {tr("Liens neutralisés (hxxp)", "Links defanged")}
-          </Badge>
-          <Badge variant="slate">
-            <Lock className="w-3.5 h-3.5" /> {tr("Zéro ouverture navigateur", "Zero link visits")}
-          </Badge>
-        </div>
-      </div>
+    <div className="inspection">
+      <header className="pg-page-heading inspection-heading">
+        <h1>{tr("Inspecter un message", "Inspect a message")}</h1>
+        <p>{tr("Collez un message ou un lien suspect pour repérer les signes d’arnaque.", "Paste a suspicious message or link to check for signs of a scam.")}</p>
+      </header>
 
-      {/* Quick multi-channel presets */}
-      <div className="space-y-2">
-        <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
-          {tr("Tester un cas concret en 1 clic :", "Test a real scenario in 1 click:")}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {PRESET_SCAM_EXAMPLES.map((ex) => (
-            <button
-              key={ex.id}
-              type="button"
-              onClick={() => {
-                if (screenshotPreview) {
-                  URL.revokeObjectURL(screenshotPreview);
-                  setScreenshotPreview(null);
-                }
-                setInputKind(ex.kind);
-                setContent(ex.content);
-                if (ex.formUrl !== undefined) setFormUrl(ex.formUrl);
-                if (ex.formPurpose !== undefined) setFormPurpose(ex.formPurpose);
-              }}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-300 hover:border-slate-900 text-slate-800 cursor-pointer transition-colors"
-            >
-              {tr(ex.labelFr, ex.labelEn)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <Card className="p-6 space-y-4 border-2 border-slate-900 shadow-[5px_5px_0_#12151f]">
-        <form onSubmit={analyze} className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              {channelTabs.map((k) => (
-                <button
-                  key={k.id}
-                  type="button"
-                  onClick={() => setInputKind(k.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
-                    inputKind === k.id
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-600 border-slate-300 hover:border-slate-900"
-                  }`}
-                >
-                  {k.label}
-                </button>
-              ))}
-            </div>
-
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold cursor-pointer">
-              <Upload className="w-3.5 h-3.5" /> {tr("Importer fichier (.eml / .html / image)", "Import file (.eml / .html / image)")}
-              <input type="file" accept=".eml,.msg,.txt,.html,image/*" onChange={handleFileUpload} className="hidden" />
+      <div className="inspection-layout">
+        <form onSubmit={analyze} className="inspection-editor" aria-busy={loading}>
+          <div className="inspection-bar">
+            <label>
+              {tr("Format", "Format")}
+              <select value={inputKind} disabled={loading}
+                onChange={(event) => setInputKind(event.target.value as FraudChannelKind)}>
+                {channelOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+              </select>
+            </label>
+            <label className="inspection-import">
+              <Upload size={15} aria-hidden="true" /> {tr("Importer un fichier", "Import a file")}
+              <input type="file" accept=".eml,.msg,.txt,.html,image/*" onChange={handleFileUpload}
+                disabled={loading} className="sr-only" />
             </label>
           </div>
 
           {inputKind === "form" && (
             <div className="grid sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="inspection-form-url" className="block text-xs font-bold text-slate-700 mb-1">
                   {tr("URL du formulaire (optionnel si HTML collé)", "Form URL (optional if pasting HTML)")}
                 </label>
                 <input
+                  id="inspection-form-url"
                   type="url"
                   value={formUrl}
                   onChange={(e) => setFormUrl(e.target.value)}
@@ -519,10 +469,11 @@ function FraudPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label htmlFor="inspection-form-purpose" className="block text-xs font-bold text-slate-700 mb-1">
                   {tr("Finalité déclarée du formulaire", "Stated form purpose")}
                 </label>
                 <input
+                  id="inspection-form-purpose"
                   type="text"
                   value={formPurpose}
                   onChange={(e) => setFormPurpose(e.target.value)}
@@ -556,51 +507,76 @@ function FraudPage() {
             </div>
           )}
 
-          <textarea
-            rows={6}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-slate-50 font-mono"
-            placeholder={
-              inputKind === "form"
-                ? tr("Collez le HTML du formulaire (<form>...</form>) ou laissez vide si vous avez fourni une URL...", "Paste form HTML (<form>...</form>) or leave empty if URL is provided...")
-                : tr("Collez l'email complet (Objet/From/Corps), le SMS/message WhatsApp, ou le lien suspect...", "Paste full email (Subject/From/Body), SMS/WhatsApp message, or suspicious URL...")
-            }
-          />
-
-          <div className="grid md:grid-cols-2 gap-3">
-            <ConsentSwitch
-              checked={doNotKeep}
-              onChange={setDoNotKeep}
-              label={tr("Mode « Ne pas conserver »", "'Do not keep' privacy mode")}
-              description={tr("Rien n'est enregistré en base si activé.", "Nothing is persisted to the database when enabled.")}
+          <div className="inspection-message">
+            <label htmlFor="inspection-content">{inputKind === "form" ? tr("Code HTML", "HTML source") : tr("Texte à inspecter", "Text to inspect")}</label>
+            <textarea
+              id="inspection-content"
+              ref={messageField}
+              rows={8}
+              value={content}
+              readOnly={loading}
+              onChange={(event) => setContent(event.target.value)}
+              placeholder={inputKind === "form"
+                ? tr("Collez le code HTML ici", "Paste the HTML here")
+                : tr("Collez le contenu ici", "Paste the content here")}
             />
-            {inputKind !== "form" && (
-              <ConsentSwitch
-                checked={useAi}
-                onChange={setUseAi}
-                label={tr("Analyse IA hybride locale", "Local hybrid AI analysis")}
-                description={tr("Masque les identifiants avant enrichissement sémantique local.", "Masks personal details before local AI enrichment.")}
-              />
-            )}
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-5 py-2.5 rounded-xl bg-[#0f766e] dark:bg-teal-500 hover:bg-teal-800 dark:hover:bg-teal-400 disabled:opacity-60 text-white dark:text-slate-950 text-sm font-bold border-2 border-slate-900 shadow-[3px_3px_0_#0f1722] cursor-pointer transition-all"
-          >
-            {loading
-              ? tr("Inspection par l'agent en cours...", "Agent inspection running...")
-              : inputKind === "form"
-              ? tr("Inspecter les champs du formulaire", "Inspect form fields")
-              : tr("Lancer l'inspection anti-fraude", "Run fraud inspection")}
-          </button>
+          <div className="inspection-actions">
+            <button type="submit" className="pg-button" disabled={loading}>
+              {loading ? tr("Inspection en cours…", "Inspecting…") : tr("Inspecter", "Inspect")}
+              <ArrowRight size={17} aria-hidden="true" />
+            </button>
+            <details className="inspection-options">
+              <summary>{tr("Confidentialité et analyse", "Privacy and analysis")}</summary>
+              <div className="inspection-switches">
+                <ConsentSwitch
+                  checked={doNotKeep}
+                  onChange={setDoNotKeep}
+                  label={tr("Ne pas conserver", "Do not keep")}
+                  description={tr("L’analyse n’est pas enregistrée en base.", "The inspection is not saved to the database.")}
+                />
+                {inputKind !== "form" && (
+                  <ConsentSwitch
+                    checked={useAi}
+                    onChange={setUseAi}
+                    label={tr("Analyse IA locale", "Local AI analysis")}
+                    description={tr("Masque les identifiants avant l’analyse IA.", "Masks personal details before AI analysis.")}
+                  />
+                )}
+              </div>
+            </details>
+          </div>
         </form>
-      </Card>
+
+        <aside className="inspection-examples" aria-labelledby="inspection-examples-title">
+          <div className="inspection-example-heading">
+            <MailCheck size={27} strokeWidth={1.5} aria-hidden="true" />
+            <h2 id="inspection-examples-title">{tr("Essayer un exemple", "Try an example")}</h2>
+          </div>
+          <ul>
+            {PRESET_SCAM_EXAMPLES.map((example) => (
+              <li key={example.id}>
+                <button type="button" disabled={loading}
+                  aria-pressed={inputKind === example.kind && content === example.content}
+                  onClick={() => {
+                    setScreenshotPreview(null);
+                    setInputKind(example.kind);
+                    setContent(example.content);
+                    if (example.formUrl !== undefined) setFormUrl(example.formUrl);
+                    if (example.formPurpose !== undefined) setFormPurpose(example.formPurpose);
+                    messageField.current?.focus();
+                  }}>
+                  {tr(example.labelFr, example.labelEn)}<ArrowRight size={16} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
 
       {verdict && (
-        <Card className="p-6 space-y-6 border-2 border-slate-900">
+        <Card className="inspection-verdict p-6 space-y-6">
           {/* Top Danger / Attack Type Verdict Banner */}
           <div
             className={`p-4 rounded-2xl border-2 flex flex-wrap items-center justify-between gap-3 ${
@@ -620,13 +596,13 @@ function FraudPage() {
                 <ShieldCheck className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
               )}
               <div className="space-y-1">
-                <div className="font-extrabold text-sm sm:text-base">
+                <h2 ref={verdictHeading} tabIndex={-1} className="inspection-verdict-title">
                   {isDangerous
-                    ? tr("ALERTE : Menace / Fraude détectée — Ne cliquez pas", "ALERT: Threat / Fraud detected — Do not click")
+                    ? tr("Risque élevé de fraude", "High risk of fraud")
                     : verdict.risk_level === "moderate"
-                    ? tr("VIGILANCE : Éléments suspects détectés", "CAUTION: Suspicious elements detected")
-                    : tr("FAIBLE RISQUE : Aucun indice fort détecté", "LOW RISK: No strong fraud indicators")}
-                </div>
+                    ? tr("Indices suspects détectés", "Suspicious signals detected")
+                    : tr("Aucun indice fort de fraude", "No strong signs of fraud")}
+                </h2>
                 <div className="text-xs font-semibold opacity-90">
                   {verdict.fraud_type_label} • {tr("Support :", "Surface:")} <strong className="uppercase">{verdict.channel_detected}</strong>
                 </div>

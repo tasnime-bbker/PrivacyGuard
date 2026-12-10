@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@fluentui/react-components";
 import Link from "next/link";
 import { api } from "../src/api";
+import { getScanState } from "../src/api/client";
 import type { WorkflowProgress as WorkflowProgressState } from "../src/api/types";
 import { useI18n } from "@/lib/i18n";
 
@@ -68,6 +69,7 @@ export function WorkflowProgress({
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [clock, setClock] = useState({ now: 0, startedAt: 0 });
   const [connectionInterrupted, setConnectionInterrupted] = useState(false);
+  const [resultsReady, setResultsReady] = useState(false);
   const [stopRequest, setStopRequest] = useState<"idle" | "stopping" | "stopped" | "failed">("idle");
 
   async function stop() {
@@ -126,6 +128,16 @@ export function WorkflowProgress({
   const stopping = stopRequest === "stopping" || phase === "stopping";
   const stopFailed = !stopped && !stopping && (stopRequest === "failed" || phase === "stop_incomplete");
   const running = enabled && !stopped && !stopping && !stopFailed && (working || progress?.active === true);
+
+  useEffect(() => {
+    if (!stopped || !showResultsLink) return;
+    let active = true;
+    void getScanState().then(
+      (state) => { if (active) setResultsReady(state === "ready"); },
+      () => { if (active) setResultsReady(false); },
+    );
+    return () => { active = false; };
+  }, [stopped, showResultsLink]);
 
   useEffect(() => {
     if (!running) return;
@@ -221,7 +233,7 @@ export function WorkflowProgress({
             : tr("Arrêter l'analyse", "Stop self-check")}
         </Button>
       )}
-      {stopped && showResultsLink && (
+      {stopped && showResultsLink && resultsReady && (
         <p className="workflow-progress-message">
           <Link href="/results">{tr("Voir les résultats déjà collectés", "View results so far")}</Link>
         </p>

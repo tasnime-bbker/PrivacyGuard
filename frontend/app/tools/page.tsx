@@ -88,11 +88,12 @@ export default function ToolsPage() {
 
   return (
     <AppShell>
-      <main>
+      <main className="tool-page">
+        <header className="pg-page-heading">
+          <h1>{tr("Vérifications rapides", "Quick checks")}</h1>
+        </header>
         <div className="page-grid">
-          <section className="space-y-4">
-            <p className="landing-kicker">{tr("OUTILS DE SÉCURITÉ / INSPECTION RAPIDE", "SECURITY TOOLS / QUICK INSPECTION")}</p>
-            <h1 className="check-title">{tr("Outils de sécurité", "Security tools")}</h1>
+          <section className="pg-panel space-y-4">
             <h2 className="tool-anchor text-lg font-bold" id="message-inspection">
               {tr("Inspecter un message", "Inspect a message")}
             </h2>
@@ -130,7 +131,7 @@ export default function ToolsPage() {
             )}
           </section>
 
-          <aside className="summary-panel space-y-3" aria-labelledby="password-check">
+          <aside className="pg-panel scan-sidebar space-y-3" aria-labelledby="password-check">
             <h2 className="tool-anchor text-lg font-extrabold m-0" id="password-check">
               {tr("Vérifier un mot de passe", "Check a password")}
             </h2>

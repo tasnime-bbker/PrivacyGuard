@@ -4,9 +4,7 @@ import { CWorkspaceShell } from "@/components/CWorkspaceShell";
 
 import React, { useMemo, useState } from "react";
 import {
-  ClipboardCheck,
   AlertTriangle,
-  ShieldCheck,
   Globe,
   Code,
   CheckCircle2,
@@ -135,25 +133,10 @@ function FormsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="landing-kicker">{tr("INSPECTEUR FRAUDE / FORMULAIRES RGPD", "FRAUD INSPECTOR / GDPR FORMS")}</p>
-          <h1 className="check-title flex items-center gap-2.5">
-            <ClipboardCheck className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
-            {tr("Analyseur de Formulaires & Dark Patterns", "Form Analyzer & Dark Patterns")}
-          </h1>
-          <p className="check-intro !mb-0">
-            {tr(
-              "Repérez rapidement les champs excessifs et les pièges avant de valider un formulaire.",
-              "Quickly spot excessive fields and UI traps before submitting a form."
-            )}
-          </p>
-        </div>
-        <Badge variant="emerald">
-          <ShieldCheck className="w-3.5 h-3.5" /> {tr("Aucune valeur saisie collectée", "Zero typed values collected")}
-        </Badge>
-      </div>
+      <header className="pg-page-heading">
+        <h1>{tr("Vérifier un formulaire", "Inspect a form")}</h1>
+        <p>{tr("Collez son adresse ou son code pour repérer les données demandées avant de les renseigner.", "Paste its address or code to review what it asks for before you fill it in.")}</p>
+      </header>
 
       {/* Input Card */}
       <Card className="p-5 sm:p-6 space-y-4">

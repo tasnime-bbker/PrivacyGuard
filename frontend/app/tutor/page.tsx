@@ -2,10 +2,9 @@
 
 import { CWorkspaceShell } from "@/components/CWorkspaceShell";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  GraduationCap,
   MessageSquare,
   BookOpen,
   Award,
@@ -18,7 +17,6 @@ import {
   FileText,
   ChevronDown,
   ChevronUp,
-  Search,
   Sparkles,
   MailWarning,
   Flag,
@@ -99,11 +97,13 @@ function TutorPage() {
   const { pushToast } = useToast();
   const [tab, setTab] = useState<TutorTab>("courses");
   const [data, setData] = useState<TutorCatalogue | null>(null);
+  const [catalogueError, setCatalogueError] = useState(false);
   const [legalTraining, setLegalTraining] = useState<LegalTrainingData | null>(null);
 
   const [selectedModule, setSelectedModule] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
+  const lessonHeading = useRef<HTMLHeadingElement>(null);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, Record<number, number>>>({});
   const [quizFeedback, setQuizFeedback] = useState<
     Record<
@@ -157,16 +157,14 @@ function TutorPage() {
   };
 
   const loadCatalogue = async () => {
-    try {
-      const [cat, comp] = await Promise.all([
-        apiFetch<TutorCatalogue>("/api/v1/tutor/catalogue"),
-        apiFetch<LegalTrainingData>("/api/v1/compliance/overview"),
-      ]);
-      setData(cat);
-      setLegalTraining(comp);
-    } catch {
-      // unauthenticated
-    }
+    setCatalogueError(false);
+    const [catalogue, compliance] = await Promise.allSettled([
+      apiFetch<TutorCatalogue>("/api/v1/tutor/catalogue"),
+      apiFetch<LegalTrainingData>("/api/v1/compliance/overview"),
+    ]);
+    if (catalogue.status === "fulfilled") setData(catalogue.value);
+    else setCatalogueError(true);
+    if (compliance.status === "fulfilled") setLegalTraining(compliance.value);
   };
 
   useEffect(() => {
@@ -203,7 +201,7 @@ function TutorPage() {
 
   const filteredLessons = useMemo(() => {
     if (!data?.lessons) return [];
-    const q = searchQuery.trim().toLowerCase();
+    const q = selectedModule === "simulation" ? "" : searchQuery.trim().toLowerCase();
     return data.lessons.filter((l) => {
       if (selectedModule !== "all" && l.module_key !== selectedModule) return false;
       if (q && !`${l.title} ${l.summary} ${l.module_label || ""}`.toLowerCase().includes(q)) return false;
@@ -392,76 +390,93 @@ function TutorPage() {
     tr("Quelle est la différence entre Passkey et SMS pour la MFA ?", "What is the difference between Passkey and SMS for MFA?"),
   ];
 
-  return (
-    <div className="space-y-6">
-      {/* Compact Hero Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <p className="landing-kicker">{tr("TUTEUR VIE PRIVÉE / APPRENTISSAGE & QUIZ", "PRIVACY TUTOR / LEARNING & QUIZZES")}</p>
-          <h1 className="check-title flex items-center gap-2.5">
-            <GraduationCap className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
-            {tr("Tuteur Vie Privée & Droits Numériques", "Privacy Tutor & Digital Rights")}
-          </h1>
-          <p className="check-intro !mb-0">
-            {tr(
-              "Apprenez à votre rythme par module, maîtrisez vos droits RGPD et posez vos questions à l'assistant.",
-              "Learn module by module at your own pace, master your GDPR rights, and ask the assistant."
-            )}
-          </p>
-        </div>
+  const views = [
+    { id: "courses", label: tr("Leçons", "Lessons"), icon: BookOpen },
+    { id: "practice", label: tr("Exercices de phishing", "Phishing practice"), icon: MailWarning },
+    { id: "assistant", label: tr("Poser une question", "Ask a question"), icon: MessageSquare },
+    { id: "progress", label: tr("Ma progression", "My progress"), icon: Award },
+  ] as const;
+  const practising = tab === "courses" && selectedModule === "simulation";
+  const renderedLessonId = tab === "courses" ? activeLesson?.id : undefined;
 
-        {data && (
-          <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-sm shrink-0">
-            <div className="space-y-1 min-w-[140px]">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>{tr("Progression", "Progress")}</span>
-                <span className="text-indigo-600">
-                  {data.completed_count}/{data.total_lessons}
-                </span>
+  useEffect(() => {
+    if (renderedLessonId) lessonHeading.current?.focus();
+  }, [renderedLessonId]);
+
+  const browsingLibrary = !activeLesson && !practising;
+  const currentView = practising ? "practice" : tab;
+
+  return (
+    <div className="training">
+      {currentView === "courses" && !activeLesson && (
+        <header className="training-hero">
+          <div className="training-hero-copy">
+            <h1>{tr("Exercez vos réflexes", "Train your instincts")}</h1>
+            <p>{tr("Apprenez à repérer le phishing et à protéger vos données.", "Learn to spot phishing and protect your data.")}</p>
+            {data && (
+              <div className="training-progress">
+                <label htmlFor="training-progress">{data.completed_count}/{data.total_lessons} {tr("leçons validées", "lessons completed")}</label>
+                <progress id="training-progress" max={100} value={progressPct} />
               </div>
-              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                <div className="h-full bg-indigo-600 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
-              </div>
-            </div>
-            {data.certificate_eligible && (
-              <Badge variant="emerald">
-                <Award className="w-3.5 h-3.5" /> {tr("Certifié", "Certified")}
-              </Badge>
             )}
           </div>
-        )}
-      </div>
-
-      {/* Clean 3-Tab Workspace Navigation */}
-      <div className="flex flex-wrap gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl w-fit">
-        {(
-          [
-            { id: "courses", label: tr("Cours par module", "Module Courses"), icon: BookOpen },
-            { id: "assistant", label: tr("Assistant IA", "AI Assistant"), icon: MessageSquare },
-            { id: "progress", label: tr("Mon Parcours", "My Progress"), icon: Award },
-          ] as const
-        ).map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                active ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Icon className={`w-4 h-4 ${active ? "text-indigo-600" : ""}`} />
-              {item.label}
+          {nextLesson && (
+            <button type="button" className="training-spotlight" onClick={() => {
+              setSelectedModule("all");
+              setSearchQuery("");
+              setActiveLessonId(nextLesson.id);
+            }}>
+              <span className="training-spotlight-label">
+                {data && data.completed_count >= data.total_lessons
+                  ? tr("À revoir", "Review a lesson")
+                  : tr("Prochaine leçon", "Next lesson")}
+              </span>
+              <span className="training-spotlight-title">{nextLesson.title}</span>
+              <span className="training-spotlight-time">{nextLesson.duration_minutes} min <ArrowRight size={18} aria-hidden="true" /></span>
             </button>
-          );
-        })}
+          )}
+        </header>
+      )}
+
+      <div className="training-navigation" role="group" aria-label={tr("Espace d’apprentissage", "Learning workspace")}>
+        {views.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" aria-pressed={currentView === id} onClick={() => {
+            if (id === "practice") {
+              setTab("courses");
+              setActiveLessonId(null);
+              setSelectedModule("simulation");
+              return;
+            }
+            setTab(id);
+            if (id === "courses" && selectedModule === "simulation") {
+              setSelectedModule("all");
+              setActiveLessonId(null);
+            }
+          }}>
+            <Icon size={17} aria-hidden="true" />{label}
+          </button>
+        ))}
       </div>
 
       {/* TAB 1: MODULE COURSES + FOCUSED READER */}
       {tab === "courses" && (
-        <div className="space-y-5">
+        <div className={browsingLibrary ? "training-library" : undefined}>
+          {browsingLibrary && (
+            <aside className="training-filters" aria-label={tr("Filtrer les leçons", "Filter lessons")}>
+              <label>{tr("Module", "Module")}
+                <select className="pg-input" value={selectedModule} onChange={(event) => setSelectedModule(event.target.value)}>
+                  <option value="all">{tr("Tous les modules", "All modules")}</option>
+                  {data?.modules?.map((module) => (
+                    <option key={module.key} value={module.key}>{module.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label>{tr("Rechercher", "Search")}
+                <input className="pg-input" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder={tr("Titre ou sujet", "Title or topic")} />
+              </label>
+            </aside>
+          )}
           {activeLesson ? (
             <Card className="p-6 sm:p-8 space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
@@ -486,7 +501,7 @@ function TutorPage() {
               </div>
 
               <div className="space-y-4 max-w-3xl">
-                <h3 className="text-xl font-extrabold text-slate-900">{activeLesson.title}</h3>
+                <h1 ref={lessonHeading} tabIndex={-1} className="training-reader-title">{activeLesson.title}</h1>
                 <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{activeLesson.content_md}</p>
 
                 {activeLesson.key_points && activeLesson.key_points.length > 0 && (
@@ -700,47 +715,7 @@ function TutorPage() {
               </div>
             </Card>
           ) : (
-            <>
-              {/* Clean Single Filter Bar */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedModule("all")}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                      selectedModule === "all" ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                    }`}
-                  >
-                    {tr("Tous les modules", "All modules")}
-                  </button>
-                  {data?.modules?.map((m) => (
-                    <button
-                      key={m.key}
-                      type="button"
-                      onClick={() => setSelectedModule(m.key)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                        selectedModule === m.key
-                          ? "bg-indigo-600 text-white"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="relative shrink-0">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={tr("Rechercher un cours...", "Search courses...")}
-                    className="ps-8 pe-3 py-1.5 rounded-xl border border-slate-200 text-xs w-52 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                </div>
-              </div>
-
+            <div className="training-material">
               {/* Contextual Module Guide (shown cleanly for Letters, Reports, or Legal modules) */}
               {selectedModule === "letters" && (
                 <Card className="p-5 border-indigo-200 bg-indigo-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -884,58 +859,13 @@ function TutorPage() {
                 </div>
               )}
 
-              {/* Spacious Summary Grid */}
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredLessons.map((l) => {
-                  const done = completedSet.has(l.id);
-                  return (
-                    <Card
-                      key={l.id}
-                      className="p-5 flex flex-col justify-between gap-4 hover:border-indigo-300 transition-all"
-                    >
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          {l.module_label ? <Badge variant="slate">{l.module_label}</Badge> : <span />}
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                            <span>{l.duration_minutes} min</span>
-                            {done && <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-label={tr("Validé", "Completed")} />}
-                          </div>
-                        </div>
-                        <h4 className="font-bold text-sm text-slate-900 leading-snug">{l.title}</h4>
-                        <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">{l.summary}</p>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                        <span className="text-[11px] font-medium capitalize text-slate-500">{l.level}</span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveLessonId(l.id)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
-                        >
-                          {done ? tr("Revoir le cours", "Review lesson") : tr("Lire & Quiz", "Read & Quiz")}{" "}
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-
               {/* EMBEDDED PHISHING TRAINING LAB INSIDE ENTRAÎNEMENT PHISHING MODULE */}
               {selectedModule === "simulation" && (
-                <div className="space-y-5 pt-4 border-t border-slate-200">
+                <div className="training-simulation space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                        <MailWarning className="w-5 h-5 text-indigo-600" />
-                        {tr("Laboratoire pratique : simulateur d'hameçonnage", "Hands-on Lab: Phishing Simulator")}
-                      </h3>
-                      <p className="text-xs text-slate-600">
-                        {tr(
-                          "Mettez immédiatement en pratique les cours ci-dessus sur 8 scénarios réalistes (100 % sans risque, zéro donnée collectée).",
-                          "Apply the lessons above immediately across 8 realistic phishing scenarios (100% safe, zero data collected)."
-                        )}
-                      </p>
+                      <h1 className="training-view-title">{tr("Boîte de réception simulée", "Practice inbox")}</h1>
+                      <p>{tr("Ouvrez un scénario et décidez comment réagir.", "Open a scenario and decide how to respond.")}</p>
                     </div>
 
                     {simSettings && (
@@ -949,23 +879,14 @@ function TutorPage() {
                     )}
                   </div>
 
-                  {/* Compact Metrics */}
-                  <div className="grid grid-cols-3 gap-3 max-w-xl">
-                    <Card className="p-3.5">
-                      <div className="text-[11px] font-semibold text-slate-500">{tr("Exercices", "Drills")}</div>
-                      <div className="text-xl font-extrabold text-slate-900">{simStats?.total ?? 0}</div>
-                    </Card>
-                    <Card className="p-3.5">
-                      <div className="text-[11px] font-semibold text-slate-500">{tr("Taux détection", "Detection rate")}</div>
-                      <div className="text-xl font-extrabold text-emerald-600">{simStats?.detection_rate ?? 0}%</div>
-                    </Card>
-                    <Card className="p-3.5">
-                      <div className="text-[11px] font-semibold text-slate-500">{tr("Réflexe moyen", "Avg reaction")}</div>
-                      <div className="text-xl font-extrabold text-indigo-600">
-                        {simStats?.avg_reaction_seconds ? `${simStats.avg_reaction_seconds}s` : "—"}
-                      </div>
-                    </Card>
-                  </div>
+                  {simStats && simStats.total > 0 && (
+                    <dl className="training-stats">
+                      <div><dt>{tr("Exercices", "Drills")}</dt><dd>{simStats.total}</dd></div>
+                      <div><dt>{tr("Taux de détection", "Detection rate")}</dt><dd>{simStats.detection_rate}%</dd></div>
+                      <div><dt>{tr("Temps de réaction moyen", "Average response time")}</dt>
+                        <dd>{simStats.avg_reaction_seconds ? `${simStats.avg_reaction_seconds} s` : "—"}</dd></div>
+                    </dl>
+                  )}
 
                   {showSimPrivacy && simSettings && (
                     <Card className="p-5 space-y-4 bg-slate-50/70">
@@ -1018,13 +939,13 @@ function TutorPage() {
                   {simSettings && (!simSettings.consent_granted || !simSettings.ethics_protocol_signed || simSettings.paused) ? (
                     <Card className="p-6 border-indigo-200 bg-indigo-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="space-y-1.5 max-w-2xl">
-                        <h4 className="font-bold text-base text-slate-900">
-                          {tr("Entraînement pratique anti-phishing (100 % sans risque)", "Hands-on Anti-Phishing Training (100% safe)")}
-                        </h4>
-                        <p className="text-xs text-slate-700 leading-relaxed">
+                        <h2 className="font-bold text-base text-slate-900">
+                          {tr("Activer les exercices", "Enable practice")}
+                        </h2>
+                        <p className="text-sm text-slate-700 leading-relaxed">
                           {tr(
-                            "Recevez des messages simulés réalistes (marques fictives), décidez de les signaler ou d'inspecter le lien, puis découvrez instantanément les indices pièges. Zéro donnée collectée.",
-                            "Receive realistic simulated messages (fictional brands), decide whether to report or inspect, and get instant clue breakdowns. Zero data collected."
+                            "Les messages sont fictifs. Vos choix et vos temps de réponse sont enregistrés pour suivre votre progression.",
+                            "The messages are fictional. Your choices and response times are recorded so you can track your progress."
                           )}
                         </p>
                       </div>
@@ -1041,7 +962,7 @@ function TutorPage() {
                       {/* 8 Diverse Scenario Cards */}
                       <div className="space-y-2.5">
                         <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                          {tr("1. Choisissez un scénario à tester (8 cas pratiques)", "1. Pick a scenario to practice (8 real-world cases)")}
+                          {tr("Choisir un scénario", "Choose a scenario")}
                         </div>
                         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                           {[
@@ -1115,7 +1036,7 @@ function TutorPage() {
                           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                             <div className="space-y-0.5">
                               <div className="text-[11px] font-semibold text-slate-500 uppercase">
-                                {tr("2. Analysez ce message reçu", "2. Inspect this received message")}
+                                {tr("Message simulé", "Simulated message")}
                               </div>
                               <h4 className="font-bold text-base text-slate-900">{activeSim.subject}</h4>
                               <div className="text-xs text-slate-500">
@@ -1221,7 +1142,37 @@ function TutorPage() {
                   )}
                 </div>
               )}
-            </>
+              {catalogueError && <div className="training-catalogue-error" role="alert">
+                <p>{tr("Impossible de charger les leçons.", "Could not load the lessons.")}</p>
+                <button type="button" className="pg-text-link" onClick={() => void loadCatalogue()}>{tr("Réessayer", "Try again")}</button>
+              </div>}
+              {!data && !catalogueError && <p role="status">{tr("Chargement des leçons…", "Loading lessons…")}</p>}
+              {data && (
+                <section className="training-index" aria-labelledby="training-index-title">
+                  <h2 id="training-index-title">{practising ? tr("Leçons associées", "Related lessons") : tr("Catalogue des leçons", "Lesson catalogue")}</h2>
+                  {filteredLessons.length ? (
+                    <ul>
+                      {filteredLessons.map((lesson) => (
+                        <li key={lesson.id}>
+                          <button type="button" className="training-lesson" onClick={() => setActiveLessonId(lesson.id)}>
+                            <span>
+                              {lesson.module_label && <span className="training-lesson-module">{lesson.module_label}</span>}
+                              <strong>{lesson.title}</strong>
+                              <span className="training-lesson-summary">{lesson.summary}</span>
+                            </span>
+                            <span className="training-lesson-meta">
+                              {completedSet.has(lesson.id) && <CheckCircle2 size={16} aria-label={tr("Validé", "Completed")} />}
+                              {lesson.duration_minutes} min
+                              <ArrowRight size={17} aria-hidden="true" />
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="candidate-empty">{tr("Aucune leçon ne correspond à ces filtres.", "No lessons match these filters.")}</p>}
+                </section>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -1231,10 +1182,10 @@ function TutorPage() {
         <Card className="p-6 space-y-5 max-w-4xl">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+              <h1 className="training-view-title flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-indigo-600" />
-                {tr("Assistant Tuteur Vie Privée", "Privacy Tutor Assistant")}
-              </h3>
+                {tr("Assistant vie privée", "Privacy tutor")}
+              </h1>
             </div>
             {ragHistory.length > 0 && (
               <button
@@ -1364,6 +1315,7 @@ function TutorPage() {
       {/* TAB 3: CLEAN & SIMPLE PROGRESS DASHBOARD */}
       {tab === "progress" && data && (
         <div className="space-y-5">
+          <h1 className="training-view-title">{tr("Ma progression", "My progress")}</h1>
           {/* 3 Clean Summary KPI Cards */}
           <div className="grid md:grid-cols-3 gap-4">
             <Card className="p-5 space-y-3">

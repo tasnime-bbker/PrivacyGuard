@@ -1,5 +1,6 @@
 import asyncio
 import json
+from concurrent.futures import Future
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -51,6 +52,42 @@ def test_results_page_projects_visible_fields_and_leaves_full_results_intact():
         "post": {"content": "Original caption", "author": {"name": contact["name"], "linkedinUrl": contact["linkedinUrl"]}},
     }]}]
     assert preview["linkedin_post_comments"] == [{"comment_text": "Example comment"}]
+
+
+def test_results_step_waits_for_collection_and_the_users_public_search_choice():
+    with TestClient(app) as client:
+        identity = {"name": "Sample Person", "email": "sample@example.org"}
+        session_id = client.post("/api/identity/verify", json=identity).json()["session_id"]
+        session = session_store.get(session_id)
+        path = f"/api/results/{session_id}"
+        query = {"view": "page"}
+
+        assert client.get(path, params=query).json() == {"state": "start", "results": [], "agent_runs": []}
+        session.update(search_started=True, search_completed=True, discovery_state="complete")
+        assert client.get(path, params={"view": "state"}).json() == {"state": "profiles"}
+        assert client.get(path, params=query).json() == {"state": "profiles", "results": [], "agent_runs": []}
+
+        response = client.post("/api/search/exposure", json={"session_id": session_id, "consent": True})
+        assert response.status_code == 200
+        assert response.json()["findings"] == []
+
+        pending = Future()
+        session["tasks"] = {"platforms": pending}
+        assert client.get(path, params=query).json() == {"state": "collecting", "results": [], "agent_runs": []}
+        pending.set_result(None)
+        ready = client.get(path, params=query)
+        assert ready.headers["cache-control"] == "no-store"
+        assert ready.json()["state"] == "ready"
+        assert ready.json()["results"] == []
+
+
+def test_stopping_an_unrun_scan_does_not_unlock_results():
+    with TestClient(app) as client:
+        identity = {"name": "Sample Person", "email": "sample@example.org"}
+        session_id = client.post("/api/identity/verify", json=identity).json()["session_id"]
+        session_store.get(session_id).update(stopped=True)
+        response = client.get(f"/api/results/{session_id}", params={"view": "state"})
+        assert response.json() == {"state": "start"}
 
 
 def test_stop_cancels_all_work_and_preserves_completed_results(monkeypatch):

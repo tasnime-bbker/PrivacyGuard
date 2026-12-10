@@ -73,7 +73,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`bg-white dark:bg-[#111827] rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ${className}`}
+      className={"ui-card " + className}
     >
       {children}
     </div>
@@ -122,6 +122,7 @@ export function ConsentSwitch({
       <button
         type="button"
         role="switch"
+        aria-label={label}
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 ${

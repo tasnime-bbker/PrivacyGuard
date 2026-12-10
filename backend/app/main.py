@@ -41,7 +41,7 @@ from .services.account_inventory import account_inventory, name_variants
 from .services import facebook_ownership, guardian
 from .services.email_checks import EmailChecks
 from .services.raw_capture import RawCaptureV2, raw_captures
-from .services.results_page import results_page
+from .services.results_page import results_page, scan_page_state
 from .services.scan_archive import LOCAL_USER, ArchiveError, canonical_json, configured_archive, digest
 from .services.scan_jobs import LEASE, ScanJobs, state_directory
 from .services.session_results import checkpoint_results, results_path, results_summary, save_session_results
@@ -828,6 +828,7 @@ async def search_exposure(payload: ExposureSearchRequest):
 
     if session.get("search_error"):
         raise HTTPException(503, session["search_error"])
+    session["public_results_requested"] = True
     findings = session["results"]
     return {"findings": findings, "exact_match_count": sum(item["exact_match"] is True for item in findings)}
 
@@ -917,10 +918,14 @@ async def start_exposure_search(payload: ExposureSearchRequest):
 
 
 @app.get("/api/results/{session_id}")
-async def get_results(session_id: str, view: Literal["full", "page"] = "full"):
+async def get_results(session_id: str, response: Response, view: Literal["full", "page", "state"] = "full"):
     session = owned_session(session_id)
     summary = results_summary(session) if session else json.loads((await archived_snapshot(session_id))[1])
-    return results_page(summary) if view == "page" else summary
+    response.headers["Cache-Control"] = "no-store"
+    if view == "full":
+        return summary
+    state = scan_page_state(summary, session)
+    return {"state": state} if view == "state" else results_page(summary, state)
 
 
 async def archived_snapshot(session_id):

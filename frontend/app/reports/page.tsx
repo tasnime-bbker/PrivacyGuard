@@ -5,7 +5,6 @@ import { CWorkspaceShell } from "@/components/CWorkspaceShell";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  FolderLock,
   ArrowUpRight,
   Download,
   Copy,
@@ -249,15 +248,11 @@ function ReportsPage() {
     <div className="space-y-8 pb-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
-          <p className="landing-kicker">{tr("SELF-SEARCH / SIGNALEMENTS & ESCALADE RGPD", "SELF-SEARCH / REPORTS & GDPR ESCALATION")}</p>
-          <h1 className="check-title flex items-center gap-2.5">
-            <FolderLock className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
-            {tr("Signalements & Annuaire Officiel", "Reports & Official Directory")}
-          </h1>
+          <h1 className="check-title">{tr("Préparer un signalement", "Prepare a report")}</h1>
           <p className="check-intro !mb-0 max-w-2xl">
             {tr(
-              "Escalade RGPD : Saisissez les organismes officiels (INPDP, CNIL, plateformes, TunCERT) après un délai de 30 jours resté sans réponse à votre lettre RGPD, ou immédiatement en cas d'atteinte grave.",
-              "GDPR Escalation: Contact official authorities (INPDP, CNIL, platforms, TunCERT) after an unanswered 30-day GDPR letter, or immediately for severe violations."
+              "Rassemblez les éléments et choisissez l’organisme ou la plateforme à contacter.",
+              "Gather your evidence and choose the authority or platform to contact."
             )}
           </p>
         </div>

@@ -413,15 +413,11 @@ function LettersPage() {
     <div className="space-y-8 pb-6">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
         <div className="space-y-2">
-          <p className="landing-kicker">{tr("SELF-SEARCH / ACTIONS RGPD", "SELF-SEARCH / GDPR ACTIONS")}</p>
-          <h1 className="check-title flex items-center gap-3">
-            <FileText className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
-            {tr("Lettres RGPD & Suivi des Délais", "GDPR Letters & Deadline Tracker")}
-          </h1>
+          <h1 className="check-title">{tr("Demander un retrait", "Request a removal")}</h1>
           <p className="check-intro !mb-0 max-w-2xl">
             {tr(
-              "1. Contactez directement le responsable du site ou le DPO du réseau social pour supprimer ou rectifier vos données. 2. Sans réponse après 30 jours, escaladez vers les organismes officiels.",
-              "1. Contact the website owner or social platform DPO directly to erase or rectify your data. 2. If unanswered after 30 days, escalate to official authorities."
+              "Préparez une demande de suppression ou de rectification à envoyer au site.",
+              "Prepare a request to the site to remove or correct your information."
             )}
           </p>
         </div>

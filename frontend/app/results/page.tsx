@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Button, MessageBar, ProgressBar, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
-import { ArrowDownloadRegular, ArrowLeftRegular } from "@fluentui/react-icons";
-import { FileText, FolderLock, ArrowRight } from "lucide-react";
+
+import { Button, MessageBar, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
+import { ArrowDownloadRegular } from "@fluentui/react-icons";
+import { FileText, FolderLock, ArrowRight, ArrowUpRight, Search, Download, Globe2, UsersRound } from "lucide-react";
 import { AppShell } from "../../components/AppShell";
-import { WorkflowProgress } from "../../components/WorkflowProgress";
+import { ScanJourney } from "@/components/ScanJourney";
 import { api } from "../../src/api";
-import type { ExposureFinding, PlatformAgentRun, SearchDiagnostics } from "../../src/api/types";
+import type { ExposureFinding, PlatformAgentRun, ScanPageState, SearchDiagnostics } from "../../src/api/types";
 import { useI18n } from "@/lib/i18n";
 
 const ROWS_PER_BATCH = 25;
@@ -77,9 +77,13 @@ function FacebookSearchSummary({
   );
 }
 
-export default function ResultsPage() {
+function ResultsContent() {
   const { tr } = useI18n();
-  const router = useRouter();
+  const [state, setState] = useState<ScanPageState | null>(null);
+  const [tab, setTab] = useState<"web" | "accounts" | "actions">("web");
+  const [query, setQuery] = useState("");
+  const [exactOnly, setExactOnly] = useState(false);
+  const [visible, setVisible] = useState(ROWS_PER_BATCH);
   const [findings, setFindings] = useState<ExposureFinding[]>([]);
   const [agentRuns, setAgentRuns] = useState<PlatformAgentRun[]>([]);
   const [searchDiagnostics, setSearchDiagnostics] = useState<SearchDiagnostics | null>(null);
@@ -155,10 +159,12 @@ export default function ResultsPage() {
       if (showProgress) setLoading(true);
       setError("");
       try {
-        const { findings, agentRuns, diagnostics } = await api.getResultsPage();
+        const { state, findings, agentRuns, diagnostics } = await api.getResultsPage();
+        setState(state);
         setFindings(findings);
         setAgentRuns(agentRuns);
         setSearchDiagnostics(diagnostics);
+        return state;
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : tr("Impossible de charger les résultats.", "Results could not be loaded."));
       } finally {
@@ -173,10 +179,19 @@ export default function ResultsPage() {
   }, [load]);
 
   useEffect(() => {
-    if (searchDiagnostics?.status !== "running" || error) return;
-    const timer = window.setTimeout(() => void load(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [searchDiagnostics, error, load]);
+    if (state !== "collecting" || error) return;
+    let active = true;
+    let timer: number;
+    async function refresh() {
+      const current = await load(false);
+      if (active && current === "collecting") timer = window.setTimeout(refresh, 1500);
+    }
+    timer = window.setTimeout(refresh, 1500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [state, error, load]);
 
   useEffect(() => {
     fetch("/api/auth/status")
@@ -199,129 +214,136 @@ export default function ResultsPage() {
     }
   }
 
-  const exactMatches = findings.filter((finding) => finding.exactMatch).length;
-  const facebookIssues = agentRuns.filter((run) => run.platform === "Facebook" && run.state !== "complete" && run.message);
+  if (state !== "ready") {
+    const canResume = state === "profiles" || state === "collecting";
+    return (
+      <main className="empty-page">
+        {loading && !state ? <p role="status">{tr("Vérification de votre recherche…", "Checking your scan…")}</p> : (
+          <div className="empty-state">
+            <Search size={24} />
+            <h1>{error ? tr("Recherche indisponible", "Scan unavailable")
+              : state === "collecting" ? tr("Votre recherche est en cours", "Your scan is still running")
+              : state === "profiles" ? tr("Il reste à choisir vos profils", "Choose your profiles first")
+              : tr("Lancez d’abord une recherche", "Run a scan first")}</h1>
+            <p>{error ? tr("Réessayez pour retrouver votre recherche.", "Try again to retrieve your scan.")
+              : state === "collecting" ? tr("Vous pourrez consulter les résultats à la fin de la collecte.", "Your findings will open when the scan finishes.")
+              : state === "profiles" ? tr("Confirmez vos comptes ou continuez avec la recherche publique.", "Confirm your accounts or continue with the public web search.")
+              : tr("Vos résultats apparaîtront après la recherche sur vos données publiques.", "Your findings will appear after a public exposure scan.")}</p>
+            {error ? <button type="button" className="pg-button" onClick={() => void load()}>{tr("Réessayer", "Try again")}</button>
+              : <Link className="pg-button" href={canResume ? "/candidates" : "/check"}>
+                {canResume ? tr("Reprendre ma recherche", "Resume my scan") : tr("Lancer une recherche", "Start a scan")}<ArrowRight size={16} />
+              </Link>}
+          </div>
+        )}
+      </main>
+    );
+  }
+
+  const term = query.trim().toLowerCase();
+  const filtered = findings.filter((finding) =>
+    (!exactOnly || finding.exactMatch) &&
+    (!term || [finding.title, finding.domain, finding.snippet].some((value) => value.toLowerCase().includes(term)))
+  );
 
   return (
-    <AppShell requireAuth>
-      <main>
-        <p className="landing-kicker">
-          {tr("SECTION 01 · SELF-SEARCH / RÉSULTATS D'EXPOSITION", "SECTION 01 · SELF-SEARCH / EXPOSURE RESULTS")}
-        </p>
-        <h1 className="check-title">{tr("Vos résultats d'exposition", "Your self-check results")}</h1>
+    <main className="scan-page results-page">
+      <ScanJourney current="results" />
+      <header className="pg-page-heading results-heading">
+        <div>
+          <h1>{tr("Vos résultats", "Your findings")}</h1>
+          <p>{tr("Vérifiez les correspondances avant de demander un retrait.", "Review your matches before requesting a removal.")}</p>
+        </div>
+        <Link className="pg-button" href="/espace/donnees">{tr("Analyser les résultats", "Analyse my findings")}<ArrowRight size={16} /></Link>
+      </header>
+      {error && <MessageBar className="results-message" intent="error">{error}</MessageBar>}
 
-        {error && (
-          <MessageBar intent="error" style={{ marginTop: 20 }}>
-            {error} <Button onClick={() => void load()}>{tr("Réessayer", "Retry")}</Button>
-          </MessageBar>
-        )}
-        {facebookIssues.map((run, index) => (
-          <MessageBar key={index} intent="warning" style={{ marginTop: 16 }}>
-            <strong>{tr("Analyse du profil Facebook", "Facebook profile scan")}</strong> {run.message}
-          </MessageBar>
-        ))}
-        <WorkflowProgress enabled showResultsLink={false} showFailureDetails={false} onStopped={() => void load()} />
+      <div className="results-tabs" role="group" aria-label={tr("Sections des résultats", "Findings sections")}>
+        <button type="button" aria-pressed={tab === "web"} onClick={() => setTab("web")}>
+          <Globe2 size={18} aria-hidden="true" />{tr("Web", "Web")}<span>{findings.length}</span>
+        </button>
+        <button type="button" aria-pressed={tab === "accounts"} onClick={() => setTab("accounts")}>
+          <UsersRound size={18} aria-hidden="true" />{tr("Comptes", "Accounts")}<span>{agentRuns.length}</span>
+        </button>
+        <button type="button" aria-pressed={tab === "actions"} onClick={() => setTab("actions")}>
+          <Download size={18} aria-hidden="true" />{tr("Actions et exports", "Actions and exports")}
+        </button>
+      </div>
 
-        <section aria-labelledby="public-search-heading" className="mt-6">
-          <h2 id="public-search-heading" className="text-xl font-extrabold mb-2">
-            {tr("Recherche publique", "Public Search")}
-          </h2>
-          {loading && <ProgressBar />}
+      {tab === "web" && (
+        <section className="pg-panel results-content" aria-label={tr("Résultats web", "Web findings")}>
           {searchDiagnostics?.status === "failed" && (
-            <MessageBar intent="error">
-              {searchDiagnostics.error || tr("La recherche publique n'a pas pu aboutir.", "The public search could not be completed.")}
-            </MessageBar>
+            <MessageBar intent="warning">{searchDiagnostics.error || tr("La recherche web a échoué.", "The web search could not finish.")}</MessageBar>
           )}
-          {searchDiagnostics?.status === "running" && (
-            <p role="status">{tr("La recherche publique est toujours en cours.", "Public Search is still running.")}</p>
-          )}
-          {searchDiagnostics?.status === "stopped" && <p>{tr("La recherche publique a été arrêtée.", "Public Search was stopped.")}</p>}
-          {searchDiagnostics?.status === "not_started" && (
-            <p>{tr("La recherche publique n'a pas encore démarré.", "Public Search has not started.")}</p>
-          )}
-
-          {searchDiagnostics && searchDiagnostics.queries.length > 0 && (
-            <ul className="search-query-summary" aria-label={tr("Bilan recherche publique", "Public Search outcomes")}>
-              {searchDiagnostics.queries.map((query, index) => (
-                <li key={index}>
-                  <strong>{queryLabels[query.type] ?? query.type}</strong>{" "}
-                  {query.state === "complete" && query.resultCount !== undefined
-                    ? `${query.resultCount} ${tr(
-                      query.resultCount === 1 ? "résultat" : "résultats",
-                      query.resultCount === 1 ? "result" : "results"
-                    )}`
-                    : query.state === "failed"
-                      ? tr("Échec", "Failed")
-                      : query.state === "running"
-                        ? tr("Recherche…", "Searching…")
-                        : query.state}
-                  {query.state === "failed" && query.message && query.message !== searchDiagnostics.error && <p>{query.message}</p>}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {!loading && searchDiagnostics?.status === "complete" && (
-            <p className="results-summary">
-              {tr(
-                `${exactMatches} correspondance(s) exacte(s) sur ${findings.length} résultat(s) trouvé(s)`,
-                `${exactMatches} exact matches across ${findings.length} returned results`
-              )}
-            </p>
-          )}
-
           {findings.length > 0 && (
-            <Table style={{ marginTop: 20 }}>
-              <TableHeader>
-                <TableRow>
-                  <TableHeaderCell>{tr("Correspondance", "Match")}</TableHeaderCell>
-                  <TableHeaderCell>{tr("Type", "Type")}</TableHeaderCell>
-                  <TableHeaderCell>{tr("Domaine", "Domain")}</TableHeaderCell>
-                  <TableHeaderCell>{tr("Résultat", "Result")}</TableHeaderCell>
-                  <TableHeaderCell>{tr("Action", "Action")}</TableHeaderCell>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {findings.map((item) => (
-                  <TableRow key={`${item.url}-${item.searched}`}>
-                    <TableCell>
-                      <span className="status-stamp">
-                        {item.exactMatch ? tr("Exact", "Exact") : tr("À vérifier", "Review")}
-                      </span>
-                    </TableCell>
-                    <TableCell>{item.searchedType}</TableCell>
-                    <TableCell>{item.domain}</TableCell>
-                    <TableCell>
-                      <a href={item.url} target="_blank" rel="noreferrer">
-                        {item.title || item.url}
+            <div className="results-toolbar">
+              <label>{tr("Filtrer les résultats web", "Filter web findings")}
+                <input className="pg-input" type="search" value={query} placeholder={tr("Site, titre ou extrait", "Site, title, or excerpt")}
+                  onChange={(event) => { setQuery(event.target.value); setVisible(ROWS_PER_BATCH); }} />
+              </label>
+              <label className="results-checkbox"><input type="checkbox" checked={exactOnly}
+                onChange={(event) => { setExactOnly(event.target.checked); setVisible(ROWS_PER_BATCH); }} />
+                {tr("Correspondances exactes", "Exact matches only")}
+              </label>
+            </div>
+          )}
+          {filtered.length ? (
+            <>
+              <ul className="results-list">
+                {filtered.slice(0, visible).map((finding, index) => (
+                  <li key={finding.url + "-" + index}>
+                    <div className="min-w-0">
+                      <span className="result-source">{finding.domain}</span>
+                      <a className="result-title" href={finding.url} target="_blank" rel="noreferrer">
+                        {finding.title || finding.url}<ArrowUpRight size={17} className="shrink-0" aria-hidden="true" />
                       </a>
-                      <p className="result-snippet">{item.snippet}</p>
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        href={`/letters?url=${encodeURIComponent(item.url)}&domain=${encodeURIComponent(item.domain)}&title=${encodeURIComponent(item.title || item.domain)}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-semibold whitespace-nowrap"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        {tr("Demande suppression / rectification", "Request erasure / rectification")}
-                      </Link>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                    <span className="result-match" data-match={finding.exactMatch}>
+                      {finding.exactMatch ? tr("Correspondance exacte", "Exact match") : tr("À vérifier", "Review")}
+                    </span>
+                    {finding.snippet && <p className="result-snippet">{finding.snippet}</p>}
+                    <Link className="result-removal" href={"/letters?url=" + encodeURIComponent(finding.url)
+                      + "&domain=" + encodeURIComponent(finding.domain) + "&title=" + encodeURIComponent(finding.title)}>
+                      {tr("Demander le retrait", "Request removal")}
+                    </Link>
+                  </li>
                 ))}
-              </TableBody>
-            </Table>
+              </ul>
+              {filtered.length > visible && <Button className="mt-3" onClick={() => setVisible((current) => current + ROWS_PER_BATCH)}>
+                {tr("Afficher plus de résultats", "Show more findings")}
+              </Button>}
+            </>
+          ) : (
+            <p className="candidate-empty">{findings.length ? tr("Aucun résultat ne correspond à ce filtre.", "No findings match this filter.") :
+              tr("Aucun résultat web trouvé pour cette recherche.", "This scan found no web results.")}</p>
+          )}
+          {searchDiagnostics && searchDiagnostics.queries.length > 0 && (
+            <details className="results-details">
+              <summary>{tr("Détails de la recherche web", "Web search details")}</summary>
+              <ul className="search-query-summary">
+                {searchDiagnostics.queries.map((entry, index) => (
+                  <li key={index}>
+                    <strong>{queryLabels[entry.type] ?? entry.type}</strong>{" "}
+                    {entry.state === "complete" ? (entry.resultCount ?? 0) :
+                      entry.state === "failed" ? tr("Échec", "Failed") : entry.state}
+                    {entry.state === "failed" && entry.message && <p>{entry.message}</p>}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </section>
+      )}
 
-        {agentRuns.length > 0 && (
-          <section className="agent-results">
-            <h2>{tr("Résultats par compte", "Account results")}</h2>
-            {agentRuns.map((run, index) => (
-              <article className="agent-result" key={`${run.source}-${run.platform}-${index}`}>
-                <div className="agent-result-heading">
+      {tab === "accounts" && (
+        <section className="results-content" aria-label={tr("Résultats par compte", "Account findings")}>
+          {agentRuns.length ? (
+
+            agentRuns.map((run, index) => (
+              <details className="agent-result pg-panel" key={`${run.source}-${run.platform}-${index}`}>
+                <summary className="agent-result-heading">
                   <strong>{run.platform}</strong>
                   <span className="status-stamp">{runStatuses[run.state]}</span>
-                </div>
+                </summary><div className="account-finding-details result-table-scroll">
                 {run.profile && (
                   <div className="flex flex-wrap items-center gap-3">
                     <a href={run.profile} target="_blank" rel="noreferrer">
@@ -496,18 +518,22 @@ export default function ResultsPage() {
                     )}
                   </>
                 )}
-              </article>
-            ))}
-          </section>
-        )}
+              </div></details>
+            ))
+          ) : <p className="candidate-empty">{tr("Aucun compte sélectionné pour cette recherche.", "This scan did not include any account checks.")}</p>}
+        </section>
+      )}
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 20 }}>
-          <Button appearance="primary" icon={<ArrowLeftRegular />} onClick={() => { window.location.href = "/check"; }}>
-            {tr("Relancer un Self-Search", "Run another self-check")}
-          </Button>
-          <Button appearance="primary" icon={<ArrowRight />} onClick={() => router.push("/espace/donnees")}>
-            {tr("Analyser mes résultats", "Analyse my results")}
-          </Button>
+      {tab === "actions" && (
+        <section className="pg-panel results-content" aria-label={tr("Actions et exports", "Actions and exports")}>
+          <div className="result-next-actions">
+            <Link href="/letters"><FileText size={20} /><strong>{tr("Demander un retrait", "Request removal")}</strong><ArrowRight size={15} /></Link>
+            <Link href="/reports"><FolderLock size={20} /><strong>{tr("Préparer un signalement", "Prepare a report")}</strong><ArrowRight size={15} /></Link>
+          </div>
+          <details className="results-details">
+            <summary>{tr("Exports et gestion du scan", "Exports and scan management")}</summary>
+            <div className="result-action-block">
+
           <Button icon={<ArrowDownloadRegular />} disabled={loading} onClick={() => void download(api.downloadResultsJson, "privacyguard-results.json")}>
             {tr("Télécharger en JSON", "Download all as JSON")}
           </Button>
@@ -536,7 +562,7 @@ export default function ResultsPage() {
               }
             }}
           >
-            {tr("Supprimer mes données", "Delete my data now")}
+            {tr("Supprimer ce scan", "Delete this scan")}
           </Button>
           <Button
             disabled={loading}
@@ -552,7 +578,7 @@ export default function ResultsPage() {
               }
             }}
           >
-            {tr("Inventaire des comptes & suppression", "Account inventory and removal steps")}
+            {tr("Voir les options de retrait", "View removal options")}
           </Button>
           {verifiedEmail && (
             <Button
@@ -623,42 +649,16 @@ export default function ResultsPage() {
           </section>
         ))}
 
-        {/* PASSAGE À L'ACTION SUITE À LA RECHERCHE */}
-        <section className="mt-8 rounded-3xl border-2 border-slate-900 dark:border-teal-500/40 bg-white p-6 shadow-[5px_5px_0_#c7f241] space-y-4">
-          <div className="space-y-1">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#0f766e] dark:text-teal-400">
-              {tr("Passage à l'action (Parcours en 2 étapes)", "Take Action (2-Step Workflow)")}
-            </div>
-            <h2 className="text-xl font-extrabold text-slate-900 m-0">
-              {tr("Agir sur vos résultats d'exposition", "Act on your exposure results")}
-            </h2>
-            <p className="text-sm text-slate-600 m-0">
-              {tr(
-                "1. Contactez d'abord le responsable du site ou de la page par email (Lettres RGPD) pour demander la suppression ou modification. 2. En l'absence de réponse sous 30 jours (ou en cas d'usurpation/fraude urgente), saisissez les organismes officiels.",
-                "1. First email the website or page controller (GDPR Letters) to request erasure or rectification. 2. If unanswered after 30 days (or for urgent abuse/impersonation), escalate to official authorities."
-              )}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              href="/letters"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0f1722] dark:bg-teal-500 hover:bg-[#0f766e] text-white dark:text-slate-950 text-xs font-bold transition-colors"
-            >
-              <FileText className="w-4 h-4" />
-              {tr("Étape 1 : Contacter le site (Lettres RGPD)", "Step 1: Contact site (GDPR Letters)")}
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-            <Link
-              href="/reports"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-slate-900 bg-[#c7f241] hover:bg-lime-300 text-slate-950 text-xs font-bold transition-colors"
-            >
-              <FolderLock className="w-4 h-4" />
-              {tr("Étape 2 : Saisir un organisme (Signalements)", "Step 2: Report to authorities")}
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+          </details>
         </section>
-      </main>
-    </AppShell>
+      )}
+      <div className="results-footer">
+        <Link className="pg-text-link" href="/check">{tr("Lancer une nouvelle recherche", "Start a new scan")}<ArrowRight size={16} /></Link>
+      </div>
+    </main>
   );
+}
+
+export default function ResultsPage() {
+  return <AppShell requireAuth><ResultsContent /></AppShell>;
 }

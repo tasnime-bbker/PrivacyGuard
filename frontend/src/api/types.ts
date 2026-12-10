@@ -77,7 +77,10 @@ export type SearchDiagnostics = {
   queries: { type: string; state: string; resultCount?: number; message: string }[];
 };
 
+export type ScanPageState = "start" | "profiles" | "collecting" | "ready";
+
 export type ResultsPageData = {
+  state: ScanPageState;
   findings: ExposureFinding[];
   agentRuns: PlatformAgentRun[];
   diagnostics: SearchDiagnostics;
