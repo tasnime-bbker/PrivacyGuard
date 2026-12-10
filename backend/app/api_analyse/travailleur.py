@@ -7,8 +7,14 @@ serveur. Seules des trouvailles déjà masquées reviennent au processus princip
 Protocole :
 - entrée standard : un objet JSON (`entree_travailleur`) ;
 - sortie standard : un seul objet JSON, le résultat (`executer`) ou `{"erreur": CODE}` ;
-- sortie d'erreur : une ligne JSON `{"faits": n, "total": m}` par capture traitée
-  (les autres lignes éventuelles des bibliothèques sont ignorées par l'appelant).
+- sortie d'erreur : une ligne JSON `{"faits": n, "total": m}` par capture traitée, et
+  une ligne `{"repli": "<NomErreur>"}` par capture classée en repli (nom de classe
+  d'erreur seulement, jamais de texte) ; les autres lignes éventuelles des
+  bibliothèques sont ignorées par l'appelant.
+
+Coupe-circuit de débit : au premier `LimiteDebitAtteinte` d'une analyse, les captures
+restantes passent directement en repli (même motif), sans nouvel appel au fournisseur.
+Chaque analyse est un nouveau travailleur : la suivante repart normalement.
 
 Lancement : `python -m app.api_analyse.travailleur` depuis `backend/`.
 """
@@ -17,13 +23,15 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sys
+from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime
 from functools import partial
 from typing import IO, Any
 
-from app.contracts_models import Finding, VerifiedIdentifier
+from app.contracts_models import Finding, FindingCategory, VerifiedIdentifier
 from app.integration import depuis_results_json
 
 from .chaine import (
@@ -42,6 +50,50 @@ CODE_ENTREE_INVALIDE = 2
 CODE_MASQUAGE_INDISPONIBLE = 3
 CODE_ECHEC = 1
 DELAI_CLASSEMENT_S = 60.0
+
+# Motif d'un repli : le nom de la classe d'erreur de la passerelle, ou un code fixe.
+_MOTIF_PASSERELLE = re.compile(r"passerelle : ([A-Z][A-Za-z]{1,63})(?: \(|$)")
+_MOTIFS_FIXES = (("sortie de type inattendu", "SortieInattendue"),
+                 ("catégorie inconnue", "CategorieInconnue"))
+
+
+def motif_repli(raison: str | None) -> str:
+    """Réduit la raison d'un repli de classement à un nom de classe, sans aucun texte."""
+    raison = raison or ""
+    trouve = _MOTIF_PASSERELLE.match(raison)
+    if trouve:
+        return trouve.group(1)
+    for debut, motif in _MOTIFS_FIXES:
+        if raison.startswith(debut):
+            return motif
+    return "Autre"
+
+
+MOTIF_LIMITE_DEBIT = "LimiteDebitAtteinte"
+
+
+def classeur_avec_coupe_circuit(classer: Classeur,
+                                signaler: Callable[[str], None]) -> Classeur:
+    """`classer`, qui signale le motif de chaque repli ; au premier repli
+    `LimiteDebitAtteinte`, il ne l'appelle plus : chaque capture suivante est classée en
+    repli avec ce motif. Les autres replis ne changent rien. Un coupe-circuit par analyse.
+    """
+    from app.classification import ResultatClassification
+
+    coupe: dict[str, Any] = {}
+
+    def classer_et_signaler(document):
+        classement = coupe.get("repli") or classer(document)
+        if classement.repli:
+            motif = motif_repli(classement.raison)
+            if motif == MOTIF_LIMITE_DEBIT and "repli" not in coupe:
+                coupe["repli"] = ResultatClassification(
+                    categorie=FindingCategory.other, confiance=0.0, repli=True,
+                    raison=f"passerelle : {MOTIF_LIMITE_DEBIT}")
+            signaler(motif)
+        return classement
+
+    return classer_et_signaler
 
 
 def entree_travailleur(*, user_id: str, instantane: dict, identifiants: list[VerifiedIdentifier],
@@ -123,8 +175,14 @@ def main(entree: IO[str], sortie: IO[str], flux_progression: IO[str], *,
         flux_progression.write(json.dumps({"faits": faits, "total": total}) + "\n")
         flux_progression.flush()
 
+    def signaler_repli(motif: str) -> None:
+        flux_progression.write(json.dumps({"repli": motif}) + "\n")
+        flux_progression.flush()
+
     try:
-        resultat = executer(donnees, masquer=masquer, classer=classer, progression=progresser,
+        resultat = executer(donnees, masquer=masquer,
+                            classer=classeur_avec_coupe_circuit(classer, signaler_repli),
+                            progression=progresser,
                             masquer_nom_seul=masquer_nom_seul)
     except Exception:  # noqa: BLE001 - aucun détail ne sort : il pourrait contenir du texte
         return repondre({"erreur": "ANALYSE_ECHOUEE"}, CODE_ECHEC)

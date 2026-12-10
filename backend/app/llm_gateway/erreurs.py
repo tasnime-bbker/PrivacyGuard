@@ -30,3 +30,18 @@ class ErreurReseau(ErreurPasserelle):
 
 class SortieNonConforme(ErreurPasserelle):
     """La sortie du modèle n'est pas un JSON conforme au schéma attendu. Aucune relance."""
+
+
+class FournisseurMalConfigure(ErreurPasserelle):
+    """Fournisseur externe activé (`LLM_PROVIDER`) mais configuration incomplète ou
+    invalide. Le message nomme les variables en cause, jamais leur valeur (ADR-0014)."""
+
+
+class ImageNonPriseEnCharge(ErreurPasserelle):
+    """Envoi d'image refusé : hors fournisseur externe autorisé, type ou base64 invalide,
+    ou image trop lourde. Rien n'est envoyé (ADR-0014)."""
+
+
+class LimiteDebitAtteinte(ErreurPasserelle):
+    """Fournisseur externe : HTTP 429 (limite de débit) toujours renvoyé après les
+    nouvelles tentatives permises. Ni le corps de la réponse ni la clé (ADR-0014)."""

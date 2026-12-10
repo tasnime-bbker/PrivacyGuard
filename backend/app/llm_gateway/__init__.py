@@ -8,6 +8,10 @@ PII de forme fixe et des jetons hors format, longueurs bornées, structure des
 délimiteurs, aucune URL en sortie, destination cloud fermée sans consentement,
 métrage des tokens et du coût. B2, B4, B6 et B7 appellent cette passerelle.
 
+Option de démo (ADR-0014) : `LLM_PROVIDER=openai_compatible` + appel marqué
+`fournisseur_externe_autorise=True` (voir `avec_fournisseur_externe`) → API externe
+compatible OpenAI, texte masqué exigé. Par défaut : Ollama local, rien ne change.
+
 Chemin sensible. Propriétaires : A, B (2 approbations).
 """
 
@@ -16,9 +20,13 @@ from .erreurs import (
     ErreurPasserelle,
     ErreurReseau,
     ErreurServeur,
+    FournisseurMalConfigure,
+    ImageNonPriseEnCharge,
+    LimiteDebitAtteinte,
     ModeleIndisponible,
     SortieNonConforme,
 )
+from .fournisseur import fournisseur_externe_actif
 from .passerelle import (
     DELAI_DEFAUT_S,
     FORMAT_DEFAUT,
@@ -26,7 +34,9 @@ from .passerelle import (
     HOTE_DEFAUT,
     MODELE_DEFAUT,
     TEMPERATURE_DEFAUT,
+    avec_fournisseur_externe,
     interroger_modele,
+    interroger_modele_image,
     interroger_modele_valide,
 )
 from .politique import (
@@ -71,14 +81,20 @@ __all__ = [
     "ErreurReseau",
     "ErreurServeur",
     "FournisseurConsentement",
+    "FournisseurMalConfigure",
+    "ImageNonPriseEnCharge",
+    "LimiteDebitAtteinte",
     "LimitesPolitique",
     "ModeleIndisponible",
     "MotifRefus",
     "PolitiqueRefusee",
     "SortieNonConforme",
+    "avec_fournisseur_externe",
     "consentement_refuse",
     "forme_de_controle",
+    "fournisseur_externe_actif",
     "interroger_modele",
+    "interroger_modele_image",
     "interroger_modele_valide",
     "neutraliser",
     "verifier_entree",

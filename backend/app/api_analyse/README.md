@@ -9,7 +9,8 @@ Pour chaque capture d'une session (`integration.depuis_results_json`) :
 
 1. texte vide → ignoré ;
 2. identité (`resoudre_entite_amont`) : un homonyme est écarté ;
-3. masquage avec portillon : sans donnée de l'utilisateur, rien ne part ;
+3. masquage avec portillon : sans donnée de l'utilisateur, rien ne part ; les noms de
+   tiers restés en clair deviennent `<OTHER_PERSON_n>` (NER spaCy) ;
 4. contrôle `MaskedDocument` : un texte encore en clair est bloqué ;
 5. classement par le modèle local, avec un repli déterministe sur `other` ;
 6. gravité (`scorer_risque`), puis `Finding`.
@@ -148,14 +149,21 @@ python -m spacy download en_core_web_md
 ```
 
 La disponibilité est vérifiée sans importer spaCy (`masquage_disponible`). GLiNER n'est
-pas utilisé (`use_gliner=False`). Limite connue : sans GLiNER, le nom d'un tiers n'est
-pas toujours masqué.
+pas utilisé (`use_gliner=False`). Les noms de tiers sont donc repris après le masquage
+par la reconnaissance d'entités spaCy (`masquer_tiers`, modèles partagés avec le masquage) :
+chaque personne restée en clair devient `<OTHER_PERSON_n>`, même nom → même jeton, sans
+toucher aux jetons existants. Limite : un nom que spaCy ne reconnaît pas reste en clair.
 
 ## Classement
 
 Le modèle local (Ollama) est appelé avec un délai. S'il est absent, chaque document passe
 par le repli `other` : `/etat` indique alors `classement: "degrade"` et la page affiche un
-bandeau.
+bandeau. Le travailleur signale chaque repli par une ligne `{"repli": "<NomErreur>"}`
+sur sa sortie d'erreur ; le lanceur journalise le nombre de replis par motif (nom de
+classe d'erreur seulement, jamais de texte).
+Au premier `LimiteDebitAtteinte` (fournisseur externe saturé) d'une analyse, les captures
+restantes passent directement en repli avec ce motif, sans nouvel appel ; les autres
+erreurs ne changent rien, et l'analyse suivante repart normalement.
 
 ## Conservation et effacement
 
