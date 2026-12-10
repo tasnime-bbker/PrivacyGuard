@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErreurApi } from "../../src/api/analyse";
 import { EnTetePage } from "./EnTete";
 import { Requete, type Requete as TypeRequete } from "./Etats";
-import { NavigationEspace, PAGES_ESPACE } from "./Navigation";
+import { NavigationEspace, PAGES_ESPACE, PiedEspace } from "./Navigation";
 
 const chemin = vi.hoisted(() => ({ valeur: "/espace/risque" }));
 vi.mock("next/navigation", () => ({ usePathname: () => chemin.valeur }));
@@ -20,8 +20,16 @@ describe("NavigationEspace", () => {
     expect(liens.map((l) => l.getAttribute("href"))).toEqual(PAGES_ESPACE.map((p) => p.href));
     expect(PAGES_ESPACE.map((p) => p.href)).toEqual([
       "/espace/tableau-de-bord", "/espace/donnees", "/espace/escroc", "/espace/tableau", "/espace/risque", "/espace/actions",
-      "/espace/entrainement", "/espace/verifier", "/espace/qualite",
+      "/espace/entrainement", "/espace/verifier",
     ]);
+  });
+
+  it("« Qualité et preuves » hors du menu, mais accessible par un lien discret en pied de page", () => {
+    render(<><NavigationEspace /><PiedEspace /></>);
+    const nav = screen.getByRole("navigation", { name: "Espace d'analyse" });
+    expect(within(nav).queryByRole("link", { name: /Qualité/ })).toBeNull();
+    const pied = screen.getByRole("contentinfo");
+    expect(within(pied).getByRole("link", { name: "Qualité et preuves" }).getAttribute("href")).toBe("/espace/qualite");
   });
 
   it("marque la page courante", () => {

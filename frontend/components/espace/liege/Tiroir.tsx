@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
-import { TexteMasque } from "../Jeton";
-import { date, nombre, nomSite, pourcent } from "../format";
-import { libelle } from "../libelles";
+import { TexteTrouvaille } from "../clair/Affichage";
+import { date, nombre, nomSource, pourcent } from "../format";
+import { libelle, libelleCategorie } from "../libelles";
 import { CONSEIL_ATTRIBUT, CONSEIL_CATEGORIE, PROTECTION } from "./conseils";
 import type { CarteTableau, Dossier, Tableau } from "./donnees";
 import css from "./liege.module.css";
@@ -66,9 +66,10 @@ function DetailCarte({ carte, dossier, tableau, onOuvrir }: {
       const t = d.trouvaille;
       corps = (
         <>
-          <p className={css.chapeau}><TexteMasque texte={t.extrait} /></p>
+          <p className={css.chapeau}><TexteTrouvaille id={t.id} extrait={t.extrait} /></p>
           <Lignes lignes={[
-            ["Catégorie", libelle("categorie", t.categorie)],
+            ["Catégorie", libelleCategorie(t)],
+            ["Trouvé par", nomSource(t)],
             ["Source", libelle("mode", t.mode)],
             ["Probabilité que ce soit vous", `${pourcent(t.probabilite)} %`],
             ["Statut", libelle("statutTrouvaille", t.statut)],
@@ -101,7 +102,7 @@ function DetailCarte({ carte, dossier, tableau, onOuvrir }: {
       corps = (
         <>
           <Lignes lignes={[
-            ["Trouvé sur", d.attribut.domaines.map(nomSite).join(", ") || "non précisé"],
+            ["Trouvé sur", d.sources.join(", ") || "non précisé"],
             ["Moyen", d.attribut.modes.map((m) => libelle("mode", m)).join(", ") || "non précisé"],
             ["Observé le", date(d.attribut.observeLe)],
             ["Certitude", `${pourcent(d.attribut.confiance)} %`],

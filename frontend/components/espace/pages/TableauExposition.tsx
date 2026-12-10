@@ -1,6 +1,7 @@
 "use client";
 
 import { ErreurApi, fiche, risque, sessionCourante, trouvailles } from "../../../src/api/analyse";
+import { BarreAffichage, FournisseurOrigines } from "../clair/Affichage";
 import { EnTetePage } from "../EnTete";
 import { Requete, useRequete } from "../Etats";
 import styles from "../espace.module.css";
@@ -29,7 +30,7 @@ export function TableauExposition() {
         titre: "Comment utiliser le tableau ?",
         fermee: true,
         etapes: [
-          <>Chaque <b>dossier</b> regroupe une famille de trouvailles ; chaque <b>fiche</b> est une information trouvée, déjà masquée.</>,
+          <>Chaque <b>dossier</b> regroupe une famille de trouvailles ; chaque <b>fiche</b> est une information trouvée, affichée pour vous seul.</>,
           <><b>Cliquez</b> sur une fiche (ou Tab puis Entrée) pour le détail et « Ce que vous pouvez faire ». <b>Glissez</b> pour déplacer, molette ou +/− pour zoomer.</>,
           <><b>Relier des cartes</b> tire un fil entre deux fiches ; double-clic sur le liège (ou « Ajouter un post-it ») pour une note. Rien n'est enregistré.</>,
           <>Les <b>relations visibles</b> (personnes et comptes cités près de vous) ne sont que comptées : personne n'est nommé.</>,
@@ -40,7 +41,12 @@ export function TableauExposition() {
         texte: "Aucune trouvaille confirmée ou à vérifier : il n'y a rien à épingler.",
         lien: { href: "/espace/donnees", texte: "Voir mes données" },
       }}>
-        {(tableau) => <Liege tableau={tableau} />}
+        {(tableau) => (
+          <FournisseurOrigines>
+            <BarreAffichage />
+            <Liege tableau={tableau} />
+          </FournisseurOrigines>
+        )}
       </Requete>
     </div>
   );

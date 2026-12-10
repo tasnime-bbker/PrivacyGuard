@@ -51,6 +51,11 @@ export const TYPES_SIMULATION = [
 ] as const;
 export const LANGUES_SIMULATION = ["fr", "en"] as const;
 export const LANGUES_MESSAGE = ["fr", "en", "ar"] as const;
+/** Rubriques de l'espace : elles complètent les six catégories du contrat sans les changer. */
+export const RUBRIQUES = [
+  "comptes", "ancien_compte", "coordonnees", "lieux", "etudes_travail", "agenda", "photos", "proches", "fuites", "identite", "autre",
+] as const;
+export const TYPES_IDENTIFIANT = ["name", "email", "phone", "handle", "city", "employer", "school"] as const;
 
 export type Niveau = (typeof NIVEAUX)[number];
 export type Categorie = (typeof CATEGORIES)[number];
@@ -76,6 +81,8 @@ export type Issue = (typeof ISSUES)[number];
 export type TypeSimulation = (typeof TYPES_SIMULATION)[number];
 export type LangueSimulation = (typeof LANGUES_SIMULATION)[number];
 export type LangueMessage = (typeof LANGUES_MESSAGE)[number];
+export type Rubrique = (typeof RUBRIQUES)[number];
+export type TypeIdentifiant = (typeof TYPES_IDENTIFIANT)[number];
 
 // --- Analyse --------------------------------------------------------------------------
 /** Comptes de la chaîne d'analyse, sans aucun contenu. */
@@ -89,6 +96,8 @@ export type Bilan = {
   replis: number;
   /** Parmi les classées : trouvailles où seul le nom correspond. */
   nomSeul: number;
+  /** Parmi les classées : trouvailles classées par une règle, sans le modèle. */
+  regles?: number;
 };
 
 export type EtatAnalyse = {
@@ -117,6 +126,37 @@ export type Trouvaille = {
   publieeLe: string | null;
   /** Seul le nom correspond (homonyme possible) ; absent sinon. */
   nomSeul?: true;
+  /** Agent qui a trouvé la capture (utile quand le domaine est inconnu). */
+  agent?: string;
+  rubrique?: Rubrique;
+  /** Code de la règle déterministe qui a classé la trouvaille ; absent si c'est le modèle. */
+  regle?: string;
+  /** Nom seul venu d'un annuaire ou d'un agrégateur : probablement un homonyme. */
+  homonymeProbable?: true;
+};
+
+// --- Texte d'origine (affichage au propriétaire seulement, jamais gardé ni envoyé) -----
+export type OrigineTrouvaille = {
+  texte: string;
+  url: string;
+  titre: string;
+  /** Indices dans `Origines.identifiants` des identifiants retrouvés. */
+  identifiants: number[];
+};
+
+export type IdentifiantSession = { type: TypeIdentifiant; valeur: string };
+export type CompteSession = { plateforme: string | null; url: string | null; nom: string | null };
+
+export const CONTEXTES_RELATION = ["commentaires", "mentions", "textes"] as const;
+export type ContexteRelation = (typeof CONTEXTES_RELATION)[number];
+/** Une apparition d'un tiers : `personne` est une clé opaque, jamais un nom. */
+export type Relation = { plateforme: string; contexte: ContexteRelation; personne: string };
+
+export type Origines = {
+  origines: Record<string, OrigineTrouvaille>;
+  identifiants: IdentifiantSession[];
+  comptes: CompteSession[];
+  relations: Relation[];
 };
 
 export type Decision = "moi" | "pas_moi";

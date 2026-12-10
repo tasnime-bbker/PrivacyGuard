@@ -39,6 +39,10 @@ class Analyse:
     bilan: Bilan | None = None
     trouvailles: list[TrouvailleAnalysee] = field(default_factory=list)
     identifiants: list[Any] = field(default_factory=list)      # VerifiedIdentifier
+    # Textes d'origine des trouvailles (affichage au propriétaire seul), en mémoire.
+    origines: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Tiers comptés (clés opaques propres à l'analyse), jamais nommés.
+    relations: list[dict[str, str]] = field(default_factory=list)
     actions_faites: list[Any] = field(default_factory=list)    # RiskAction
     depot_persona: Any = None                                  # DepotPersona (chiffré)
     depot_risque: Any = None                                   # DepotRisque (chiffré)

@@ -12,7 +12,8 @@ Pour chaque capture d'une session (`integration.depuis_results_json`) :
 3. masquage avec portillon : sans donnée de l'utilisateur, rien ne part ; les noms de
    tiers restés en clair deviennent `<OTHER_PERSON_n>` (NER spaCy) ;
 4. contrôle `MaskedDocument` : un texte encore en clair est bloqué ;
-5. classement par le modèle local, avec un repli déterministe sur `other` ;
+5. classement : d'abord les règles déterministes (`regles.py`, sans appel au modèle),
+   sinon le modèle local, avec un repli déterministe sur `other` ;
 6. gravité (`scorer_risque`), puis `Finding`.
 
 Le chemin d'URL n'est jamais gardé : seule la racine du domaine reste.
@@ -45,6 +46,7 @@ Un attribut seulement collecté ne devient jamais un identifiant.
 | GET | `/api/analyse/{session}/etat` | `non_lancee`, `en_cours`, `terminee` ou `echouee` ; progression ; `classement` (`ok`, `degrade`, `partiel`). |
 | GET | `/api/analyse/{session}/trouvailles` | Trouvailles masquées : domaine, catégorie, gravité, probabilité, statut, extrait, dates. |
 | PUT | `/api/analyse/{session}/trouvailles/{id}/decision` | `{"decision": "moi" \| "pas_moi"}` ; recalcule la fiche et le risque. |
+| GET | `/api/analyse/{session}/origines` | Texte d'origine des trouvailles, identifiants de la session et comptes choisis, pour l'affichage au propriétaire seul. `Cache-Control: no-store`, rien journalisé, jamais envoyé au modèle. Les textes sont relevés à la fin de l'analyse dans l'instantané analysé (empreinte vérifiée) et gardés en mémoire avec elle : la route ne relit jamais la collecte de A. `relations` : une entrée par apparition d'un tiers (`plateforme`, `contexte` : `commentaires`, `mentions` ou `textes`, `personne` : clé HMAC opaque, sel aléatoire propre à l'analyse et jamais transmis) ; aucun nom de tiers ne sort, les noms de l'utilisateur sont exclus. |
 | GET | `/api/analyse/{session}/fiche` | Fiche masquée : jetons, codes, comptes de relations, scénarios, graphe. |
 | GET | `/api/analyse/{session}/risque` | Évaluation courante, historique des recalculs, actions faites. |
 | POST | `/api/analyse/{session}/risque/simuler` | `{"rangs": [...]}` : score si ces actions étaient faites, rien n'est enregistré. |
@@ -160,8 +162,22 @@ accepté. Limite : un nom tout en minuscules que spaCy ne reconnaît pas reste e
 
 ## Classement
 
+**Règles d'abord.** Une capture reconnue reçoit sa catégorie sans appel au modèle :
+réseau social (profil, profil choisi, section IDCrawl de plateforme) → `identity` avec la
+rubrique `comptes` (aucune règle ne décide `old_account`, « ancien compte »),
+annuaire et courtier → `contact`, certificat → `identity`, événement → `other` ; chaque
+trouvaille reçoit aussi une `rubrique` de l'espace (`comptes`, `coordonnees`, `lieux`,
+`etudes_travail`, `agenda`, `photos`, `proches`, `fuites`, `identite`, `ancien_compte`,
+`autre`), qui
+complète les six catégories du contrat sans les changer. Le bilan compte ces trouvailles
+dans `regles`. Une trouvaille `nom_seul` venue d'un agrégateur est marquée
+`homonyme_probable`, jamais si elle porte un autre identifiant vérifié (e-mail,
+téléphone, pseudo) ni si elle vient d'un profil choisi. La vue d'une trouvaille donne
+aussi l'`agent` qui l'a trouvée, utile quand le domaine est inconnu.
+
 Le modèle local (Ollama) est appelé avec un délai. S'il est absent, chaque document passe
-par le repli `other` : `/etat` indique alors `classement: "degrade"` et la page affiche un
+par le repli `other` : `/etat` indique alors `classement: "degrade"` (les trouvailles
+classées par règle ne comptent pas) et la page affiche un
 bandeau. Le travailleur signale chaque repli par une ligne `{"repli": "<NomErreur>"}`
 sur sa sortie d'erreur ; le lanceur journalise le nombre de replis par motif (nom de
 classe d'erreur seulement, jamais de texte).

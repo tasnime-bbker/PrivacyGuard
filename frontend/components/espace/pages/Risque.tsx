@@ -9,8 +9,8 @@ import { EnTetePage } from "../EnTete";
 import { Requete, useRequete } from "../Etats";
 import { Jauge } from "../Jauge";
 import styles from "../espace.module.css";
-import { date, nomSite, pluriel } from "../format";
-import { libelle } from "../libelles";
+import { date, nomSource, pluriel } from "../format";
+import { libelle, libelleCategorie } from "../libelles";
 import { marquerRisqueVu } from "../memoire";
 
 async function charger() {
@@ -33,7 +33,7 @@ export function poids(evaluation: Evaluation, liste: Trouvaille[]) {
       const t = parId.get(id);
       return {
         id,
-        libelle: t ? `${libelle("categorie", t.categorie)} (${nomSite(t.domaine)})` : libelle("typeDonnee", type),
+        libelle: t ? `${libelleCategorie(t)} (${nomSource(t)})` : libelle("typeDonnee", type),
         part: total > 0 ? Math.round((points / total) * 100) : 0,
         points,
       };

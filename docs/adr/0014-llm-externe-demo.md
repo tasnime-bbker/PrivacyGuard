@@ -59,6 +59,16 @@ comme agentrouter.org), sans changer le comportement par défaut.
    intervalle minimal entre deux appels externes, partagé dans le processus ; pour
    l'offre gratuite de Groq, **25** est recommandé. Ni le corps de la réponse ni la clé
    ne sont journalisés. Ollama garde son comportement (429 = 4xx, sans reprise).
+9. **Fournisseurs testés et champ `seed`.** Deux API compatibles OpenAI ont été
+   utilisées : Groq (`LLM_API_BASE_URL=https://api.groq.com/openai/v1`) et Gemini, par
+   sa couche compatible OpenAI
+   (`LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`). Groq
+   accepte `seed` ; Gemini le refuse (HTTP 400 `INVALID_ARGUMENT`, champ inconnu).
+   `LLM_API_SANS_SEED` (facultatif) : `1` retire `seed` de la requête ; vide ou `0`,
+   il est envoyé comme avant (défaut, Groq inchangé). Toute autre valeur lève
+   `FournisseurMalConfigure` qui nomme la variable. **Conséquence** : sans `seed`, le
+   fournisseur ne garantit plus la reproductibilité d'un appel à l'autre, même à
+   température 0 ; deux analyses identiques peuvent classer différemment.
 
 ## Risques assumés
 
@@ -67,7 +77,8 @@ comme agentrouter.org), sans changer le comportement par défaut.
   clair n'est pas détectable par expression régulière ; même limite que `MaskedDocument`).
 - **Dépendance à un intermédiaire** : disponibilité, conservation des requêtes,
   réutilisation éventuelle des données, changement de modèle sans préavis, coût ; la
-  réponse peut varier malgré température 0 et graine fixe (graine non garantie).
+  réponse peut varier malgré température 0 et graine fixe (graine non garantie), et
+  davantage encore sans graine (`LLM_API_SANS_SEED=1`, point 9).
 - **Clé d'API** à protéger sur la machine de démo (`.env` hors dépôt, jamais journalisée).
 - **Image** : le jour où elle sera utilisée, son contenu (visages, texte incrusté) devra
   être traité avant l'envoi ; ce n'est pas contrôlé par la passerelle.

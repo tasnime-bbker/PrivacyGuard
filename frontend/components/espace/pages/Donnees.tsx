@@ -8,15 +8,16 @@ import { Badge, BadgeNiveau } from "../Badge";
 import { Carte } from "../Carte";
 import { EnTetePage } from "../EnTete";
 import { ErreurOuEtape, Requete, Vide, enErreurApi, useRequete } from "../Etats";
-import { TexteMasque } from "../Jeton";
+import { BarreAffichage, FournisseurOrigines, TexteTrouvaille } from "../clair/Affichage";
 import styles from "../espace.module.css";
-import { nombre, nomSite, pluriel, pourcent } from "../format";
-import { libelle } from "../libelles";
+import { nombre, nomSource, pluriel, pourcent } from "../format";
+import { libelle, libelleCategorie } from "../libelles";
 
 /** Intervalle de suivi d'une analyse en cours. */
 const SUIVI_MS = 2000;
 const VIDE = "L'analyse n'a relevé aucune information vous concernant dans les résultats de la collecte.";
 const NOM_SEUL = "Seul le nom correspond : ce peut être un homonyme. Est-ce vous ?";
+const HOMONYME = "Homonyme probable : seul le nom correspond, sur un annuaire ou un agrégateur.";
 
 async function charger() {
   const session = sessionCourante();
@@ -35,7 +36,8 @@ export function Donnees() {
         etapes: [
           "Chaque ligne est une information vous concernant trouvée en ligne.",
           <><b>À vérifier</b> : confirmez si c'est bien vous (ou non) — cela affine le score.</>,
-          <>Les extraits sont <b>masqués</b> : vos vraies valeurs ne sont jamais affichées en clair ni envoyées au modèle d'IA.</>,
+          <>Les textes sont affichés <b>pour vous seul</b>, vos données surlignées. Ils sont toujours <b>masqués</b> avant
+            d'être envoyés au modèle d'IA : « Afficher masqué » montre ce qu'il reçoit.</>,
         ],
       }} />
       <Requete requete={requete} vide={{
@@ -115,7 +117,7 @@ function Suivi({ session, etatInitial, listeInitiale }: {
     case "terminee":
       return liste.length === 0
         ? <AnalyseVide bilan={etat.bilan} />
-        : <Tableau session={session} initiales={liste} classement={etat.classement} />;
+        : <FournisseurOrigines><Tableau session={session} initiales={liste} classement={etat.classement} /></FournisseurOrigines>;
   }
 }
 
@@ -238,11 +240,12 @@ function Tableau({ session, initiales, classement }: {
         {aVerifier > 0 && (
           <p className={styles.discret}>Les informations à vérifier sont en haut : dites si c'est bien vous.</p>
         )}
+        <BarreAffichage />
         <div className={styles.defilement}>
           <table className={styles.tableau}>
             <thead>
               <tr>
-                <th scope="col">Source</th><th scope="col">Extrait masqué</th><th scope="col">Catégorie</th>
+                <th scope="col">Source</th><th scope="col">Extrait</th><th scope="col">Catégorie</th>
                 <th scope="col">Gravité</th><th scope="col">Probabilité que ce soit vous</th><th scope="col">Statut</th>
               </tr>
             </thead>
@@ -252,12 +255,21 @@ function Tableau({ session, initiales, classement }: {
                 const occupe = occupee === t.id;
                 return (
                   <tr key={t.id} data-a-verifier={enAttente || undefined}>
-                    <td><span>{nomSite(t.domaine)}</span><span className={styles.sousTexte}>{libelle("mode", t.mode)}</span></td>
                     <td>
-                      <TexteMasque texte={t.extrait} />
-                      {t.nomSeul && enAttente && <span className={styles.sousTexte}>{NOM_SEUL}</span>}
+                      <span>{nomSource(t)}</span>
+                      <span className={styles.sousTexte}>
+                        {t.agent && nomSource(t) !== t.agent ? `${t.agent} · ` : ""}{libelle("mode", t.mode)}
+                      </span>
                     </td>
-                    <td>{libelle("categorie", t.categorie)}</td>
+                    <td>
+                      <TexteTrouvaille id={t.id} extrait={t.extrait} />
+                      {t.homonymeProbable && enAttente && <span className={styles.sousTexte}>{HOMONYME}</span>}
+                      {t.nomSeul && !t.homonymeProbable && enAttente && <span className={styles.sousTexte}>{NOM_SEUL}</span>}
+                    </td>
+                    <td>
+                      {libelleCategorie(t)}
+                      {t.homonymeProbable && <span className={styles.sousTexte}><Badge ton="neutral">Homonyme probable</Badge></span>}
+                    </td>
                     <td><BadgeNiveau niveau={t.gravite} /></td>
                     <td><Probabilite valeur={t.probabilite} /></td>
                     <td>
