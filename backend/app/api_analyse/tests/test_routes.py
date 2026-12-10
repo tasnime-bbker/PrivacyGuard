@@ -198,7 +198,8 @@ def test_trouvailles_sans_valeur_en_clair_ni_url(contexte) -> None:
     assert trouvailles
     assert set(trouvailles[0]) == {"id", "domaine", "mode", "categorie", "gravite",
                                    "probabilite", "statut", "extrait", "observee_le",
-                                   "publiee_le"}
+                                   "publiee_le", "agent", "rubrique", "regle",
+                                   "homonyme_probable"}
     assert "url" not in corps
 
 

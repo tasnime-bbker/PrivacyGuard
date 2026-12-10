@@ -6,7 +6,7 @@
 // tableau se recentre), Entrée pour le détail, flèches et +/− sur le liège, Échap pour fermer.
 // Fils et post-its restent sur la page : rien n'est enregistré.
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { TexteMasque } from "../Jeton";
+import { TexteTrouvaille } from "../clair/Affichage";
 import { libelle } from "../libelles";
 import { COULEUR_RELATIONS, type CarteTableau, type Tableau } from "./donnees";
 import css from "./liege.module.css";
@@ -432,7 +432,9 @@ export function Liege({ tableau }: { tableau: Tableau }) {
                           <button type="button" className={css.ouvrir} onClick={(e) => choisir(c.id, e.currentTarget)}
                             onFocus={() => rendreVisible(c.id, d.cle)}>{c.titre}</button>
                         </h4>
-                        <p>{c.detail.type === "trouvaille" ? <TexteMasque texte={c.resume} /> : c.resume}</p>
+                        <p>{c.detail.type === "trouvaille"
+                          ? <TexteTrouvaille id={c.detail.trouvaille.id} extrait={c.detail.trouvaille.extrait} longueur={110} />
+                          : c.resume}</p>
                         <span className={css.plus}>{c.aVerifier ? "À vérifier · détail" : "Cliquer pour le détail"}</span>
                         {c.tampon && <span className={css.tampon} data-style={c.tampon.style}>{c.tampon.texte}</span>}
                       </article>

@@ -171,7 +171,7 @@ def _masqueur_fuyant_sur_fuite(texte, identifiants, lang):
 def test_bilan_sans_contenu() -> None:
     assert {f.name for f in fields(Bilan)} == {
         "captures", "vides", "ecartees_identite", "sans_donnee_utilisateur", "bloquees",
-        "classees", "replis", "nom_seul"}
+        "classees", "replis", "nom_seul", "regles"}
 
 
 # --- Risque : tests 5, 6 et 7 --------------------------------------------------------

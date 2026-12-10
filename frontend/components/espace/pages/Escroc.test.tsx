@@ -40,7 +40,7 @@ describe("Escroc", () => {
     await screen.findByRole("alert");
     m.fiche.mockResolvedValue(FICHE);
     fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
-    expect(await screen.findByRole("region", { name: "Votre fiche (vue masquée)" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Votre fiche" })).toBeTruthy();
   });
 
   it("vide : fiche sans aucun élément", async () => {
@@ -53,7 +53,7 @@ describe("Escroc", () => {
   it("fiche masquée : jetons, informations déduites, intérêts, services, relations", async () => {
     m.fiche.mockResolvedValue(FICHE);
     render(<Escroc />);
-    const carte = await screen.findByRole("region", { name: "Votre fiche (vue masquée)" });
+    const carte = await screen.findByRole("region", { name: "Votre fiche" });
     const c = within(carte);
     expect(c.getByText("Votre e-mail (masqué)").getAttribute("data-jeton")).toBe("<USER_EMAIL>");
     for (const texte of ["Ville", "Employeur", "Sport", "Cuisine", "Réseau social", "Commerce en ligne"]) {

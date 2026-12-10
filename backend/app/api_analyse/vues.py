@@ -15,6 +15,7 @@ from app.persona import vue_masquee
 
 from .chaine import TrouvailleAnalysee, est_nom_seul
 from .etat import Analyse
+from .regles import agent_de_capture
 
 SITE_NON_CLASSE = "site_non_classe"
 
@@ -25,7 +26,12 @@ def _domaine(domaine: str) -> str:
 
 
 def vue_trouvaille(t: TrouvailleAnalysee) -> dict[str, Any]:
-    """`nom_seul: true` n'apparaît que sur les trouvailles qui ne portent que le nom."""
+    """`nom_seul: true` n'apparaît que sur les trouvailles qui ne portent que le nom.
+
+    `agent` dit quel agent a trouvé la capture (utile quand le domaine est inconnu) ;
+    `rubrique` range la trouvaille dans l'espace ; `regle` vaut le code de la règle
+    déterministe qui l'a classée, None si c'est le modèle.
+    """
     f = t.finding
     vue = {
         "id": f.id,
@@ -38,6 +44,10 @@ def vue_trouvaille(t: TrouvailleAnalysee) -> dict[str, Any]:
         "extrait": f.masked_excerpt,
         "observee_le": t.fetched_at.isoformat(),
         "publiee_le": t.publiee_le.isoformat() if t.publiee_le else None,
+        "agent": agent_de_capture(f.capture_id),
+        "rubrique": t.rubrique,
+        "regle": t.regle,
+        "homonyme_probable": t.homonyme_probable,
     }
     if est_nom_seul(f):
         vue["nom_seul"] = True
@@ -45,13 +55,14 @@ def vue_trouvaille(t: TrouvailleAnalysee) -> dict[str, Any]:
 
 
 def classement(analyse: Analyse) -> str | None:
-    """`ok` : modèle local partout ; `degrade` : repli partout ; `partiel` sinon."""
+    """`ok` : pas de repli ; `degrade` : repli pour tout ce qui devait aller au modèle ;
+    `partiel` sinon. Les trouvailles classées par une règle ne comptent pas."""
     bilan = analyse.bilan
     if bilan is None:
         return None
     if bilan.replis == 0:
         return "ok"
-    return "degrade" if bilan.replis == bilan.classees else "partiel"
+    return "degrade" if bilan.replis == bilan.classees - bilan.regles else "partiel"
 
 
 def vue_etat(analyse: Analyse | None) -> dict[str, Any]:

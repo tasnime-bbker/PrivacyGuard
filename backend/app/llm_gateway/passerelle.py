@@ -299,7 +299,11 @@ def _externe_choisi(autorise: bool) -> ConfigExterne | None:
 def _charge_openai(messages: list[dict], cfg: ConfigExterne, temperature: float, graine: int,
                    format_reponse: str | dict | None) -> bytes:
     charge: dict[str, Any] = {"model": cfg.modele, "messages": messages, "stream": False,
-                              "temperature": temperature, "seed": graine}
+                              "temperature": temperature}
+    if cfg.avec_seed:
+        # Retiré avec LLM_API_SANS_SEED=1 (API qui refuse ce champ) : la reproductibilité
+        # d'un appel à l'autre n'est alors plus garantie, même à température 0.
+        charge["seed"] = graine
     if format_reponse is not None:
         # Sortie JSON demandée ; le schéma reste validé ensuite par pydantic.
         charge["response_format"] = {"type": "json_object"}

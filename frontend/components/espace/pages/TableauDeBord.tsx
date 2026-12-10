@@ -11,7 +11,7 @@ import { Courbe } from "../Courbe";
 import { EnTetePage } from "../EnTete";
 import { Requete, useRequete } from "../Etats";
 import styles from "../espace.module.css";
-import { nombre, nomSite, pluriel } from "../format";
+import { nombre, nomSource, pluriel } from "../format";
 import { libelle } from "../libelles";
 import { risqueVu } from "../memoire";
 
@@ -98,7 +98,7 @@ function Parcours({ courante }: { courante: number }) {
 /** Actions du plan, avec les sites visés ; deux actions identiques (même code, mêmes sites)
  *  n'en font qu'une, dont le gain est la somme. Ordre : celui du plan (rang le plus petit). */
 export function actionsDistinctes(actions: Action[], liste: Trouvaille[]) {
-  const sitesDe = new Map(liste.map((t) => [t.id, nomSite(t.domaine)]));
+  const sitesDe = new Map(liste.map((t) => [t.id, nomSource(t)]));
   const groupes = new Map<string, { action: Action; sites: string[]; gain: number; nombre: number }>();
   for (const a of [...actions].sort((x, y) => x.rang - y.rang)) {
     const sites = [...new Set(a.trouvailles.map((id) => sitesDe.get(id)).filter((s): s is string => !!s))].sort();

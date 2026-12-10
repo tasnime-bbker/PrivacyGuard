@@ -583,3 +583,57 @@ td .ligneBoutons { margin: 0; }
   color: var(--attention-texte);
   font-size: 13.5px;
 }
+
+/* Affichage en clair (propriétaire seulement) : ses identifiants surlignés, tiers discrets. */
+.texteClair {
+  overflow-wrap: anywhere;
+}
+
+.marqueMoi {
+  background: var(--brand-soft);
+  color: var(--brand-texte);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-weight: 700;
+}
+
+.marqueTiers {
+  color: inherit;
+  opacity: 0.6;
+  font-style: italic;
+  border-bottom: 1px dotted currentColor;
+}
+
+.interrupteur {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+.ficheClaire {
+  display: grid;
+  gap: 12px;
+}
+
+.ficheClaire dt {
+  font-weight: 700;
+}
+
+.ficheClaire dd {
+  margin: 0 0 4px;
+}
+
+/* Pied de l'espace : lien discret vers « Qualité et preuves ». */
+.pied {
+  margin-top: 32px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, rgba(127, 127, 127, 0.2));
+  font-size: 12.5px;
+  text-align: right;
+}
+
+.pied a {
+  color: var(--muted);
+}

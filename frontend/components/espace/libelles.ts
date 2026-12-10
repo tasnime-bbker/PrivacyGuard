@@ -15,6 +15,21 @@ const categorie: Table<T.Categorie> = {
   other: "Autre",
 };
 
+/** Rubriques de l'espace : elles précisent la catégorie du contrat sans la changer. */
+const rubrique: Table<T.Rubrique> = {
+  comptes: "Compte en ligne",
+  ancien_compte: "Ancien compte",
+  coordonnees: "Coordonnées",
+  lieux: "Lieux",
+  etudes_travail: "Études et travail",
+  agenda: "Événement",
+  photos: "Photo",
+  proches: "Proches",
+  fuites: "Fuite de données",
+  identite: "Identité",
+  autre: "Autre",
+};
+
 const statutTrouvaille: Table<T.StatutTrouvaille> = {
   new: "Nouvelle",
   to_review: "À vérifier",
@@ -191,7 +206,7 @@ const typeSimulation: Table<T.TypeSimulation> = {
 };
 
 export const LIBELLES = {
-  niveau, categorie, statutTrouvaille, mode, scenarioRisque, effort, action, typeDonnee, attribut, interet,
+  niveau, categorie, rubrique, statutTrouvaille, mode, scenarioRisque, effort, action, typeDonnee, attribut, interet,
   service, scenarioAttaque, relation, signal, recommandation, indice, issue, typeSimulation,
 } as const;
 
@@ -204,4 +219,9 @@ function lisible(code: string): string {
 /** Libellé français d'un code ; un code inconnu est rendu lisible, jamais brut. */
 export function libelle(table: keyof typeof LIBELLES, code: string): string {
   return (LIBELLES[table] as Record<string, string>)[code] ?? lisible(code);
+}
+
+/** Ce qu'on affiche comme « catégorie » : la rubrique si elle existe, la catégorie du contrat sinon. */
+export function libelleCategorie(t: { categorie: T.Categorie; rubrique?: T.Rubrique }): string {
+  return t.rubrique ? libelle("rubrique", t.rubrique) : libelle("categorie", t.categorie);
 }
