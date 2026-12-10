@@ -5,7 +5,11 @@ ADR-0014. Variables d'environnement, lues à CHAQUE appel (aucun cache) :
 - `LLM_API_BASE_URL`, `LLM_API_KEY`, `LLM_API_MODEL` : obligatoires avec
   `openai_compatible` ;
 - `LLM_API_MAX_RPM` : facultative, requêtes par minute vers l'API externe (vide = pas
-  de limite) ; impose un intervalle minimal entre deux appels (`debit.py`).
+  de limite) ; impose un intervalle minimal entre deux appels (`debit.py`) ;
+- `LLM_API_SANS_SEED` : facultative, `1` retire le champ `seed` de la requête (pour une
+  API qui le refuse, comme la couche compatible OpenAI de Gemini) ; vide ou `0` : `seed`
+  est envoyé (défaut). Sans `seed`, la reproductibilité d'un appel à l'autre n'est plus
+  garantie, même à température 0.
 
 `LLM_PROVIDER=openai_compatible` vaut ACTIVATION EXPLICITE PAR L'OPÉRATEUR, pour la
 démo seulement (exception documentée à l'ADR-0009). Même alors, seul un appel qui
@@ -43,6 +47,7 @@ class ConfigExterne:
     modele: str
     cle: str = field(repr=False)
     max_rpm: float | None = None  # None : aucun rythme imposé
+    avec_seed: bool = True        # False : `seed` n'est pas envoyé (LLM_API_SANS_SEED=1)
 
 
 def fournisseur_configure(env: Mapping[str, str] | None = None) -> str:
@@ -84,7 +89,21 @@ def config_externe(env: Mapping[str, str] | None = None) -> ConfigExterne:
         )
     return ConfigExterne(url_base=valeurs["LLM_API_BASE_URL"].rstrip("/"),
                          modele=valeurs["LLM_API_MODEL"], cle=valeurs["LLM_API_KEY"],
-                         max_rpm=_max_rpm(source))
+                         max_rpm=_max_rpm(source), avec_seed=not _sans_seed(source))
+
+
+def _sans_seed(source: Mapping[str, str]) -> bool:
+    """`LLM_API_SANS_SEED` : vide ou `0` → False (seed envoyé) ; `1` → True."""
+    brute = (source.get("LLM_API_SANS_SEED") or "").strip()
+    if brute in ("", "0"):
+        return False
+    if brute == "1":
+        return True
+    _journal.error("LLM_API_SANS_SEED invalide : valeurs admises vide, 0 ou 1")
+    raise FournisseurMalConfigure(
+        "LLM_API_SANS_SEED doit valoir 1 (ne pas envoyer seed), 0 ou rester vide "
+        "(seed envoyé, défaut)."
+    )
 
 
 def _max_rpm(source: Mapping[str, str]) -> float | None:

@@ -165,6 +165,12 @@ Sur le chemin externe seulement (Ollama inchangé : un 429 y reste une 4xx,
   reprises comprises. Le rythme est partagé par tout le processus et sûr entre fils.
   Valeur invalide (non numérique, nulle, négative) → `FournisseurMalConfigure`.
   Offre gratuite de Groq : **25** recommandé.
+- **`LLM_API_SANS_SEED`** (facultatif) : `1` retire `seed` de la requête externe, pour
+  une API qui le refuse (Gemini, couche compatible OpenAI
+  `https://generativelanguage.googleapis.com/v1beta/openai` : HTTP 400, champ inconnu) ;
+  vide ou `0` : `seed` est envoyé (défaut, Groq). Autre valeur →
+  `FournisseurMalConfigure`. Sans `seed`, la reproductibilité d'un appel à l'autre n'est
+  plus garantie, même à température 0.
 - `dormir` (paramètre de `interroger_modele`, `interroger_modele_valide` et
   `interroger_modele_image`, `time.sleep` par défaut) réalise ces attentes ; les tests
   l'injectent et ne dorment jamais.
