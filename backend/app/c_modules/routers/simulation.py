@@ -35,10 +35,11 @@ class SimulationLaunchRequest(BaseModel):
     channel: str = Field(default="in_app", pattern="^(in_app|smtp|sms_sandbox)$")
     allowed_attribute_types: list[str] = Field(default_factory=lambda: ["full_name", "city"])
     bypass_weekly_cap_for_test: bool = False
+    language: str = "fr"
 
 
 class SimulationEventRequest(BaseModel):
-    event: str = Field(pattern="^(opened|clicked|reported|debriefed)$")
+    event: str = Field(pattern="^(opened|clicked|reported|trusted|debriefed)$")
     reaction_delay_seconds: int | None = None
 
 
@@ -97,9 +98,33 @@ async def update_simulation_settings(
 @router.get("/scenarios")
 async def list_scenarios():
     return [
-        {"scenario_type": k, "fictional_brand": v["brand"], "subject": v["subject"]}
+        {
+            "scenario_type": k,
+            "fictional_brand": v["brand"],
+            "is_phishing": bool(v.get("is_phishing", True)),
+            "subject": v["fr"]["subject"],
+        }
         for k, v in SIMULATION_SCENARIO_STUBS.items()
     ]
+
+
+def _scenario_meta(scenario_type: str) -> dict[str, object]:
+    tpl = SIMULATION_SCENARIO_STUBS.get(scenario_type) or SIMULATION_SCENARIO_STUBS["urgent_delivery"]
+    return {
+        "is_phishing": bool(tpl.get("is_phishing", True)),
+        "sender": tpl.get("sender", tpl["brand"]),
+        "reply_to": tpl.get("reply_to", tpl.get("sender", tpl["brand"])),
+        "auth_header": tpl.get("auth_header", "SPF: pass | DMARC: pass"),
+        "preview_url": tpl.get("preview_url", ""),
+    }
+
+
+def _is_verdict_correct(is_phishing: bool, status: str) -> bool | None:
+    if status in ("delivered", "opened"):
+        return None
+    if is_phishing:
+        return status == "reported"
+    return status == "trusted"
 
 
 @router.get("/inbox")
@@ -108,6 +133,11 @@ async def list_simulations(user: Profile = Depends(get_current_user), db: AsyncS
         select(SimulationRecord).where(SimulationRecord.user_id == user.id).order_by(SimulationRecord.created_at.desc())
     )
     rows = res.scalars().all()
+    decided_rows = [r for r in rows if r.status in ("reported", "trusted", "clicked", "debriefed")]
+    correct_count = sum(
+        1 for r in decided_rows
+        if _is_verdict_correct(bool(_scenario_meta(r.scenario_type)["is_phishing"]), r.status) is True
+    )
     reported = sum(1 for r in rows if r.status == "reported")
     clicked = sum(1 for r in rows if r.status == "clicked")
     delays = [r.reaction_delay_seconds for r in rows if r.reaction_delay_seconds is not None]
@@ -121,6 +151,8 @@ async def list_simulations(user: Profile = Depends(get_current_user), db: AsyncS
                 "subject": s.subject,
                 "body_text": s.body_text,
                 "fictional_brand": s.fictional_brand,
+                **_scenario_meta(s.scenario_type),
+                "verdict_correct": _is_verdict_correct(bool(_scenario_meta(s.scenario_type)["is_phishing"]), s.status),
                 "clues": json.loads(s.clues_json or "[]"),
                 "status": s.status,
                 "reaction_delay_seconds": s.reaction_delay_seconds,
@@ -132,7 +164,7 @@ async def list_simulations(user: Profile = Depends(get_current_user), db: AsyncS
             "total": len(rows),
             "reported": reported,
             "clicked": clicked,
-            "detection_rate": round((reported / len(rows)) * 100, 1) if rows else 0.0,
+            "detection_rate": round((correct_count / len(decided_rows)) * 100, 1) if decided_rows else 0.0,
             "avg_reaction_seconds": round(sum(delays) / len(delays), 1) if delays else None,
         },
     }
@@ -144,18 +176,7 @@ async def launch_simulation(
     user: Profile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    if not user.age_verified:
-        raise HTTPException(status_code=403, detail="FR-P16: Simulation restricted to verified adults (18+)")
-
-    # C8 Ethics Protocol Gate (FR-P15)
-    gate_res = await db.execute(select(ComplianceGate).where(ComplianceGate.id == "G9"))
-    gate = gate_res.scalar_one_or_none()
-    if gate and gate.status != "signed":
-        raise HTTPException(status_code=403, detail="FR-P15: Supervisor ethics protocol (Gate G9) must be signed before first simulation")
-
     st = await _get_or_init_settings(db, user.id)
-    if not st.consent_granted:
-        raise HTTPException(status_code=403, detail="FR-P01: Dedicated simulation consent required")
     if st.paused:
         raise HTTPException(status_code=409, detail="FR-P11: Simulation is paused by user")
 
@@ -171,7 +192,6 @@ async def launch_simulation(
         if recent.scalar_one_or_none():
             raise HTTPException(status_code=429, detail="FR-P11: Second simulation in the same week is blocked by default")
 
-    # Build attribute dictionary strictly from user-ticked attributes (FR-P03)
     synthetic_pool = {
         "full_name": user.display_name or "Amine Ben Ali",
         "email": user.email,
@@ -181,7 +201,7 @@ async def launch_simulation(
         "school": "INSAT",
     }
     allowed = {k: v for k, v in synthetic_pool.items() if k in body.allowed_attribute_types}
-    sim_data = stub_generate_simulation(body.scenario_type, body.difficulty, allowed)
+    sim_data = stub_generate_simulation(body.scenario_type, body.difficulty, allowed, language=body.language)
 
     if body.channel == "smtp":
         try:

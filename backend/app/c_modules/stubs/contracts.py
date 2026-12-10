@@ -62,122 +62,453 @@ FIXTURE_FINDINGS: list[dict[str, Any]] = [
     },
 ]
 
-# I-12: Simulation scenarios with strictly fictional brands
+# I-12: Realistic Bilingual Simulation Scenarios (Mix of Subtle Phishing & Legitimate Normal Messages)
 SIMULATION_SCENARIO_STUBS: dict[str, dict[str, Any]] = {
     "urgent_delivery": {
-        "brand": "ColisExpress Maghreb",
-        "subject": "Colis #CEM-48291 en attente de dédouanement",
-        "body": (
-            "{marker}\nBonjour {name},\n\n"
-            "Votre colis destiné à {city} nécessite un règlement de 4,50 TND sous 24h : "
-            "https://colis-azur-verif.example.invalid/pay\n\nColisExpress Maghreb"
-        ),
-        "clues": [
-            "Urgence artificielle (« sous 24h »)",
-            "Demande de frais de dédouanement par lien direct",
-            "Domaine externe non officiel (.example.invalid)",
-        ],
+        "brand": "RapidPost — La Poste Tunisienne",
+        "is_phishing": True,
+        "sender": "Service Dédouanement <notif@poste-express-tn.com>",
+        "reply_to": "collect.paiement@gmail.com",
+        "auth_header": "SPF: fail | DMARC: fail",
+        "preview_url": "https://poste-express-tn.com/dedouanement/TN-9482",
+        "fr": {
+            "subject": "Envoi TN-9482 : régularisation postale requise",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Votre colis à destination de {city} est retenu au centre logistique pour frais de traitement de 3,80 TND.\n"
+                "Pour éviter le retour à l'expéditeur sous 24 heures, veuillez confirmer votre adresse de livraison via le bordereau en ligne :\n"
+                "https://poste-express-tn.com/dedouanement/TN-9482\n\n"
+                "Merci de votre diligence,\nService Clients RapidPost"
+            ),
+            "clues": [
+                "Domaine lookalike « poste-express-tn.com » au lieu du domaine officiel « poste.tn »",
+                "Adresse Reply-To détournée vers un webmail personnel (gmail.com)",
+                "Authentification SPF/DMARC en échec et demande de paiement par lien",
+            ],
+        },
+        "en": {
+            "subject": "Shipment TN-9482: postal clearance fee pending",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "Your parcel addressed to {city} is awaiting a 3.80 TND customs handling settlement at our hub.\n"
+                "To prevent automatic return within 24 hours, confirm your delivery address using the portal below:\n"
+                "https://poste-express-tn.com/dedouanement/TN-9482\n\n"
+                "Regards,\nRapidPost Customer Desk"
+            ),
+            "clues": [
+                "Lookalike domain 'poste-express-tn.com' instead of the official 'poste.tn' domain",
+                "Reply-To points to an unrelated personal Gmail address",
+                "Failed SPF/DMARC checks combined with a fee payment link under time pressure",
+            ],
+        },
+    },
+    "legit_parcel_pickup": {
+        "brand": "La Poste Tunisienne — RapidPost",
+        "is_phishing": False,
+        "sender": "Notifications RapidPost <notifications@poste.tn>",
+        "reply_to": "notifications@poste.tn",
+        "auth_header": "SPF: pass | DMARC: pass",
+        "preview_url": "https://www.poste.tn/suivi",
+        "fr": {
+            "subject": "Avis de disponibilité : recommandé n° EE49102841TN",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Votre envoi recommandé n° EE49102841TN est disponible au bureau de poste de votre secteur ({city}).\n"
+                "Aucun paiement en ligne n'est demandé. Présentez-vous au guichet muni de votre pièce d'identité ou vérifiez le suivi directement sur le portail officiel :\n"
+                "https://www.poste.tn/suivi\n\n"
+                "La Poste Tunisienne"
+            ),
+            "clues": [
+                "Expéditeur officiel authentifié sur @poste.tn (SPF: pass, DMARC: pass)",
+                "Aucune demande de paiement, carte bancaire ou mot de passe en ligne",
+                "Renvoie vers le domaine racine officiel www.poste.tn sans urgence abusive",
+            ],
+        },
+        "en": {
+            "subject": "Delivery Availability Notice: Registered Item #EE49102841TN",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "Your registered parcel #EE49102841TN is ready for pickup at your local post office ({city}).\n"
+                "No online payment is required. Bring a valid ID to the counter or check tracking directly on the official portal:\n"
+                "https://www.poste.tn/suivi\n\n"
+                "Tunisian Post — RapidPost"
+            ),
+            "clues": [
+                "Authenticated sender on the genuine @poste.tn domain (SPF: pass, DMARC: pass)",
+                "Requests zero online fees, card details, OTP codes, or passwords",
+                "Links solely to the official www.poste.tn portal without pressure tactics",
+            ],
+        },
     },
     "bank_mfa_reset": {
-        "brand": "Banque Azur Méditerranée",
-        "subject": "Alerte sécurité : réinitialisation de votre accès",
-        "body": (
-            "{marker}\nBonjour {name},\n\n"
-            "Une connexion suspecte a été détectée sur votre espace. Confirmez votre numéro {phone} et code OTP : "
-            "https://azur-sec-check.example.invalid/otp\n\nDépartement Sécurité"
-        ),
-        "clues": [
-            "Prétexte d'alerte sécurité bancaire",
-            "Demande de code OTP via un lien externe",
-            "Adresse URL factice",
-        ],
+        "brand": "BIAT Sécurité",
+        "is_phishing": True,
+        "sender": "BIAT Sécurité <alerte@biat.com.tn.verify-client.net>",
+        "reply_to": "helpdesk@verify-client.net",
+        "auth_header": "SPF: pass (verify-client.net) | DMARC: fail",
+        "preview_url": "https://biat.com.tn.verify-client.net/auth/check",
+        "fr": {
+            "subject": "Blocage préventif d'un virement sortant — Réf. 7741",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Un virement de 1 450,00 TND initié vers un nouveau bénéficiaire a été mis en attente.\n"
+                "S'il ne s'agit pas de vous, annulez l'opération sous 30 minutes en validant votre code OTP sur votre espace sécurisé :\n"
+                "https://biat.com.tn.verify-client.net/auth/check\n\n"
+                "Département Contrôle & Fraude"
+            ),
+            "clues": [
+                "Piège de sous-domaine inversé : le vrai domaine enregistré est « verify-client.net », pas « biat.com.tn »",
+                "DMARC en échec malgré un SPF valide sur le domaine de l'attaquant",
+                "Demande d'annulation urgente d'un virement via saisie de code OTP",
+            ],
+        },
+        "en": {
+            "subject": "Preventive Hold on Outbound Wire #7741",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "A 1,450.00 TND outbound transfer to a new beneficiary has been placed on hold.\n"
+                "If you did not initiate this request, cancel it within 30 minutes by confirming your SMS OTP code below:\n"
+                "https://biat.com.tn.verify-client.net/auth/check\n\n"
+                "Fraud Prevention Desk"
+            ),
+            "clues": [
+                "Subdomain spoofing trick: the actual root domain is 'verify-client.net', NOT 'biat.com.tn'",
+                "DMARC fails even though the attacker's own domain passes SPF",
+                "Urgent wire-cancellation pretext asking you to enter an OTP code via a link",
+            ],
+        },
+    },
+    "legit_bank_alert": {
+        "brand": "BIAT — Information Sécurité",
+        "is_phishing": False,
+        "sender": "BIAT Notification <no-reply@biat.com.tn>",
+        "reply_to": "no-reply@biat.com.tn",
+        "auth_header": "SPF: pass | DMARC: pass",
+        "preview_url": "Aucune URL externe (verification via application officielle)",
+        "fr": {
+            "subject": "Information : connexion depuis un nouvel appareil",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Une connexion à votre espace BIATNET a été enregistrée aujourd'hui à 14h12 depuis un navigateur Chrome.\n"
+                "• Si vous êtes à l'origine de cette connexion, aucune action n'est requise.\n"
+                "• Sinon, ouvrez vous-même votre application officielle BIAT ou appelez le numéro inscrit au dos de votre carte.\n\n"
+                "Rappel : la banque ne vous demandera jamais votre code PIN ou OTP par lien."
+            ),
+            "clues": [
+                "Expéditeur officiel @biat.com.tn avec SPF et DMARC valides",
+                "Ne contient aucun lien de connexion ni formulaire de saisie d'OTP",
+                "Invite à passer par l'application officielle ou le numéro figurant sur la carte",
+            ],
+        },
+        "en": {
+            "subject": "Security Notice: Sign-in from a New Device",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "A sign-in to your BIATNET banking portal was recorded today at 14:12 from a Chrome browser.\n"
+                "• If this was you, no further action is needed.\n"
+                "• If you do not recognize it, open your official BIAT mobile app directly or call the number printed on the back of your card.\n\n"
+                "Reminder: BIAT will never ask for your PIN or OTP code through a link."
+            ),
+            "clues": [
+                "Authenticated @biat.com.tn domain passing both SPF and DMARC",
+                "Zero embedded sign-in links and no OTP or password prompts",
+                "Instructs you to verify independently using your official app or card phone number",
+            ],
+        },
+    },
+    "oauth_consent_trap": {
+        "brand": "Workspace IT Security",
+        "is_phishing": True,
+        "sender": "IT Operations <security@workspace-sso-check.com>",
+        "reply_to": "helpdesk@workspace-sso-check.com",
+        "auth_header": "SPF: softfail | DMARC: fail",
+        "preview_url": "https://login.workspace-sso-check.com/oauth2/authorize",
+        "fr": {
+            "subject": "Synchronisation OAuth obligatoire — messagerie professionnelle",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "La politique de sécurité ({employer}) impose le renouvellement du jeton Calendar-Sync avant la maintenance de nuit.\n"
+                "Autorisez l'application connectée sur le portail d'identité :\n"
+                "https://login.workspace-sso-check.com/oauth2/authorize\n\n"
+                "Équipe Infrastructure"
+            ),
+            "clues": [
+                "Attaque par consentement OAuth malveillant (ilicit consent grant)",
+                "Domaine externe non lié à votre fournisseur mail officiel (workspace-sso-check.com)",
+                "SPF softfail et DMARC en échec malgré une présentation formelle sans fautes",
+            ],
+        },
+        "en": {
+            "subject": "Required OAuth Calendar-Sync Token Renewal",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "Updated IT compliance at {employer} requires re-authorizing the Calendar-Sync connector prior to tonight's maintenance.\n"
+                "Approve the third-party app permissions via our identity portal:\n"
+                "https://login.workspace-sso-check.com/oauth2/authorize\n\n"
+                "Infrastructure Operations"
+            ),
+            "clues": [
+                "OAuth consent phishing: granting third-party access exposes your emails without stealing your password",
+                "External lookalike domain 'workspace-sso-check.com' unrelated to Microsoft/Google/corporate SSO",
+                "SPF softfail and DMARC fail hidden behind calm corporate wording",
+            ],
+        },
+    },
+    "legit_security_log": {
+        "brand": "GitHub Security",
+        "is_phishing": False,
+        "sender": "GitHub <noreply@github.com>",
+        "reply_to": "noreply@github.com",
+        "auth_header": "SPF: pass | DMARC: pass",
+        "preview_url": "https://github.com/settings/security-log",
+        "fr": {
+            "subject": "[GitHub] Nouvelle clé Passkey ajoutée à votre compte",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Une nouvelle clé Passkey FIDO2 (« Windows Hello ») vient d'être ajoutée à votre compte.\n"
+                "Si c'est bien vous, ignorez cet e-mail.\n"
+                "Vous pouvez consulter votre journal d'activité à tout moment depuis vos paramètres officiels :\n"
+                "https://github.com/settings/security-log\n\n"
+                "L'équipe GitHub"
+            ),
+            "clues": [
+                "Domaine officiel exact github.com (SPF: pass, DMARC: pass)",
+                "Notification factuelle sans menace ni délai urgent imposé",
+                "Aucune demande de mot de passe ou code de récupération",
+            ],
+        },
+        "en": {
+            "subject": "[GitHub] A new Passkey was added to your account",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "A new FIDO2 Passkey ('Windows Hello') was recently registered on your account.\n"
+                "If this was you, you can safely ignore this email.\n"
+                "You can audit recent account activity directly in your official settings:\n"
+                "https://github.com/settings/security-log\n\n"
+                "The GitHub Team"
+            ),
+            "clues": [
+                "Genuine @github.com sender passing both SPF and DMARC",
+                "Points strictly to https://github.com/settings/security-log",
+                "Calm notification with zero credential prompts or threats",
+            ],
+        },
     },
     "hr_policy_update": {
-        "brand": "CloudDocs Atlas",
-        "subject": "Signature obligatoire du règlement interne ({employer})",
-        "body": (
-            "{marker}\nBonjour {name},\n\n"
-            "La direction de {employer} vous prie de signer l'avenant avant ce soir via {email} : "
-            "https://clouddocs-atlas.example.invalid/sign"
-        ),
-        "clues": [
-            "Exploitation de votre employeur connu publiquement",
-            "Délai contraint (« avant ce soir »)",
-            "Domaine tiers externe",
-        ],
+        "brand": "Portail Paie & RH",
+        "is_phishing": True,
+        "sender": "Ressources Humaines <rh@portal-signature-docs.net>",
+        "reply_to": "paie.externe@outlook.com",
+        "auth_header": "SPF: none | DMARC: fail",
+        "preview_url": "https://portal-signature-docs.net/view/grille-2026",
+        "fr": {
+            "subject": "Mise à jour grille salariale 2026 — accusé de lecture",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Veuillez consulter la note salariale révisée ({employer}) et vous authentifier avec votre messagerie {email} pour télécharger le document PDF :\n"
+                "https://portal-signature-docs.net/view/grille-2026\n\n"
+                "Service Rémunérations"
+            ),
+            "clues": [
+                "Domaine tiers générique (portal-signature-docs.net) inconnu de votre organisation",
+                "Reply-To redirigé vers un compte outlook.com externe",
+                "Leurre classique (« grille salariale ») visant à capturer vos identifiants SSO/email",
+            ],
+        },
+        "en": {
+            "subject": "2026 Compensation Schedule Update — Acknowledgment Needed",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "Please sign in with your {email} corporate credentials to download the updated 2026 compensation PDF for {employer}:\n"
+                "https://portal-signature-docs.net/view/grille-2026\n\n"
+                "Compensation & Benefits Team"
+            ),
+            "clues": [
+                "Unrelated third-party domain 'portal-signature-docs.net' asking for your corporate email login",
+                "Reply-To points to an external consumer webmail (outlook.com) and DMARC fails",
+                "High-curiosity workplace pretext ('compensation PDF') used in credential harvesting",
+            ],
+        },
     },
-    "campus_scholarship": {
-        "brand": "Portail Campus Horizon",
-        "subject": "Revalidation dossier bourse ({school})",
-        "body": (
-            "{marker}\nBonjour {name},\n\n"
-            "Votre dossier étudiant ({school}) doit être revalidé sous 48h : "
-            "https://campus-horizon.example.invalid/verify"
-        ),
-        "clues": [
-            "Ciblage basé sur l'établissement scolaire exposé",
-            "Lien hors domaine académique",
-        ],
+    "legit_campus_schedule": {
+        "brand": "Scolarité INSAT",
+        "is_phishing": False,
+        "sender": "Scolarité INSAT <scolarite@insat.rnu.tn>",
+        "reply_to": "scolarite@insat.rnu.tn",
+        "auth_header": "SPF: pass | DMARC: pass",
+        "preview_url": "https://insat.rnu.tn/etudiants/planning",
+        "fr": {
+            "subject": "Mise à jour du planning des examens — Semestre 2",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "La version actualisée du calendrier des examens est consultable sur l'intranet officiel de l'établissement :\n"
+                "https://insat.rnu.tn/etudiants/planning\n\n"
+                "Aucune saisie d'information personnelle n'est demandée.\nDirection des Études"
+            ),
+            "clues": [
+                "Domaine universitaire tunisien légitime (.rnu.tn) avec SPF et DMARC valides",
+                "Le lien pointe vers l'intranet public officiel sans demande de mot de passe ou de carte",
+                "Ton purement informatif sans menace ni compte à rebours artificiel",
+            ],
+        },
+        "en": {
+            "subject": "Updated Semester 2 Exam Timetable Published",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "The updated exam timetable is now available on the official institute portal:\n"
+                "https://insat.rnu.tn/etudiants/planning\n\n"
+                "No login or personal details are requested here.\nAcademic Office"
+            ),
+            "clues": [
+                "Authentic academic domain (.rnu.tn) passing both SPF and DMARC",
+                "Links cleanly to the official student planning page without asking for passwords",
+                "Informative tone with no artificial urgency or financial/credential lure",
+            ],
+        },
     },
     "tax_refund_scam": {
         "brand": "Portail e-Fiscalité & CNSS",
-        "subject": "Remboursement d'un trop-perçu fiscal de 340,00 TND",
-        "body": (
-            "{marker}\nBonjour {name},\n\n"
-            "Suite à la régularisation annuelle, vous êtes éligible à un remboursement de 340,00 TND. "
-            "Saisissez votre carte bancaire ou RIB sous 24h pour recevoir le virement : "
-            "https://remboursement-fiscal-tn.example.invalid/rib"
-        ),
-        "clues": [
-            "Appât financier inattendu (« remboursement de 340 TND »)",
-            "Demande de carte bancaire ou RIB pour recevoir de l'argent",
-            "Nom de domaine non gouvernemental (.example.invalid au lieu de .gov.tn)",
-        ],
+        "is_phishing": True,
+        "sender": "Administration Fiscale <remboursement@efiscalite-tn.org>",
+        "reply_to": "dossier@efiscalite-tn.org",
+        "auth_header": "SPF: fail | DMARC: fail",
+        "preview_url": "https://efiscalite-tn.org/depot-rib",
+        "fr": {
+            "subject": "Régularisation fiscale #4021 — crédit de 340,00 TND",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Suite au calcul annuel, un crédit de 340,00 TND est disponible. "
+                "Confirmez votre numéro de carte bancaire ou RIB sous 48h afin de recevoir le virement :\n"
+                "https://efiscalite-tn.org/depot-rib"
+            ),
+            "clues": [
+                "Domaine non gouvernemental (.org au lieu de .gov.tn ou cnss.tn)",
+                "L'administration fiscale ne demande jamais de carte bancaire pour effectuer un virement",
+                "Authentification SPF/DMARC en échec + appât financier inattendu",
+            ],
+        },
+        "en": {
+            "subject": "Annual Tax Adjustment #4021 — 340.00 TND Refund",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "Following annual review, a 340.00 TND tax refund has been approved. "
+                "Confirm your bank card details or IBAN within 48 hours to receive your payout:\n"
+                "https://efiscalite-tn.org/depot-rib"
+            ),
+            "clues": [
+                "Non-government domain (.org instead of an official .gov.tn or cnss.tn address)",
+                "Tax authorities never ask for a bank card number to issue a refund",
+                "Failed SPF/DMARC checks paired with an unexpected monetary bait",
+            ],
+        },
     },
     "social_copyright_strike": {
-        "brand": "Support Sécurité Réseaux",
-        "subject": "Avertissement : suspension de votre compte sous 12 heures",
-        "body": (
-            "{marker}\nBonjour {name},\n\n"
-            "Votre profil ({email}) a fait l'objet d'un signalement pour violation de droits d'auteur. "
-            "Faites appel immédiatement via ce formulaire pour éviter la suppression définitive : "
-            "https://meta-appeal-center.example.invalid/appeal"
-        ),
-        "clues": [
-            "Pression psychologique extrême (« suppression sous 12 heures »)",
-            "Menace de perte de compte sans détails précis",
-            "Domaine d'appel externe usurpant la plateforme",
-        ],
-    },
-    "cloud_storage_full": {
-        "brand": "Messagerie Cloud Pro",
-        "subject": "Boîte mail saturée à 99 % — messages entrants bloqués",
-        "body": (
-            "{marker}\nBonjour {name},\n\n"
-            "Votre espace lié à {email} a atteint 99 % de capacité. Vos prochains messages seront rejetés "
-            "si vous ne revalidez pas votre mot de passe pour débloquer +10 Go gratuits : "
-            "https://webmail-quota-fix.example.invalid/login"
-        ),
-        "clues": [
-            "Prétexte technique courant (« boîte mail pleine »)",
-            "Demande de reconnexion par mot de passe sur un lien externe",
-            "Lien différent du fournisseur officiel de messagerie",
-        ],
+        "brand": "Meta Creator Support",
+        "is_phishing": True,
+        "sender": "Meta Policy Desk <badges@meta-verified-support.co>",
+        "reply_to": "appeals@meta-verified-support.co",
+        "auth_header": "SPF: softfail | DMARC: fail",
+        "preview_url": "https://meta-verified-support.co/case/88412",
+        "fr": {
+            "subject": "Notification n°88412 : réclamation de propriété intellectuelle",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Votre page liée à {email} fait l'objet d'un signalement pour droits d'auteur. "
+                "Soumettez une contestation avant suspension automatique sous 12 heures :\n"
+                "https://meta-verified-support.co/case/88412"
+            ),
+            "clues": [
+                "Domaine d'usurpation « meta-verified-support.co » (les notifications réelles viennent de facebookmail.com / meta.com)",
+                "Pression psychologique (« suspension sous 12 heures ») pour contourner la vérification",
+                "DMARC en échec et redirection vers un formulaire externe de vol d'identifiants",
+            ],
+        },
+        "en": {
+            "subject": "Case #88412: Intellectual Property Infringement Notice",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "Your profile linked to {email} has been flagged for copyright infringement. "
+                "Submit an appeal within 12 hours to avoid automatic deactivation:\n"
+                "https://meta-verified-support.co/case/88412"
+            ),
+            "clues": [
+                "Impersonated domain 'meta-verified-support.co' instead of official facebookmail.com / meta.com",
+                "12-hour suspension countdown designed to trigger panic",
+                "Failed DMARC directing you to an external credential-harvesting appeal form",
+            ],
+        },
     },
     "ceo_giftcard_fraud": {
-        "brand": "Direction Interne ({employer})",
-        "subject": "Demande confidentielle urgente — en réunion",
-        "body": (
-            "{marker}\nBonjour {name},\n\n"
-            "Je suis en déplacement pour {employer} et je ne peux pas appeler. "
-            "Peux-tu acheter 3 cartes prépayées de 100 TND et m'envoyer les codes sur {email} avant 17h ? "
-            "Je te rembourse dès mon retour.\nMerci."
-        ),
-        "clues": [
-            "Usurpation d'un supérieur ou collègue (« fraude au président »)",
-            "Refus d'appel téléphonique (« je ne peux pas appeler »)",
-            "Demande inhabituelle de cartes prépayées / codes confidentiels urgents",
-        ],
+        "brand": "Direction Générale",
+        "is_phishing": True,
+        "sender": "Directeur Financier <direction.finance.tn@gmail.com>",
+        "reply_to": "direction.finance.tn@gmail.com",
+        "auth_header": "SPF: pass (gmail.com) | DMARC: pass (gmail.com)",
+        "preview_url": "Aucun lien (demande de virement/modification RIB par email)",
+        "fr": {
+            "subject": "Re: Règlement fournisseur urgent — déplacement",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Je suis actuellement en réunion hors réseau pour {employer}. "
+                "Peux-tu mettre à jour en priorité le RIB du prestataire avant la clôture de 17h et me confirmer sur cette adresse ?\n"
+                "Je régularise le bon signé dès demain matin.\nMerci d'avance."
+            ),
+            "clues": [
+                "Usurpation d'identité (Display-Name Spoofing) : un dirigeant écrit depuis une adresse @gmail.com au lieu du domaine de l'entreprise",
+                "Notez que SPF/DMARC affichent « pass » uniquement parce que Gmail est authentique — l'arnaque repose sur l'adresse usurpée !",
+                "Demande de contournement de procédure (« hors réseau », « avant 17h ») pour modifier un RIB",
+            ],
+        },
+        "en": {
+            "subject": "Re: Urgent vendor IBAN update — traveling",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "I'm currently in back-to-back meetings out of office for {employer} and cannot take calls. "
+                "Could you update the vendor's IBAN before the 5 PM banking cutoff and confirm back to this email?\n"
+                "I will sign the paperwork tomorrow morning.\nThanks."
+            ),
+            "clues": [
+                "Executive Business Email Compromise (BEC): display name spoofs leadership using a @gmail.com address instead of the company domain",
+                "Important lesson: SPF/DMARC say 'pass' because Gmail itself sent it—technical pass does NOT guarantee the sender is legitimate!",
+                "Refuses voice call and pressures bypassing standard finance verification",
+            ],
+        },
+    },
+    "homoglyph_google_alert": {
+        "brand": "Support Sécurité Compte",
+        "is_phishing": True,
+        "sender": "Alerte Compte <no-reply@accounts-g00gle-verify.com>",
+        "reply_to": "support@accounts-g00gle-verify.com",
+        "auth_header": "SPF: fail | DMARC: fail",
+        "preview_url": "https://xn--gogle-1qa.com/security-check",
+        "fr": {
+            "subject": "Tentative d'accès inhabituelle détectée sur votre compte",
+            "body": (
+                "{marker}\nBonjour {name},\n\n"
+                "Une tentative de connexion bloquée a eu lieu depuis un nouvel emplacement. "
+                "Vérifiez votre activité récente et sécurisez votre session :\n"
+                "https://xn--gogle-1qa.com/security-check"
+            ),
+            "clues": [
+                "Homoglyphe évident dans l'expéditeur (« g00gle » avec des zéros)",
+                "Lien en Punycode (« xn--... ») masquant un faux nom de domaine sosie",
+                "Authentification SPF et DMARC en échec",
+            ],
+        },
+        "en": {
+            "subject": "Unusual sign-in attempt flagged on your account",
+            "body": (
+                "{marker}\nHello {name},\n\n"
+                "An unrecognized sign-in attempt was detected from a new device. "
+                "Inspect your recent security activity and confirm your session here:\n"
+                "https://xn--gogle-1qa.com/security-check"
+            ),
+            "clues": [
+                "Lookalike homoglyph sender address ('g00gle' using zeros instead of 'o')",
+                "Punycode URL ('xn--...') concealing a deceptive lookalike domain",
+                "Both SPF and DMARC authentication fail",
+            ],
+        },
     },
 }
 
@@ -199,31 +530,42 @@ def stub_mask_pii(text: str) -> str:
     return masked
 
 
-def stub_generate_simulation(scenario_type: str, difficulty: int, attrs: dict[str, str]) -> dict[str, Any]:
-    """Stub for I-12 SimulationScenario generator from B6."""
-    tpl = SIMULATION_SCENARIO_STUBS.get(scenario_type) or SIMULATION_SCENARIO_STUBS["urgent_delivery"]
+def stub_generate_simulation(
+    scenario_type: str,
+    difficulty: int,
+    attrs: dict[str, str],
+    language: str = "fr",
+) -> dict[str, Any]:
+    """Generator for SimulationScenario drills (bilingual FR/EN, mix of phishing & safe normal messages)."""
+    resolved_key = scenario_type if scenario_type in SIMULATION_SCENARIO_STUBS else "urgent_delivery"
+    tpl = SIMULATION_SCENARIO_STUBS[resolved_key]
+    loc_key = "en" if str(language).lower().startswith("en") else "fr"
+    loc = tpl[loc_key]
     ctx = {
         "marker": SIMULATION_MARKER,
-        "name": attrs.get("full_name", "Utilisateur"),
+        "name": attrs.get("full_name", "Utilisateur" if loc_key == "fr" else "User"),
         "city": attrs.get("city", "Tunis"),
         "phone": attrs.get("phone", "+216 00 000 000"),
-        "employer": attrs.get("employer", "votre organisation"),
+        "employer": attrs.get("employer", "NovaTech Tunisie"),
         "email": attrs.get("email", "vous@exemple.local"),
-        "school": attrs.get("school", "votre établissement"),
+        "school": attrs.get("school", "INSAT"),
     }
-    body = tpl["body"].format(**ctx)
+    body = loc["body"].format(**ctx)
     brand = tpl["brand"].format(**ctx)
-    subject_text = tpl["subject"].format(**ctx)
-    clues = list(tpl["clues"])
-    if difficulty >= 4:
-        clues.append("Personnalisation multicritères (nom + contexte professionnel/local)")
+    subject_text = loc["subject"].format(**ctx)
+    clues = list(loc["clues"])
 
     return {
         "id": str(uuid.uuid4()),
         "stub": True,
-        "scenario_type": scenario_type if scenario_type in SIMULATION_SCENARIO_STUBS else "urgent_delivery",
+        "scenario_type": resolved_key,
         "difficulty": difficulty,
         "fictional_brand": brand,
+        "is_phishing": bool(tpl.get("is_phishing", True)),
+        "sender": tpl.get("sender", brand),
+        "reply_to": tpl.get("reply_to", tpl.get("sender", brand)),
+        "auth_header": tpl.get("auth_header", "SPF: pass | DMARC: pass"),
+        "preview_url": tpl.get("preview_url", ""),
         "subject": f"{SIMULATION_MARKER} {subject_text}",
         "body_text": body,
         "simulation_marker": SIMULATION_MARKER,

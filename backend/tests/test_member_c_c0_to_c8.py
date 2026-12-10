@@ -136,8 +136,28 @@ async def test_c3_forms_and_c5_tutor_catalogue():
         rag_ok = await client.post("/api/v1/tutor/ask", json={"question": "Comment fonctionne le k-anonymat et la MFA ?"})
         assert rag_ok.json()["grounded"] is True
 
+        rag_kw = await client.post("/api/v1/tutor/ask", json={"question": "report", "language": "en"})
+        assert rag_kw.json()["grounded"] is True
+        assert rag_kw.json()["out_of_scope"] is False
+        assert rag_kw.json()["confidence"] >= 0.45
+        assert any("report" in c["lesson_id"] for c in rag_kw.json()["citations"])
+
+        rag_when = await client.post("/api/v1/tutor/ask", json={"question": "when should i make a report?", "language": "en"})
+        assert rag_when.json()["grounded"] is True
+        assert rag_when.json()["out_of_scope"] is False
+        assert "30" in rag_when.json()["answer"]
+
+        rag_role = await client.post("/api/v1/tutor/ask", json={"question": "what is the role of making a report in self search steps?", "language": "fr"})
+        assert rag_role.json()["grounded"] is True
+        assert rag_role.json()["confidence"] >= 0.45
+        assert "report" in rag_role.json()["answer"].lower() or "self-search" in rag_role.json()["answer"].lower()
+
         rag_no = await client.post("/api/v1/tutor/ask", json={"question": "Quelle est la météo demain à Madrid ?"})
         assert rag_no.json()["out_of_scope"] is True
+
+        rag_no_en = await client.post("/api/v1/tutor/ask", json={"question": "What is the weather tomorrow in Madrid?", "language": "en"})
+        assert rag_no_en.json()["out_of_scope"] is True
+        assert "out of scope" in rag_no_en.json()["answer"].lower()
 
 
 @pytest.mark.asyncio
@@ -151,13 +171,27 @@ async def test_c6_simulation_c7_fraud_and_c8_compliance_gate():
         await client.post("/api/v1/compliance/gates/G9/sign", json={"signer_name": "Supervisor", "status": "signed"}, headers=headers)
         await client.post("/api/v1/simulation/settings", json={"consent_granted": True, "paused": False, "allowed_attributes": ["full_name", "city"]}, headers=headers)
 
-        sim1 = await client.post("/api/v1/simulation/launch", json={"scenario_type": "urgent_delivery", "difficulty": 2, "channel": "in_app"}, headers=headers)
+        sim1 = await client.post("/api/v1/simulation/launch", json={"scenario_type": "urgent_delivery", "difficulty": 2, "channel": "in_app", "language": "en"}, headers=headers)
         assert sim1.status_code == 200
         sid = sim1.json()["id"]
         assert "[PRIVACYGUARD-SIMULATION]" in sim1.json()["body_text"]
+        assert sim1.json()["is_phishing"] is True
+        assert sim1.json()["auth_header"]
+
+        sim_legit = await client.post("/api/v1/simulation/launch", json={"scenario_type": "legit_parcel_pickup", "difficulty": 3, "channel": "in_app", "bypass_weekly_cap_for_test": True, "language": "en"}, headers=headers)
+        assert sim_legit.status_code == 200
+        assert sim_legit.json()["is_phishing"] is False
+        legit_id = sim_legit.json()["id"]
+        await client.post(f"/api/v1/simulation/{legit_id}/event", json={"event": "trusted", "reaction_delay_seconds": 5}, headers=headers)
 
         sim2 = await client.post("/api/v1/simulation/launch", json={"scenario_type": "bank_mfa_reset", "difficulty": 2, "channel": "in_app"}, headers=headers)
         assert sim2.status_code == 429
+
+        inbox_res = await client.get("/api/v1/simulation/inbox", headers=headers)
+        assert inbox_res.status_code == 200
+        legit_row = next(m for m in inbox_res.json()["messages"] if m["id"] == legit_id)
+        assert legit_row["verdict_correct"] is True
+        assert inbox_res.json()["stats"]["detection_rate"] == 100.0
 
         land = await client.post(f"/api/v1/simulation/{sid}/training-landing", json={"discarded_preview_only": True}, headers=headers)
         assert land.status_code == 200

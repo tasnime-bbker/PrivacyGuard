@@ -33,25 +33,25 @@ MODULES_GUIDE = [
         "key": "self_search",
         "label": "Self-Search & Données",
         "href": "/check",
-        "description": "Empreinte OSINT, détection d'expositions publiques et contrôle k-anonymat des mots de passe.",
+        "description": "Repérer fuites publiques, OSINT et mots de passe.",
     },
     {
         "key": "letters_reports",
         "label": "Lettres RGPD & Signalements",
         "href": "/letters",
-        "description": "RGPD Art. 15–21, Loi 2004-63, délai légal de 30 jours, 6 cas de signalement et escalade INPDP/CNIL.",
+        "description": "Demander le retrait et escalader après 30 jours.",
     },
     {
         "key": "fraud_inspector",
-        "label": "Inspecteur Fraude, Formulaires & Lab",
+        "label": "Inspecteur Fraude & Formulaires",
         "href": "/fraud",
-        "description": "Analyse SPF/DMARC, SMS/D17, signaux rouges des formulaires (Art. 5/7) et simulateur de phishing.",
+        "description": "Repérer faux messages, liens et formulaires piégés.",
     },
     {
         "key": "systems_network_security",
         "label": "Sécurité des Systèmes, Réseaux & DPIA",
         "href": "",
-        "description": "Mots de passe forts, MFA/Passkeys FIDO2, chiffrement appareils, Wi-Fi/DNS, réseaux sociaux et DPIA.",
+        "description": "Durcir mots de passe, Passkeys, appareils et réseaux.",
     },
 ]
 
@@ -363,7 +363,6 @@ def _build_catalogue() -> list[dict[str, Any]]:
 
 
 LESSONS_CATALOGUE = _build_catalogue()
-RAG_AGENT = TutorRagAgent(LESSONS_CATALOGUE, MODULES_GUIDE)
 MODULE_META_EN = {m["key"]: m for m in MODULES_GUIDE_EN}
 
 
@@ -399,6 +398,10 @@ def _localize_lesson(lesson: dict[str, Any], lang: str = "fr") -> dict[str, Any]
         "source_name": en["source_name"],
         "quiz": localized_quiz,
     }
+
+
+LESSONS_CATALOGUE_EN = [_localize_lesson(l, "en") for l in LESSONS_CATALOGUE]
+RAG_AGENT = TutorRagAgent(LESSONS_CATALOGUE, MODULES_GUIDE, lessons_en=LESSONS_CATALOGUE_EN, modules_en=MODULES_GUIDE_EN)
 
 
 class PlacementSubmit(BaseModel):

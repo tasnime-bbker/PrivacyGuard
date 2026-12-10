@@ -18,25 +18,25 @@ MODULES_GUIDE_EN = [
         "key": "self_search",
         "label": "Self-Search & Data",
         "href": "/check",
-        "description": "OSINT digital footprint, public breach detection, and k-anonymity password checks.",
+        "description": "Spot public leaks, OSINT footprint & password breaches.",
     },
     {
         "key": "letters_reports",
         "label": "GDPR Letters & Reports",
         "href": "/letters",
-        "description": "GDPR Art. 15–21, Law 2004-63, 30-day DPO tracking, 6 reporting paths & INPDP/CNIL escalation.",
+        "description": "Erase exposed data & escalate after 30 days.",
     },
     {
         "key": "fraud_inspector",
-        "label": "Fraud Inspector, Forms & Lab",
+        "label": "Fraud & Form Inspector",
         "href": "/fraud",
-        "description": "Phishing forensics (SPF/DMARC), SMS/D17, Web Form Red Flags (Art. 5/7), and Phishing Simulator.",
+        "description": "Detect fake messages, links & intrusive forms.",
     },
     {
         "key": "systems_network_security",
         "label": "Systems, Network Security & DPIA",
         "href": "",
-        "description": "Strong passwords, FIDO2 Passkeys, device encryption, Wi-Fi/DNS security, social hardening & DPIA.",
+        "description": "Harden passwords, Passkeys, devices & networks.",
     },
 ]
 

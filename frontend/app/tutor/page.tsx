@@ -24,8 +24,9 @@ import {
   MailWarning,
   Flag,
   Trash2,
-  SlidersHorizontal,
   ShieldAlert,
+  ShieldCheck,
+  Shuffle,
   Layers,
 } from "lucide-react";
 import { apiFetch, TutorCatalogue } from "@/lib/api-client";
@@ -63,17 +64,6 @@ interface LegalTrainingData {
   legal_mapping: Array<{ framework: string; articles: string; status: string }>;
 }
 
-interface SimSettings {
-  consent_granted: boolean;
-  paused: boolean;
-  allowed_attributes: string[];
-  preferred_channel: string;
-  window_start_hour: number;
-  window_end_hour: number;
-  age_verified: boolean;
-  ethics_protocol_signed: boolean;
-}
-
 interface SimMessage {
   id: string;
   scenario_type: string;
@@ -82,6 +72,12 @@ interface SimMessage {
   subject: string;
   body_text: string;
   fictional_brand: string;
+  is_phishing?: boolean;
+  sender?: string;
+  reply_to?: string;
+  auth_header?: string;
+  preview_url?: string;
+  verdict_correct?: boolean | null;
   clues: string[];
   status: string;
 }
@@ -94,7 +90,7 @@ interface SimStats {
   avg_reaction_seconds: number | null;
 }
 
-type TutorTab = "courses" | "assistant" | "progress";
+type TutorTab = "courses" | "simulator" | "assistant" | "progress";
 
 const TRACK_ICON_MAP: Record<string, React.ReactNode> = {
   self_search: <Search className="w-4 h-4 text-[#0f766e] dark:text-teal-400" />,
@@ -140,22 +136,16 @@ function TutorPage() {
 
   const [showDpiaTable, setShowDpiaTable] = useState(false);
 
-  // Phishing Training Lab state (inside fraud_inspector track)
-  const [simSettings, setSimSettings] = useState<SimSettings | null>(null);
+  // Phishing Training Lab state (dedicated Simulator tab)
   const [simInbox, setSimInbox] = useState<SimMessage[]>([]);
   const [simStats, setSimStats] = useState<SimStats | null>(null);
   const [activeSimId, setActiveSimId] = useState<string | null>(null);
   const [simOpenedAt, setSimOpenedAt] = useState<number>(Date.now());
-  const [showSimPrivacy, setShowSimPrivacy] = useState(false);
   const [launchingSim, setLaunchingSim] = useState(false);
 
   const loadSimulation = async () => {
     try {
-      const [st, box] = await Promise.all([
-        apiFetch<SimSettings>("/api/v1/simulation/settings"),
-        apiFetch<{ messages: SimMessage[]; stats: SimStats }>("/api/v1/simulation/inbox"),
-      ]);
-      setSimSettings(st);
+      const box = await apiFetch<{ messages: SimMessage[]; stats: SimStats }>("/api/v1/simulation/inbox");
       setSimInbox(box.messages);
       setSimStats(box.stats);
       if (box.messages.length > 0 && !activeSimId) {
@@ -194,7 +184,9 @@ function TutorPage() {
         setTab("courses");
         setSelectedModule("systems_network_security");
         setShowDpiaTable(true);
-      } else if (qTab === "training" || qTab === "simulation" || qTab === "fraud") {
+      } else if (qTab === "training" || qTab === "simulation") {
+        setTab("simulator");
+      } else if (qTab === "fraud") {
         setTab("courses");
         setSelectedModule("fraud_inspector");
       } else if (qTab === "letters" || qTab === "reports") {
@@ -319,49 +311,20 @@ function TutorPage() {
     return simInbox.find((m) => m.id === activeSimId) || simInbox[0];
   }, [simInbox, activeSimId]);
 
-  const activateTraining = async () => {
-    try {
-      if (simSettings && !simSettings.ethics_protocol_signed) {
-        await apiFetch("/api/v1/compliance/gates/G9/sign", {
-          method: "POST",
-          body: JSON.stringify({ signer_name: "Apprenant / Superviseur", status: "signed" }),
-        });
-      }
-      await apiFetch("/api/v1/simulation/settings", {
-        method: "POST",
-        body: JSON.stringify({
-          consent_granted: true,
-          paused: false,
-          allowed_attributes: simSettings?.allowed_attributes?.length ? simSettings.allowed_attributes : ["full_name", "city"],
-          preferred_channel: "in_app",
-          window_start_hour: 8,
-          window_end_hour: 20,
-        }),
-      });
-      pushToast(tr("Entraînement Phishing activé ! Choisissez un scénario ci-dessous.", "Phishing training enabled! Pick a scenario below."), "success");
-      await loadSimulation();
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : tr("Activation impossible", "Activation failed"), "error");
-    }
-  };
-
-  const updateSimPatch = async (patch: Partial<SimSettings>) => {
-    if (!simSettings) return;
-    const next = { ...simSettings, ...patch };
-    await apiFetch("/api/v1/simulation/settings", {
-      method: "POST",
-      body: JSON.stringify({
-        consent_granted: next.consent_granted,
-        paused: next.paused,
-        allowed_attributes: next.allowed_attributes,
-        preferred_channel: next.preferred_channel || "in_app",
-        window_start_hour: next.window_start_hour ?? 8,
-        window_end_hour: next.window_end_hour ?? 20,
-      }),
-    });
-    setSimSettings(next);
-    pushToast(tr("Préférences enregistrées", "Preferences saved"), "success");
-  };
+  const SIMULATOR_CASES = [
+    { key: "urgent_delivery", title: tr("Cas 01 · Avis de colis en attente", "Case 01 · Customs Parcel Notice"), sub: "RapidPost / La Poste", hint: tr("Inspectez domaine, Reply-To et SPF/DMARC", "Inspect domain, Reply-To & SPF/DMARC") },
+    { key: "legit_parcel_pickup", title: tr("Cas 02 · Retrait en bureau de poste", "Case 02 · Post Office Pickup Notice"), sub: "La Poste Tunisienne", hint: tr("Expéditeur officiel vs lien de suivi", "Official sender vs tracking portal") },
+    { key: "bank_mfa_reset", title: tr("Cas 03 · Virement sortant en attente", "Case 03 · Outbound Wire Hold"), sub: "BIAT Sécurité", hint: tr("Analysez la structure du domaine et DMARC", "Check subdomain structure & DMARC") },
+    { key: "legit_bank_alert", title: tr("Cas 04 · Connexion nouvel appareil", "Case 04 · New Device Sign-in Notice"), sub: "BIAT Notification", hint: tr("Vérifiez la procédure et l'absence de lien", "Inspect procedure & absence of link") },
+    { key: "oauth_consent_trap", title: tr("Cas 05 · Jeton OAuth Calendar-Sync", "Case 05 · OAuth Token Renewal"), sub: "Workspace IT Operations", hint: tr("Demande d'accès OAuth tiers", "Third-party OAuth consent request") },
+    { key: "legit_security_log", title: tr("Cas 06 · Alerte Passkey ajoutée", "Case 06 · New Passkey Added"), sub: "GitHub Security", hint: tr("Vérifiez le domaine racine et l'URL", "Inspect root domain and target link") },
+    { key: "hr_policy_update", title: tr("Cas 07 · Grille salariale 2026", "Case 07 · 2026 Compensation Schedule"), sub: "Portail Paie & RH", hint: tr("Document interne & adresse de réponse", "Internal doc & Reply-To check") },
+    { key: "legit_campus_schedule", title: tr("Cas 08 · Planning examens S2", "Case 08 · Exam Timetable Update"), sub: "Scolarité INSAT", hint: tr("Domaine académique .rnu.tn & intranet", "Academic .rnu.tn domain & portal") },
+    { key: "tax_refund_scam", title: tr("Cas 09 · Régularisation fiscale 340 TND", "Case 09 · Tax Refund 340 TND"), sub: "Portail e-Fiscalité & CNSS", hint: tr("Vérifiez le TLD et la demande de RIB", "Inspect TLD & IBAN/card request") },
+    { key: "social_copyright_strike", title: tr("Cas 10 · Contestation droits d'auteur", "Case 10 · Copyright Claim Notice"), sub: "Meta Policy Desk", hint: tr("Délai court et domaine d'appel", "Short deadline & appeal domain") },
+    { key: "ceo_giftcard_fraud", title: tr("Cas 11 · Mise à jour RIB fournisseur", "Case 11 · Vendor IBAN Update"), sub: tr("Direction Financière", "Finance Leadership"), hint: tr("SPF/DMARC Gmail vs usurpation dirigeant", "Gmail SPF pass vs executive BEC") },
+    { key: "homoglyph_google_alert", title: tr("Cas 12 · Accès compte inhabituel", "Case 12 · Unusual Account Sign-in"), sub: "Support Sécurité Compte", hint: tr("Homoglyphe & encodage Punycode xn--", "Lookalike domain & Punycode xn--") },
+  ];
 
   const launchScenario = async (scenarioType: string) => {
     setLaunchingSim(true);
@@ -370,10 +333,11 @@ function TutorPage() {
         method: "POST",
         body: JSON.stringify({
           scenario_type: scenarioType,
-          difficulty: 2,
+          difficulty: 3,
           channel: "in_app",
-          allowed_attribute_types: simSettings?.allowed_attributes || ["full_name", "city"],
+          allowed_attribute_types: ["full_name", "city", "employer", "school"],
           bypass_weekly_cap_for_test: true,
+          language: locale,
         }),
       });
       setSimOpenedAt(Date.now());
@@ -386,7 +350,15 @@ function TutorPage() {
     }
   };
 
-  const recordSimDecision = async (id: string, event: "reported" | "clicked") => {
+  const launchRandomChallenge = async () => {
+    const recentTypes = new Set(simInbox.slice(0, 3).map((m) => m.scenario_type));
+    const pool = SIMULATOR_CASES.filter((c) => !recentTypes.has(c.key));
+    const candidates = pool.length ? pool : SIMULATOR_CASES;
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    await launchScenario(pick.key);
+  };
+
+  const recordSimDecision = async (id: string, event: "reported" | "trusted") => {
     const delaySec = Math.max(1, Math.round((Date.now() - simOpenedAt) / 1000));
     await apiFetch(`/api/v1/simulation/${id}/event`, {
       method: "POST",
@@ -397,16 +369,15 @@ function TutorPage() {
 
   const resetTrainingData = async () => {
     const ok = await confirm({
-      title: tr("Réinitialiser l'entraînement", "Reset Training Lab"),
-      message: tr("Supprimer tout l'historique d'exercices phishing et mettre en pause ?", "Delete your phishing drill history and pause training?"),
-      confirmLabel: tr("Tout supprimer", "Delete all"),
+      title: tr("Réinitialiser l'historique", "Reset Drill History"),
+      message: tr("Effacer les exercices terminés pour repartir à zéro ?", "Clear completed drills and reset your simulator score?"),
+      confirmLabel: tr("Réinitialiser", "Reset"),
       tone: "danger",
     });
     if (!ok) return;
     await apiFetch("/api/v1/simulation/stop-and-purge", { method: "DELETE" });
     setActiveSimId(null);
-    setShowSimPrivacy(false);
-    pushToast(tr("Historique d'entraînement supprimé", "Training history deleted"), "success");
+    pushToast(tr("Historique réinitialisé", "Drill history cleared"), "success");
     await loadSimulation();
   };
 
@@ -458,11 +429,12 @@ function TutorPage() {
         )}
       </div>
 
-      {/* 3 Main Tabs */}
+      {/* 4 Main Tabs */}
       <div className="flex flex-wrap gap-1.5 bg-slate-200/80 dark:bg-slate-800/80 p-1.5 rounded-2xl w-fit">
         {(
           [
             { id: "courses", label: tr("Parcours & Cours", "Tracks & Courses"), icon: BookOpen },
+            { id: "simulator", label: tr("Simulateur Phishing", "Phishing Simulator"), icon: MailWarning },
             { id: "assistant", label: tr("Assistant IA", "AI Assistant"), icon: MessageSquare },
             { id: "progress", label: tr("Ma Progression", "My Progress"), icon: Award },
           ] as const
@@ -929,305 +901,358 @@ function TutorPage() {
                 </div>
               )}
 
-              {/* Courses Grid */}
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredLessons.map((l) => {
-                  const done = completedSet.has(l.id);
-                  return (
-                    <Card
-                      key={l.id}
-                      className="p-5 flex flex-col justify-between gap-4 hover:border-[#0f766e] dark:hover:border-teal-500 transition-all"
-                    >
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          {l.module_label ? <Badge variant="slate">{l.module_label}</Badge> : <span />}
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                            <span>{l.duration_minutes} min</span>
-                            {done && <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-label={tr("Validé", "Completed")} />}
+              {/* Courses View: Grouped scannable lists when "All Tracks" is active; focused grid inside a single track */}
+              {selectedModule === "all" && !searchQuery.trim() && data?.modules ? (
+                <div className="space-y-5">
+                  {data.modules.map((m) => {
+                    const modLessons = filteredLessons.filter((l) => l.module_key === m.key);
+                    if (!modLessons.length) return null;
+                    const modDone = modLessons.filter((l) => completedSet.has(l.id)).length;
+                    return (
+                      <Card key={m.key} className="p-5 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+                          <div className="flex items-center gap-2.5">
+                            {TRACK_ICON_MAP[m.key]}
+                            <div>
+                              <h3 className="font-extrabold text-sm text-slate-900 dark:text-white m-0">
+                                {m.label}
+                              </h3>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0">{m.description}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                              {modDone}/{modLessons.length} {tr("validés", "completed")}
+                            </span>
                           </div>
                         </div>
-                        <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">{l.title}</h4>
-                        <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">{l.summary}</p>
-                      </div>
 
-                      <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-                        <span className="text-[11px] font-medium capitalize text-slate-500 dark:text-slate-400">
-                          {l.level} • {l.quiz.length}Q
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveLessonId(l.id)}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-[#0f766e] dark:text-teal-400 hover:underline cursor-pointer"
-                        >
-                          {done ? tr("Revoir le cours", "Review course") : tr("Lire, Schéma & Quiz", "Lesson, Visual & Quiz")}{" "}
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {modLessons.map((l, idx) => {
+                            const done = completedSet.has(l.id);
+                            return (
+                              <div
+                                key={l.id}
+                                className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                              >
+                                <div className="flex items-start gap-3 min-w-0">
+                                  <span
+                                    className={`mt-0.5 w-6 h-6 rounded-lg text-[11px] font-extrabold flex items-center justify-center shrink-0 ${
+                                      done
+                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                    }`}
+                                  >
+                                    {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : idx + 1}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug">
+                                      {l.title}
+                                    </div>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                      {l.summary}
+                                    </div>
+                                  </div>
+                                </div>
 
-              {/* EMBEDDED PHISHING TRAINING LAB INSIDE FRAUD INSPECTOR TRACK */}
-              {selectedModule === "fraud_inspector" && (
-                <div className="space-y-5 pt-5 border-t border-slate-200 dark:border-slate-800">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <h3 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                        <MailWarning className="w-5 h-5 text-rose-600 dark:text-rose-400" />
-                        {tr("Atelier pratique : Simulateur d'Hameçonnage (8 scénarios)", "Hands-on Workshop: Phishing Simulator (8 scenarios)")}
-                      </h3>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
-                        {tr(
-                          "Appliquez immédiatement les leçons sur des messages simulés (100 % sans danger, zéro donnée collectée).",
-                          "Practice your fraud detection skills on simulated messages (100% safe, zero data collected)."
-                        )}
-                      </p>
-                    </div>
-
-                    {simSettings && (
-                      <button
-                        type="button"
-                        onClick={() => setShowSimPrivacy(!showSimPrivacy)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5" /> {tr("Confidentialité & Arrêt", "Privacy & Reset")}
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Metrics */}
-                  <div className="grid grid-cols-3 gap-3 max-w-xl">
-                    <Card className="p-3.5">
-                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{tr("Exercices", "Drills")}</div>
-                      <div className="text-xl font-extrabold text-slate-900 dark:text-white">{simStats?.total ?? 0}</div>
-                    </Card>
-                    <Card className="p-3.5">
-                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{tr("Taux détection", "Detection rate")}</div>
-                      <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">{simStats?.detection_rate ?? 0}%</div>
-                    </Card>
-                    <Card className="p-3.5">
-                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{tr("Réflexe moyen", "Avg reaction")}</div>
-                      <div className="text-xl font-extrabold text-[#0f766e] dark:text-teal-400">
-                        {simStats?.avg_reaction_seconds ? `${simStats.avg_reaction_seconds}s` : "—"}
-                      </div>
-                    </Card>
-                  </div>
-
-                  {showSimPrivacy && simSettings && (
-                    <Card className="p-5 space-y-4 bg-slate-50/70 dark:bg-slate-900/60">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <div className="text-sm font-bold text-slate-900 dark:text-white">{tr("Contrôle de votre vie privée", "Your privacy controls")}</div>
-                          <p className="text-xs text-slate-600 dark:text-slate-300">
-                            {tr("Choisissez quelles infos fictives peuvent apparaître dans les faux messages, ou effacez vos exercices.", "Choose which synthetic details may appear in drills, or erase your drills.")}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={resetTrainingData}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> {tr("Tout supprimer & arrêter", "Delete all & stop")}
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {[
-                          { key: "full_name", label: tr("Nom", "Name") },
-                          { key: "city", label: tr("Ville", "City") },
-                          { key: "employer", label: tr("Employeur", "Employer") },
-                          { key: "school", label: tr("École", "School") },
-                          { key: "phone", label: tr("Téléphone", "Phone") },
-                        ].map((attr) => {
-                          const active = simSettings.allowed_attributes.includes(attr.key);
-                          return (
-                            <button
-                              key={attr.key}
-                              type="button"
-                              onClick={() => {
-                                const cur = simSettings.allowed_attributes;
-                                const next = active ? cur.filter((x) => x !== attr.key) : [...cur, attr.key];
-                                updateSimPatch({ allowed_attributes: next });
-                              }}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
-                                active
-                                  ? "bg-[#0f766e] dark:bg-teal-500 text-white dark:text-slate-950 border-[#0f766e]"
-                                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700"
-                              }`}
-                            >
-                              {active ? "✓ " : ""}{attr.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </Card>
-                  )}
-
-                  {simSettings && (!simSettings.consent_granted || !simSettings.ethics_protocol_signed || simSettings.paused) ? (
-                    <Card className="p-6 border-teal-200 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="space-y-1.5 max-w-2xl">
-                        <h4 className="font-bold text-base text-slate-900 dark:text-white">
-                          {tr("Entraînement pratique anti-phishing (100 % sans risque)", "Hands-on Anti-Phishing Training (100% safe)")}
-                        </h4>
-                        <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                          {tr(
-                            "Recevez des messages simulés réalistes (marques fictives), décidez de les signaler ou d'inspecter le lien, puis découvrez instantanément les indices pièges. Zéro donnée collectée.",
-                            "Receive realistic simulated messages (fictional brands), decide whether to report or inspect, and get instant clue breakdowns. Zero data collected."
-                          )}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={activateTraining}
-                        className="px-5 py-2.5 rounded-xl bg-[#0f766e] dark:bg-teal-500 hover:bg-teal-800 text-white dark:text-slate-950 text-xs font-bold shadow-sm shrink-0 cursor-pointer"
-                      >
-                        {tr("Activer l'entraînement (Je consens)", "Enable training (I consent)")}
-                      </button>
-                    </Card>
-                  ) : (
-                    <>
-                      <div className="space-y-2.5">
-                        <div className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                          {tr("1. Choisissez un scénario à tester (8 cas pratiques)", "1. Pick a scenario to practice (8 real-world cases)")}
-                        </div>
-                        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                          {[
-                            { key: "urgent_delivery", title: tr("Colis bloqué en douane", "Urgent customs parcel"), sub: "ColisExpress Maghreb", hint: tr("SMS/Mail • Frais de 4,50 TND", "SMS/Email • 4.50 TND fee") },
-                            { key: "bank_mfa_reset", title: tr("Alerte sécurité bancaire", "Bank security alert"), sub: "Banque Azur Méditerranée", hint: tr("MFA • Vol de code OTP", "MFA • OTP theft pretext") },
-                            { key: "hr_policy_update", title: tr("Règlement RH urgent", "Urgent HR policy"), sub: "CloudDocs Atlas", hint: tr("Interne • Signature ce soir", "Workplace • Sign tonight") },
-                            { key: "campus_scholarship", title: tr("Dossier bourse étudiant", "Campus scholarship"), sub: "Portail Campus Horizon", hint: tr("Étudiant • Ciblage campus", "Student • Campus pretext") },
-                            { key: "tax_refund_scam", title: tr("Remboursement fiscal / CNSS", "Tax / CNSS refund"), sub: "Portail e-Fiscalité & CNSS", hint: tr("Admin • RIB sous 48h", "Gov • IBAN within 48h") },
-                            { key: "social_copyright_strike", title: tr("Suspension réseau social", "Social media suspension"), sub: "Support Sécurité Réseaux", hint: tr("Réseaux • Faux appel", "Social • Fake appeal") },
-                            { key: "cloud_storage_full", title: tr("Messagerie & Cloud saturés", "Cloud mailbox full"), sub: "Messagerie Cloud Pro", hint: tr("Cloud • Quota à 99 %", "Cloud • 99% quota warning") },
-                            { key: "ceo_giftcard_fraud", title: tr("Fraude au président (VIP)", "CEO / Executive urgency"), sub: "Direction Interne", hint: tr("BEC • Demande confidentielle", "BEC • Urgent transfer") },
-                          ].map((sc) => (
-                            <button
-                              key={sc.key}
-                              type="button"
-                              disabled={launchingSim}
-                              onClick={() => launchScenario(sc.key)}
-                              className="text-start p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] hover:border-[#0f766e] dark:hover:border-teal-400 hover:shadow-sm transition-all space-y-1 cursor-pointer disabled:opacity-50"
-                            >
-                              <div className="font-bold text-xs text-slate-900 dark:text-white">{sc.title}</div>
-                              <div className="text-[11px] font-semibold text-[#0f766e] dark:text-teal-400">{sc.sub}</div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">{sc.hint}</div>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {activeSim && (
-                        <Card className="p-6 space-y-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-                            <div className="space-y-0.5">
-                              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase">
-                                {tr("2. Analysez ce message reçu", "2. Inspect this received message")}
+                                <div className="flex items-center gap-3 shrink-0 ps-9 sm:ps-0">
+                                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                    {l.duration_minutes} min • {l.quiz.length}Q
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveLessonId(l.id)}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 hover:bg-teal-100 text-[#0f766e] dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-bold cursor-pointer whitespace-nowrap"
+                                  >
+                                    {done ? tr("Revoir", "Review") : tr("Ouvrir", "Open")}
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </div>
-                              <h4 className="font-bold text-base text-slate-900 dark:text-white">{activeSim.subject}</h4>
-                              <div className="text-xs text-slate-500 dark:text-slate-400">
-                                {tr("Expéditeur affiché :", "Displayed sender:")} <strong>{activeSim.fictional_brand}</strong>
-                              </div>
+                            );
+                          })}
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              ) : filteredLessons.length === 0 ? (
+                <Card className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                  {tr("Aucun cours ne correspond à votre recherche.", "No lessons match your search.")}
+                </Card>
+              ) : (
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredLessons.map((l) => {
+                    const done = completedSet.has(l.id);
+                    return (
+                      <Card
+                        key={l.id}
+                        className="p-5 flex flex-col justify-between gap-4 hover:border-[#0f766e] dark:hover:border-teal-500 transition-all"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            {l.module_label ? <Badge variant="slate">{l.module_label}</Badge> : <span />}
+                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              <span>{l.duration_minutes} min</span>
+                              {done && <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-label={tr("Validé", "Completed")} />}
                             </div>
-                            <Badge variant={activeSim.status === "reported" ? "emerald" : activeSim.status === "clicked" || activeSim.status === "debriefed" ? "rose" : "amber"}>
-                              {activeSim.status === "reported"
-                                ? tr("Bien signalé ✓", "Reported ✓")
-                                : activeSim.status === "clicked" || activeSim.status === "debriefed"
-                                ? tr("Lien cliqué (piège)", "Link clicked (trap)")
-                                : tr("En attente de votre action", "Awaiting your decision")}
-                            </Badge>
                           </div>
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">{l.title}</h4>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">{l.summary}</p>
+                        </div>
 
-                          <pre className="text-xs sm:text-sm whitespace-pre-wrap bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 font-sans text-slate-800 dark:text-slate-200 leading-relaxed">
-                            {activeSim.body_text.replace("[PRIVACYGUARD-SIMULATION]\n", "").replace("[PRIVACYGUARD-SIMULATION]", "").trim()}
-                          </pre>
-
-                          {activeSim.status === "delivered" || activeSim.status === "opened" ? (
-                            <div className="flex flex-wrap items-center gap-3 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => recordSimDecision(activeSim.id, "reported")}
-                                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shadow-sm"
-                              >
-                                <Flag className="w-4 h-4" /> {tr("Signaler comme phishing (Bon réflexe)", "Report as phishing (Safe)")}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => recordSimDecision(activeSim.id, "clicked")}
-                                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-semibold cursor-pointer"
-                              >
-                                {tr("Cliquer sur le lien du message", "Click message link")} <ExternalLink className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <div
-                              className={`p-4 rounded-2xl border space-y-3 ${
-                                activeSim.status === "reported"
-                                  ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
-                                  : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800"
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
-                                {activeSim.status === "reported" ? (
-                                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                                ) : (
-                                  <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
-                                )}
-                                {activeSim.status === "reported"
-                                  ? tr("Bravo ! Vous avez repéré la tentative de phishing.", "Well done! You spotted the phishing attempt.")
-                                  : tr("Attention : vous avez cliqué sur un lien piégé. Voici les indices à retenir :", "Careful: you clicked a phishing link. Key clues to watch for:")}
-                              </div>
-
-                              <ul className="space-y-1 text-xs text-slate-800 dark:text-slate-200">
-                                {activeSim.clues.map((clue, idx) => (
-                                  <li key={idx}>• {clue}</li>
-                                ))}
-                              </ul>
-
-                              <div className="pt-1 flex flex-wrap gap-3">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setTab("courses");
-                                    setSelectedModule("fraud_inspector");
-                                    setActiveLessonId(activeSim.status === "reported" ? "lesson-phishing-01" : "lesson-phishing-03");
-                                  }}
-                                  className="inline-flex items-center gap-1 text-xs font-bold text-[#0f766e] dark:text-teal-400 hover:underline cursor-pointer"
-                                >
-                                  {activeSim.status === "reported"
-                                    ? tr("Approfondir avec le cours Phishing", "Review Phishing lesson")
-                                    : tr("Voir les réflexes d'urgence après un clic", "Learn emergency steps after a click")}{" "}
-                                  <ArrowRight className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
-                          {simInbox.length > 1 && (
-                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
-                              <span className="font-semibold text-slate-500 dark:text-slate-400">{tr("Récents :", "Recent:")}</span>
-                              {simInbox.slice(0, 5).map((item) => (
-                                <button
-                                  key={item.id}
-                                  type="button"
-                                  onClick={() => setActiveSimId(item.id)}
-                                  className={`px-2.5 py-1 rounded-lg border cursor-pointer ${
-                                    item.id === activeSim.id
-                                      ? "bg-[#0f1722] dark:bg-teal-500 text-white dark:text-slate-950 border-slate-900"
-                                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                                  }`}
-                                >
-                                  {item.fictional_brand}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </Card>
-                      )}
-                    </>
-                  )}
+                        <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                          <span className="text-[11px] font-medium capitalize text-slate-500 dark:text-slate-400">
+                            {l.level} • {l.quiz.length}Q
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveLessonId(l.id)}
+                            className="inline-flex items-center gap-1 text-xs font-bold text-[#0f766e] dark:text-teal-400 hover:underline cursor-pointer"
+                          >
+                            {done ? tr("Revoir le cours", "Review course") : tr("Lire, Schéma & Quiz", "Lesson, Visual & Quiz")}{" "}
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </Card>
+                    );
+                  })}
                 </div>
               )}
             </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: DEDICATED ADVANCED PHISHING & LEGITIMATE SIMULATOR */}
+      {tab === "simulator" && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h3 className="font-extrabold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                <MailWarning className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+                {tr("Simulateur d'Analyse : Phishing vs Messages Légitimes (12 cas)", "Phishing vs Legitimate Decision Lab (12 real-world cases)")}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl">
+                {tr(
+                  "Tous les messages ne sont pas des attaques ! Analysez l'expéditeur, Reply-To, SPF/DMARC et le domaine du lien pour distinguer un piège avancé d'une notification légitime.",
+                  "Not every alert is a scam! Inspect the From header, Reply-To, SPF/DMARC, and destination domain to distinguish real phishing traps from legitimate notices."
+                )}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={launchingSim}
+                onClick={launchRandomChallenge}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0f766e] hover:bg-teal-800 text-white text-xs font-bold cursor-pointer shadow-sm disabled:opacity-50"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                {tr("Défi aléatoire (Phishing ou Sûr ?)", "Blind Challenge (Phishing or Safe?)")}
+              </button>
+              {(simStats?.total ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={resetTrainingData}
+                  title={tr("Réinitialiser l'historique", "Reset history")}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {tr("Réinitialiser", "Reset")}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Metrics */}
+          <div className="grid grid-cols-3 gap-3 max-w-xl">
+            <Card className="p-3.5">
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{tr("Cas analysés", "Cases tested")}</div>
+              <div className="text-xl font-extrabold text-slate-900 dark:text-white">{simStats?.total ?? 0}</div>
+            </Card>
+            <Card className="p-3.5">
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{tr("Précision des verdicts", "Verdict accuracy")}</div>
+              <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">{simStats?.detection_rate ?? 0}%</div>
+            </Card>
+            <Card className="p-3.5">
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{tr("Temps d'inspection", "Avg inspection")}</div>
+              <div className="text-xl font-extrabold text-[#0f766e] dark:text-teal-400">
+                {simStats?.avg_reaction_seconds ? `${simStats.avg_reaction_seconds}s` : "—"}
+              </div>
+            </Card>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              {tr("1. Choisissez un cas pratique à diagnostiquer (mélange de pièges et d'e-mails légitimes)", "1. Pick a case to diagnose (mix of phishing traps & legitimate emails)")}
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {SIMULATOR_CASES.map((sc) => (
+                <button
+                  key={sc.key}
+                  type="button"
+                  disabled={launchingSim}
+                  onClick={() => launchScenario(sc.key)}
+                  className="text-start p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] hover:border-[#0f766e] dark:hover:border-teal-400 hover:shadow-sm transition-all space-y-1 cursor-pointer disabled:opacity-50"
+                >
+                  <div className="font-bold text-xs text-slate-900 dark:text-white">{sc.title}</div>
+                  <div className="text-[11px] font-semibold text-[#0f766e] dark:text-teal-400">{sc.sub}</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">{sc.hint}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {activeSim && (
+            <Card className="p-6 space-y-4 border-2 border-slate-900 dark:border-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="space-y-0.5">
+                  <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase">
+                    {tr("2. Inspectez les en-têtes techniques et le message", "2. Inspect technical headers & message content")}
+                  </div>
+                  <h4 className="font-bold text-base text-slate-900 dark:text-white">
+                    {activeSim.subject.replace("[PRIVACYGUARD-SIMULATION] ", "").trim()}
+                  </h4>
+                </div>
+                {activeSim.status === "delivered" || activeSim.status === "opened" ? (
+                  <Badge variant="amber">{tr("En attente de votre verdict", "Awaiting your verdict")}</Badge>
+                ) : activeSim.verdict_correct ? (
+                  <Badge variant="emerald">{tr("Verdict exact ✓", "Correct verdict ✓")}</Badge>
+                ) : (
+                  <Badge variant="rose">{tr("Erreur d'analyse ✗", "Incorrect verdict ✗")}</Badge>
+                )}
+              </div>
+
+              {/* Technical Email / Header Inspection Strip */}
+              <div className="rounded-xl bg-slate-100/80 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-3.5 text-xs space-y-1.5 font-mono">
+                <div>
+                  <strong className="text-slate-600 dark:text-slate-400 font-sans">{tr("De (From) :", "From:")} </strong>
+                  <span className="text-slate-900 dark:text-slate-100 break-all">{activeSim.sender || activeSim.fictional_brand}</span>
+                </div>
+                {activeSim.reply_to && (
+                  <div>
+                    <strong className="text-slate-600 dark:text-slate-400 font-sans">Reply-To : </strong>
+                    <span className="text-slate-900 dark:text-slate-100 break-all">{activeSim.reply_to}</span>
+                  </div>
+                )}
+                {activeSim.auth_header && (
+                  <div>
+                    <strong className="text-slate-600 dark:text-slate-400 font-sans">{tr("Authentification :", "Auth headers:")} </strong>
+                    <span className="text-slate-900 dark:text-slate-100">{activeSim.auth_header}</span>
+                  </div>
+                )}
+                {activeSim.preview_url && (
+                  <div>
+                    <strong className="text-slate-600 dark:text-slate-400 font-sans">{tr("Lien inspecté :", "Destination URL:")} </strong>
+                    <span className="text-slate-900 dark:text-slate-100 break-all">{activeSim.preview_url}</span>
+                  </div>
+                )}
+              </div>
+
+              <pre className="text-xs sm:text-sm whitespace-pre-wrap bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 font-sans text-slate-800 dark:text-slate-200 leading-relaxed">
+                {activeSim.body_text.replace("[PRIVACYGUARD-SIMULATION]\n", "").replace("[PRIVACYGUARD-SIMULATION]", "").trim()}
+              </pre>
+
+              {activeSim.status === "delivered" || activeSim.status === "opened" ? (
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => recordSimDecision(activeSim.id, "reported")}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer shadow-sm"
+                  >
+                    <Flag className="w-4 h-4" />
+                    {tr("Signaler comme Phishing", "Report as Phishing")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => recordSimDecision(activeSim.id, "trusted")}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-sm"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    {tr("Message Légitime (Sûr)", "Legitimate (Safe Message)")}
+                  </button>
+                </div>
+              ) : (() => {
+                const isPhishing = Boolean(activeSim.is_phishing);
+                const correct = Boolean(activeSim.verdict_correct);
+                const headline = isPhishing
+                  ? correct
+                    ? tr("Bravo ! Tentative de phishing correctement repérée.", "Well done! You accurately spotted this phishing attack.")
+                    : tr("Piège manqué : ce message était une attaque de phishing.", "Missed phishing trap: this message was malicious.")
+                  : correct
+                    ? tr("Bravo ! Vous avez correctement validé ce message légitime.", "Well done! You accurately recognized this message as legitimate.")
+                    : tr("Fausse alerte : ce message était en réalité légitime et authentifié.", "False positive: this message was actually legitimate and safe.");
+
+                return (
+                  <div
+                    className={`p-4 rounded-2xl border space-y-3 ${
+                      correct
+                        ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
+                        : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
+                      {correct ? (
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                      ) : (
+                        <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
+                      )}
+                      {headline}
+                    </div>
+
+                    <ul className="space-y-1 text-xs text-slate-800 dark:text-slate-200">
+                      {activeSim.clues.map((clue, idx) => (
+                        <li key={idx}>• {clue}</li>
+                      ))}
+                    </ul>
+
+                    <div className="pt-1 flex flex-wrap gap-4">
+                      <button
+                        type="button"
+                        onClick={launchRandomChallenge}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#0f766e] dark:text-teal-400 hover:underline cursor-pointer"
+                      >
+                        <Shuffle className="w-3.5 h-3.5" />
+                        {tr("Passer au défi suivant", "Try next challenge")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTab("courses");
+                          setSelectedModule("fraud_inspector");
+                          setActiveLessonId(isPhishing ? "lesson-phishing-02" : "lesson-phishing-01");
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer"
+                      >
+                        {tr("Voir le cours sur l'inspection d'en-têtes", "Review Header Inspection lesson")}
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {simInbox.length > 1 && (
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-semibold text-slate-500 dark:text-slate-400">{tr("Récents :", "Recent:")}</span>
+                  {simInbox.slice(0, 6).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveSimId(item.id)}
+                      className={`px-2.5 py-1 rounded-lg border cursor-pointer ${
+                        item.id === activeSim.id
+                          ? "bg-[#0f1722] dark:bg-teal-500 text-white dark:text-slate-950 border-slate-900"
+                          : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                      }`}
+                    >
+                      {item.fictional_brand}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Card>
           )}
         </div>
       )}
