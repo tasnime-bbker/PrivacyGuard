@@ -65,6 +65,57 @@ _JETON = re.compile(r"<(?:USER|OTHER)_[A-Z]+(?:_\d+)?>")
 _JETON_TIERS = re.compile(r"<OTHER_PERSON_(\d+)>")
 _BORD = re.compile(r"^[\W_]+|[\W_]+$")
 
+# --- Complément par majuscules ---------------------------------------------------------
+# La NER spaCy rate des noms dans les textes mêlant français et dialecte tunisien en
+# alphabet latin. Complément simple : deux mots ou plus commençant par une majuscule
+# (suivie de minuscules : les sigles comme « ENSIT » ne comptent pas) forment un nom ;
+# « ben », « bent », « ould », « el »… peuvent les relier. Les mots de la liste
+# d'exclusion (titres, mots de début de phrase, écoles, villes, plateformes, mois et
+# jours) coupent la suite et ne sont jamais masqués. Masquer un peu trop est accepté ;
+# laisser un nom ne l'est pas.
+_MAJ, _MIN = "A-ZÀ-ÖØ-Þ", "a-zß-öø-ÿ"
+_MOT_MAJUSCULE = rf"[{_MAJ}][{_MIN}]+(?:-[{_MAJ}]?[{_MIN}]+)*"
+_LIEN_NOM = r"(?:ben|bin|bent|ould|el|al)"
+_SUITE_MAJUSCULES = re.compile(
+    rf"(?<!\w){_MOT_MAJUSCULE}(?:[ \t]+(?:{_LIEN_NOM}[ \t]+)?{_MOT_MAJUSCULE})+(?!\w)")
+_MOT = re.compile(_MOT_MAJUSCULE)
+_EXCLUS = frozenset('''
+    m mr mme mlle dr pr me monsieur madame mademoiselle si sidi lella
+    le la les l un une des ce cet cette ces mon ma mes ton ta tes son sa ses notre nos
+    je tu il elle nous vous ils elles on et ou mais donc car ni
+    merci bravo bonjour bonsoir salut coucou félicitations felicitations bienvenue
+    mabrouk mabrook ya khouya khoya khti okhti ommi baba rabi allah inchallah nchallah
+    major sortie inscription diplômé diplômée diplome diplôme rendez-vous suivez-nous
+    the a an my your his her our their this that thanks thank congrats congratulations
+    hello hi welcome happy dear
+    master licence doctorat ingénieur ingenieur université universite école ecole
+    institut faculté faculte lycée lycee collège college campus club association
+    tunis tunisie sfax sousse ariana bizerte nabeul monastir mahdia kairouan gabès gabes
+    gafsa jendouba béja beja kef manouba médenine medenine tozeur djerba hammamet
+    france paris lyon marseille europe afrique
+    facebook instagram linkedin tiktok twitter youtube whatsapp messenger google
+    snapchat telegram
+    janvier février fevrier mars avril mai juin juillet août aout septembre octobre
+    novembre décembre decembre lundi mardi mercredi jeudi vendredi samedi dimanche
+    january february march april may june july august september october november
+    december monday tuesday wednesday thursday friday saturday sunday
+'''.split())
+
+
+def noms_en_majuscules(texte: str) -> list[tuple[int, int]]:
+    """Empans des suites d'au moins deux mots à majuscule, hors mots exclus."""
+    empans: list[tuple[int, int]] = []
+    for suite in _SUITE_MAJUSCULES.finditer(texte):
+        groupe: list[re.Match[str]] = []
+        for mot in [*_MOT.finditer(texte, suite.start(), suite.end()), None]:
+            if mot is not None and mot.group(0).casefold() not in _EXCLUS:
+                groupe.append(mot)
+                continue
+            if len(groupe) >= 2:
+                empans.append((groupe[0].start(), groupe[-1].end()))
+            groupe = []
+    return empans
+
 
 def _nlp(lang: str):
     """Modèle spaCy de la langue (fr, sinon en), PARTAGÉ avec le masquage : celui que
@@ -99,13 +150,14 @@ def masquer_tiers(texte: str, lang: str, *,
                   personnes: DetecteurPersonnes = personnes_spacy) -> str:
     """Remplace chaque personne détectée, hors jetons, par `<OTHER_PERSON_n>`.
 
-    Même nom (casse et espaces ignorés) → même jeton ; la numérotation poursuit
+    Personnes = celles du détecteur (NER spaCy) ET celles du complément par majuscules
+    (`noms_en_majuscules`). Même nom (casse et espaces ignorés) → même jeton ; la numérotation poursuit
     celle des jetons `<OTHER_PERSON_n>` déjà présents. Les jetons existants ne sont
     jamais coupés : une entité qui en chevauche un n'est masquée qu'en dehors.
     """
     jetons = [(m.start(), m.end()) for m in _JETON.finditer(texte)]
     empans: list[tuple[int, int]] = []
-    for debut, fin in personnes(texte, lang):
+    for debut, fin in [*personnes(texte, lang), *noms_en_majuscules(texte)]:
         if not 0 <= debut < fin <= len(texte):
             continue
         for d, f in _hors_jetons(debut, fin, jetons):

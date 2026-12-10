@@ -152,7 +152,11 @@ La disponibilité est vérifiée sans importer spaCy (`masquage_disponible`). GL
 pas utilisé (`use_gliner=False`). Les noms de tiers sont donc repris après le masquage
 par la reconnaissance d'entités spaCy (`masquer_tiers`, modèles partagés avec le masquage) :
 chaque personne restée en clair devient `<OTHER_PERSON_n>`, même nom → même jeton, sans
-toucher aux jetons existants. Limite : un nom que spaCy ne reconnaît pas reste en clair.
+toucher aux jetons existants. spaCy rate des noms dans les textes mêlant français et
+dialecte tunisien en alphabet latin : un complément (`noms_en_majuscules`) masque aussi
+toute suite d'au moins deux mots à majuscule, hors liste d'exclusions (titres, mots de
+début de phrase, écoles, villes, plateformes, mois, jours). Masquer un peu trop est
+accepté. Limite : un nom tout en minuscules que spaCy ne reconnaît pas reste en clair.
 
 ## Classement
 
