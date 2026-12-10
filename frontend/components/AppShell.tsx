@@ -23,7 +23,7 @@ const darkTheme = createDarkTheme(brandRamp);
 type AuthState = { user: UserProfile | null; checking: boolean };
 
 export function AppShell({ children, requireAuth = false, auth }: {
-  children: ReactNode;
+  children: ReactNode | ((workspace: AuthState & { scan: ScanPageState }) => ReactNode);
   requireAuth?: boolean;
   auth?: AuthState;
 }) {
@@ -162,7 +162,7 @@ export function AppShell({ children, requireAuth = false, auth }: {
                 <Link className="pg-button" href={signInLink}>{tr("Se connecter", "Sign in")}<ArrowRight size={16} /></Link>
               </div>
             </main>
-          ) : children}
+          ) : typeof children === "function" ? children({ user, checking, scan }) : children}
         </div>
       </div>
     </FluentProvider>

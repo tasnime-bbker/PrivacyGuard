@@ -267,9 +267,18 @@ export default function LandingPage() {
                     </div>
                   )}
                   {authEnabled && googleEnabled && switching && (
-                    <button className="pg-button pg-button-secondary access-google" type="button" disabled={busy} onClick={() => void signInWithGoogle()}>
-                      {tr("Continuer avec Google", "Continue with Google")}
-                    </button>
+                    <>
+                      <button className="pg-button pg-button-secondary access-google" type="button" disabled={busy} onClick={() => void signInWithGoogle()}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                          <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.08.72-2.46 1.15-4.23 1.15-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.03 21.14 7.19 24 12 24Z" />
+                          <path fill="#FBBC05" d="M5.02 14c-.25-.72-.39-1.49-.39-2.29s.14-1.57.39-2.29V6.28H1.01C.37 7.55 0 8.99 0 11.71s.37 4.16 1.01 5.43L5.02 14Z" />
+                          <path fill="#EA4335" d="M12 4.58c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.12 15.29 0 12 0 7.19 0 3.03 2.86 1.01 7.14l4.01 3.14C6 6.77 8.75 4.58 12 4.58Z" />
+                        </svg>
+                        {tr("Continuer avec Google", "Continue with Google")}
+                      </button>
+                      <p className="access-divider">{tr("ou par e-mail", "or use email")}</p>
+                    </>
                   )}
                   <form onSubmit={handleAuthSubmit}>
                     {!authEnabled && mode === "signup" && (

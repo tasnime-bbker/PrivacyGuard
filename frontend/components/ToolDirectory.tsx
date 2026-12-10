@@ -11,6 +11,7 @@ const tools = [
     links: [
       ["/tools#password-check", "Vérifier un mot de passe", "Check a password"],
       ["/espace/tableau-de-bord", "Espace d’analyse", "Analysis workspace"],
+      ["/espace/risque", "Mon risque", "My risk"],
       ["/letters", "Préparer une demande d’effacement", "Prepare a removal request"],
       ["/reports", "Préparer un signalement", "Prepare a report"],
     ],
@@ -34,13 +35,20 @@ const tools = [
   },
 ] as const;
 
-export function ToolDirectory({ expanded = false, guest = false }: { expanded?: boolean; guest?: boolean }) {
+export function ToolDirectory({ expanded = false, guest = false, showResults = false }: {
+  expanded?: boolean;
+  guest?: boolean;
+  showResults?: boolean;
+}) {
   const { tr } = useI18n();
 
   return (
     <div className={expanded ? "tool-directory tool-directory-expanded" : "tool-directory"}>
       {tools.map(({ key, title, icon: Icon, href, links }) => {
         const destination = guest ? `/?next=${encodeURIComponent(href)}#auth-panel` : href;
+        const shortcuts = showResults && key === "exposure"
+          ? [["/results", "Voir mes résultats", "View my results"], ...links]
+          : links;
         return (
           <div className="tool-entry" data-tool={key} key={key}>
             <Link href={destination} className="tool-launch">
@@ -50,7 +58,7 @@ export function ToolDirectory({ expanded = false, guest = false }: { expanded?: 
             </Link>
             {expanded && (
               <ul>
-                {links.map(([path, fr, en]) => (
+                {shortcuts.map(([path, fr, en]) => (
                   <li key={path}><Link href={path}>{tr(fr, en)}<ArrowRight size={16} aria-hidden="true" /></Link></li>
                 ))}
               </ul>
