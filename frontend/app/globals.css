@@ -121,6 +121,7 @@ h1, h2, h3, h4 {
 
 .topnav { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .topnav a {
+  white-space: nowrap;
   border: 1.5px solid transparent;
   border-radius: 12px;
   padding: 7px 13px;
@@ -427,6 +428,6 @@ html.dark textarea::placeholder {
   .page-grid, .field-grid, .toolkit-hero { grid-template-columns: 1fr; }
   .ledger-row { grid-template-columns: 1fr auto; padding: 12px 0; }
   .candidate-row { grid-template-columns: 28px 56px minmax(0, 1fr); gap: 12px; }
-  .candidate-row .status-stamp { grid-column: 3; justify-self: start; }
+  .candidate-row-actions { grid-column: 3; justify-self: start; }
   .action-row { flex-direction: column; align-items: stretch; }
 }

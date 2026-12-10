@@ -12,6 +12,7 @@ import { WorkflowProgress } from "../../components/WorkflowProgress";
 import { api } from "../../src/api";
 import type { ExposureFinding, PlatformAgentRun, SearchDiagnostics } from "../../src/api/types";
 import { useI18n } from "@/lib/i18n";
+import { useConfirm } from "@/components/ui";
 
 const ROWS_PER_BATCH = 25;
 
@@ -79,6 +80,7 @@ function FacebookSearchSummary({
 
 export default function ResultsPage() {
   const { tr } = useI18n();
+  const confirm = useConfirm();
   const router = useRouter();
   const [findings, setFindings] = useState<ExposureFinding[]>([]);
   const [agentRuns, setAgentRuns] = useState<PlatformAgentRun[]>([]);
@@ -205,9 +207,6 @@ export default function ResultsPage() {
   return (
     <AppShell requireAuth>
       <main>
-        <p className="landing-kicker">
-          {tr("SECTION 01 · SELF-SEARCH / RÉSULTATS D'EXPOSITION", "SECTION 01 · SELF-SEARCH / EXPOSURE RESULTS")}
-        </p>
         <h1 className="check-title">{tr("Vos résultats d'exposition", "Your self-check results")}</h1>
 
         {error && (
@@ -518,16 +517,17 @@ export default function ResultsPage() {
             disabled={loading}
             onClick={async () => {
               const sessionId = window.sessionStorage.getItem("privacyGuardSession");
-              if (
-                !sessionId ||
-                !window.confirm(
-                  tr(
-                    "Supprimer cette analyse de votre compte ? Les fichiers locaux resteront sur cet appareil.",
-                    "Delete this scan from your account? Local result files will remain on this device."
-                  )
-                )
-              )
-                return;
+              if (!sessionId) return;
+              const ok = await confirm({
+                title: tr("Supprimer l'analyse", "Delete Scan"),
+                message: tr(
+                  "Supprimer cette analyse de votre compte ? Les fichiers locaux resteront sur cet appareil.",
+                  "Delete this scan from your account? Local result files will remain on this device."
+                ),
+                confirmLabel: tr("Supprimer", "Delete"),
+                tone: "danger",
+              });
+              if (!ok) return;
               try {
                 await api.deleteSession(sessionId);
                 window.location.assign("/check");
@@ -559,16 +559,17 @@ export default function ResultsPage() {
               disabled={loading}
               onClick={async () => {
                 const sessionId = window.sessionStorage.getItem("privacyGuardSession");
-                if (
-                  !sessionId ||
-                  !window.confirm(
-                    tr(
-                      "Vérifier votre email avec XposedOrNot et son empreinte avec Gravatar ?",
-                      "Check your verified email with XposedOrNot and check its hash with Gravatar?"
-                    )
-                  )
-                )
-                  return;
+                if (!sessionId) return;
+                const ok = await confirm({
+                  title: tr("Vérification e-mail", "Email Verification"),
+                  message: tr(
+                    "Vérifier votre email avec XposedOrNot et son empreinte avec Gravatar ?",
+                    "Check your verified email with XposedOrNot and check its hash with Gravatar?"
+                  ),
+                  confirmLabel: tr("Vérifier", "Check"),
+                  tone: "primary",
+                });
+                if (!ok) return;
                 try {
                   const path = `/api/session/${encodeURIComponent(sessionId)}`;
                   const consent = await fetch(`${path}/consent`, {

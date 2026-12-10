@@ -1,6 +1,7 @@
 "use client";
 
 import { CWorkspaceShell } from "@/components/CWorkspaceShell";
+import { LessonPedagogy } from "@/components/LessonPedagogy";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -25,9 +26,10 @@ import {
   Trash2,
   SlidersHorizontal,
   ShieldAlert,
+  Layers,
 } from "lucide-react";
 import { apiFetch, TutorCatalogue } from "@/lib/api-client";
-import { Badge, Card, useToast } from "@/components/ui";
+import { Badge, Card, useConfirm, useToast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 
 interface RagCitation {
@@ -94,9 +96,17 @@ interface SimStats {
 
 type TutorTab = "courses" | "assistant" | "progress";
 
+const TRACK_ICON_MAP: Record<string, React.ReactNode> = {
+  self_search: <Search className="w-4 h-4 text-[#0f766e] dark:text-teal-400" />,
+  letters_reports: <FileText className="w-4 h-4 text-[#0f766e] dark:text-teal-400" />,
+  fraud_inspector: <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400" />,
+  systems_network_security: <Scale className="w-4 h-4 text-[#0f766e] dark:text-teal-400" />,
+};
+
 function TutorPage() {
   const { locale, tr } = useI18n();
   const { pushToast } = useToast();
+  const confirm = useConfirm();
   const [tab, setTab] = useState<TutorTab>("courses");
   const [data, setData] = useState<TutorCatalogue | null>(null);
   const [legalTraining, setLegalTraining] = useState<LegalTrainingData | null>(null);
@@ -130,7 +140,7 @@ function TutorPage() {
 
   const [showDpiaTable, setShowDpiaTable] = useState(false);
 
-  // Phishing Training Lab state
+  // Phishing Training Lab state (inside fraud_inspector track)
   const [simSettings, setSimSettings] = useState<SimSettings | null>(null);
   const [simInbox, setSimInbox] = useState<SimMessage[]>([]);
   const [simStats, setSimStats] = useState<SimStats | null>(null);
@@ -156,10 +166,10 @@ function TutorPage() {
     }
   };
 
-  const loadCatalogue = async () => {
+  const loadCatalogue = async (lang: string = locale) => {
     try {
       const [cat, comp] = await Promise.all([
-        apiFetch<TutorCatalogue>("/api/v1/tutor/catalogue"),
+        apiFetch<TutorCatalogue>(`/api/v1/tutor/catalogue?lang=${encodeURIComponent(lang)}`),
         apiFetch<LegalTrainingData>("/api/v1/compliance/overview"),
       ]);
       setData(cat);
@@ -170,7 +180,11 @@ function TutorPage() {
   };
 
   useEffect(() => {
-    loadCatalogue();
+    void loadCatalogue(locale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale]);
+
+  useEffect(() => {
     loadSimulation();
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
@@ -178,11 +192,17 @@ function TutorPage() {
       const qLesson = sp.get("lesson");
       if (window.location.hash === "#legal-training" || qTab === "legal") {
         setTab("courses");
-        setSelectedModule("legal");
+        setSelectedModule("systems_network_security");
         setShowDpiaTable(true);
-      } else if (qTab === "training" || qTab === "simulation") {
+      } else if (qTab === "training" || qTab === "simulation" || qTab === "fraud") {
         setTab("courses");
-        setSelectedModule("simulation");
+        setSelectedModule("fraud_inspector");
+      } else if (qTab === "letters" || qTab === "reports") {
+        setTab("courses");
+        setSelectedModule("letters_reports");
+      } else if (qTab === "self_search") {
+        setTab("courses");
+        setSelectedModule("self_search");
       }
       if (qLesson) {
         setTab("courses");
@@ -261,7 +281,7 @@ function TutorPage() {
         }>;
       }>("/api/v1/tutor/quiz/submit", {
         method: "POST",
-        body: JSON.stringify({ lesson_id: lessonId, answers }),
+        body: JSON.stringify({ lesson_id: lessonId, answers, language: locale }),
       });
       const totalQuestions = res.total_questions ?? questionCount;
       const correctCount = res.correct_count ?? (res.passed ? totalQuestions : 0);
@@ -283,7 +303,7 @@ function TutorPage() {
         ),
         res.passed ? "success" : "info"
       );
-      await loadCatalogue();
+      await loadCatalogue(locale);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : tr("Erreur lors du quiz", "Quiz submission failed"), "error");
     }
@@ -376,6 +396,13 @@ function TutorPage() {
   };
 
   const resetTrainingData = async () => {
+    const ok = await confirm({
+      title: tr("Réinitialiser l'entraînement", "Reset Training Lab"),
+      message: tr("Supprimer tout l'historique d'exercices phishing et mettre en pause ?", "Delete your phishing drill history and pause training?"),
+      confirmLabel: tr("Tout supprimer", "Delete all"),
+      tone: "danger",
+    });
+    if (!ok) return;
     await apiFetch("/api/v1/simulation/stop-and-purge", { method: "DELETE" });
     setActiveSimId(null);
     setShowSimPrivacy(false);
@@ -388,39 +415,38 @@ function TutorPage() {
   const starterQuestions = [
     tr("Quelle est la différence entre une Lettre RGPD et un Signalement ?", "What is the difference between a GDPR Letter and a Report?"),
     tr("Que faire après 30 jours sans réponse à une lettre RGPD ?", "What should I do after 30 days with no reply to a GDPR letter?"),
-    tr("Comment envoyer réellement un dossier à l'INPDP ?", "How do I actually submit a dossier to INPDP?"),
+    tr("Quels signaux rouges trahissent un formulaire piégé ?", "Which red flags reveal a dangerous web form?"),
     tr("Quelle est la différence entre Passkey et SMS pour la MFA ?", "What is the difference between Passkey and SMS for MFA?"),
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Compact Hero Header */}
+    <div className="space-y-6 pg-animate-up">
+      {/* Hero Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="landing-kicker">{tr("TUTEUR VIE PRIVÉE / APPRENTISSAGE & QUIZ", "PRIVACY TUTOR / LEARNING & QUIZZES")}</p>
           <h1 className="check-title flex items-center gap-2.5">
             <GraduationCap className="w-7 h-7 text-[#0f766e] dark:text-teal-400 shrink-0" />
             {tr("Tuteur Vie Privée & Droits Numériques", "Privacy Tutor & Digital Rights")}
           </h1>
-          <p className="check-intro !mb-0">
+          <p className="check-intro !mb-0 max-w-2xl">
             {tr(
-              "Apprenez à votre rythme par module, maîtrisez vos droits RGPD et posez vos questions à l'assistant.",
-              "Learn module by module at your own pace, master your GDPR rights, and ask the assistant."
+              "Des cours visuels et pratiques alignés sur chaque section de PrivacyGuard, avec schémas, tableaux comparatifs et quiz interactifs.",
+              "Visual, practical courses aligned with each PrivacyGuard section, featuring diagrams, comparison tables, and validation quizzes."
             )}
           </p>
         </div>
 
         {data && (
-          <div className="flex items-center gap-3 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-sm shrink-0">
+          <div className="flex items-center gap-3 bg-white dark:bg-[#111827] border-2 border-slate-900 dark:border-slate-700 rounded-2xl px-4 py-2.5 shadow-sm shrink-0">
             <div className="space-y-1 min-w-[140px]">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
                 <span>{tr("Progression", "Progress")}</span>
-                <span className="text-indigo-600">
+                <span className="text-[#0f766e] dark:text-teal-400">
                   {data.completed_count}/{data.total_lessons}
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                <div className="h-full bg-indigo-600 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
+              <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="h-full bg-[#0f766e] dark:bg-teal-500 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
               </div>
             </div>
             {data.certificate_eligible && (
@@ -432,13 +458,13 @@ function TutorPage() {
         )}
       </div>
 
-      {/* Clean 3-Tab Workspace Navigation */}
-      <div className="flex flex-wrap gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl w-fit">
+      {/* 3 Main Tabs */}
+      <div className="flex flex-wrap gap-1.5 bg-slate-200/80 dark:bg-slate-800/80 p-1.5 rounded-2xl w-fit">
         {(
           [
-            { id: "courses", label: tr("Cours par module", "Module Courses"), icon: BookOpen },
+            { id: "courses", label: tr("Parcours & Cours", "Tracks & Courses"), icon: BookOpen },
             { id: "assistant", label: tr("Assistant IA", "AI Assistant"), icon: MessageSquare },
-            { id: "progress", label: tr("Mon Parcours", "My Progress"), icon: Award },
+            { id: "progress", label: tr("Ma Progression", "My Progress"), icon: Award },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -448,35 +474,37 @@ function TutorPage() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                active ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                active
+                  ? "bg-white dark:bg-[#0f1722] text-slate-900 dark:text-teal-300 shadow-sm"
+                  : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              <Icon className={`w-4 h-4 ${active ? "text-indigo-600" : ""}`} />
+              <Icon className={`w-4 h-4 ${active ? "text-[#0f766e] dark:text-teal-400" : ""}`} />
               {item.label}
             </button>
           );
         })}
       </div>
 
-      {/* TAB 1: MODULE COURSES + FOCUSED READER */}
+      {/* TAB 1: SECTION-ALIGNED TRACKS & RICH PEDAGOGICAL READER */}
       {tab === "courses" && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {activeLesson ? (
-            <Card className="p-6 sm:p-8 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <Card className="p-6 sm:p-8 space-y-6 border-2 border-slate-900 dark:border-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setActiveLessonId(null)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#0f766e] dark:hover:text-teal-400 cursor-pointer"
                 >
-                  <ArrowLeft className="w-4 h-4" /> {tr("Retour aux cours", "Back to courses")}
+                  <ArrowLeft className="w-4 h-4" /> {tr("Retour aux parcours", "Back to tracks")}
                 </button>
 
                 <div className="flex items-center gap-2 flex-wrap">
                   {activeLesson.module_label && <Badge variant="slate">{activeLesson.module_label}</Badge>}
-                  <Badge variant="indigo">{activeLesson.level}</Badge>
-                  <span className="text-xs text-slate-500">{activeLesson.duration_minutes} min</span>
+                  <Badge variant="emerald">{activeLesson.level}</Badge>
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{activeLesson.duration_minutes} min</span>
                   {completedSet.has(activeLesson.id) && (
                     <Badge variant="emerald">
                       <CheckCircle2 className="w-3.5 h-3.5" /> {tr("Validé", "Completed")}
@@ -485,193 +513,212 @@ function TutorPage() {
                 </div>
               </div>
 
-              <div className="space-y-4 max-w-3xl">
-                <h3 className="text-xl font-extrabold text-slate-900">{activeLesson.title}</h3>
-                <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">{activeLesson.content_md}</p>
+              <div className="space-y-6 max-w-4xl">
+                {/* Step 1: Clear Concept & Narrative */}
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0f766e] dark:text-teal-400">
+                    {tr("1. L'essentiel du cours", "1. Core Concept")}
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                    {activeLesson.title}
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 font-medium">{activeLesson.summary}</p>
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                    {activeLesson.content_md}
+                  </div>
+                </div>
 
+                {/* Step 2: Visual Diagram + Do/Don't + Comparison Table */}
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0f766e] dark:text-teal-400">
+                    {tr("2. Schéma visuel & tableau comparatif", "2. Visual Guide & Comparison Table")}
+                  </div>
+                  <LessonPedagogy lessonId={activeLesson.id} locale={locale} />
+                </div>
+
+                {/* Step 3: Key Takeaways */}
                 {activeLesson.key_points && activeLesson.key_points.length > 0 && (
-                  <div className="rounded-2xl bg-indigo-50/60 border border-indigo-100 p-4 space-y-2">
-                    <div className="text-xs font-bold uppercase tracking-wide text-indigo-900">
-                      {tr("Points clés à retenir", "Key takeaways")}
+                  <div className="rounded-2xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 p-4 space-y-2">
+                    <div className="text-xs font-extrabold uppercase tracking-wide text-[#0f766e] dark:text-teal-300">
+                      {tr("3. Réflexes clés à retenir", "3. Key Takeaways")}
                     </div>
-                    <ul className="space-y-1.5 text-xs text-slate-700">
+                    <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-200">
                       {activeLesson.key_points.map((kp, i) => (
                         <li key={i} className="flex items-start gap-2">
-                          <span className="text-indigo-600 font-bold">•</span>
+                          <span className="text-[#0f766e] dark:text-teal-400 font-bold">•</span>
                           <span>{kp}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-              </div>
 
-              {activeLesson.quiz.length > 0 && (() => {
-                const picks = selectedAnswers[activeLesson.id] || {};
-                const answeredCount = Object.keys(picks).length;
-                const totalQ = activeLesson.quiz.length;
-                const fb = quizFeedback[activeLesson.id];
+                {/* Step 4: Multi-Question Interactive Quiz */}
+                {activeLesson.quiz.length > 0 && (() => {
+                  const picks = selectedAnswers[activeLesson.id] || {};
+                  const answeredCount = Object.keys(picks).length;
+                  const totalQ = activeLesson.quiz.length;
+                  const fb = quizFeedback[activeLesson.id];
 
-                return (
-                  <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-5 max-w-3xl">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                        {tr(
-                          `Quiz de validation (${totalQ} questions)`,
-                          `Validation quiz (${totalQ} questions)`
-                        )}
+                  return (
+                    <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 p-5 space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                          {tr(
+                            `4. Quiz de validation (${totalQ} questions)`,
+                            `4. Validation Quiz (${totalQ} questions)`
+                          )}
+                        </div>
+                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {answeredCount}/{totalQ} {tr("répondues", "answered")}
+                        </span>
                       </div>
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        {answeredCount}/{totalQ} {tr("répondues", "answered")}
-                      </span>
-                    </div>
 
-                    <div className="space-y-4">
-                      {activeLesson.quiz.map((q, qIdx) => {
-                        const selectedOpt = picks[qIdx];
-                        const detail = fb?.details?.find((d) => d.question_index === qIdx);
-                        const explanationText = detail?.explanation || q.explanation;
+                      <div className="space-y-4">
+                        {activeLesson.quiz.map((q, qIdx) => {
+                          const selectedOpt = picks[qIdx];
+                          const detail = fb?.details?.find((d) => d.question_index === qIdx);
+                          const explanationText = detail?.explanation || q.explanation;
 
-                        return (
-                          <div key={qIdx} className="rounded-xl bg-white border border-slate-200 p-4 space-y-2.5">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="text-sm font-bold text-slate-900">
-                                {qIdx + 1}. {q.question}
+                          return (
+                            <div key={qIdx} className="rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                  {qIdx + 1}. {q.question}
+                                </div>
+                                {detail && (
+                                  <Badge variant={detail.correct ? "emerald" : "rose"}>
+                                    {detail.correct ? tr("Correct", "Correct") : tr("À revoir", "Review")}
+                                  </Badge>
+                                )}
                               </div>
-                              {detail && (
-                                <Badge variant={detail.correct ? "emerald" : "rose"}>
-                                  {detail.correct ? tr("Correct", "Correct") : tr("À revoir", "Review")}
-                                </Badge>
+
+                              <div className="space-y-1.5">
+                                {q.options.map((opt, optIdx) => {
+                                  const isPicked = selectedOpt === optIdx;
+                                  const isRightAnswer = detail && detail.correct_index === optIdx;
+                                  const isWrongPick = detail && isPicked && !detail.correct;
+                                  return (
+                                    <button
+                                      key={optIdx}
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedAnswers((prev) => ({
+                                          ...prev,
+                                          [activeLesson.id]: {
+                                            ...(prev[activeLesson.id] || {}),
+                                            [qIdx]: optIdx,
+                                          },
+                                        }))
+                                      }
+                                      className={`flex items-center justify-between gap-2 w-full text-start px-3.5 py-2.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                                        isRightAnswer
+                                          ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-950 dark:text-emerald-200 font-semibold"
+                                          : isWrongPick
+                                          ? "border-rose-400 bg-rose-50 dark:bg-rose-950/60 text-rose-950 dark:text-rose-200"
+                                          : isPicked
+                                          ? "border-[#0f766e] dark:border-teal-400 bg-teal-50 dark:bg-teal-950/50 text-teal-950 dark:text-teal-200 font-semibold"
+                                          : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#0f766e] dark:hover:border-teal-500 text-slate-800 dark:text-slate-200"
+                                      }`}
+                                    >
+                                      <span>{opt}</span>
+                                      {isPicked && !detail && (
+                                        <span className="text-[11px] text-[#0f766e] dark:text-teal-400 font-bold">●</span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {fb && explanationText && (
+                                <div
+                                  className={`text-xs px-3 py-2 rounded-lg border ${
+                                    detail?.correct
+                                      ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
+                                      : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+                                  }`}
+                                >
+                                  <span className="font-semibold">{tr("Explication :", "Explanation:")} </span>
+                                  {explanationText}
+                                </div>
                               )}
                             </div>
+                          );
+                        })}
+                      </div>
 
-                            <div className="space-y-1.5">
-                              {q.options.map((opt, optIdx) => {
-                                const isPicked = selectedOpt === optIdx;
-                                const isRightAnswer = detail && detail.correct_index === optIdx;
-                                const isWrongPick = detail && isPicked && !detail.correct;
-                                return (
-                                  <button
-                                    key={optIdx}
-                                    type="button"
-                                    onClick={() =>
-                                      setSelectedAnswers((prev) => ({
-                                        ...prev,
-                                        [activeLesson.id]: {
-                                          ...(prev[activeLesson.id] || {}),
-                                          [qIdx]: optIdx,
-                                        },
-                                      }))
-                                    }
-                                    className={`flex items-center justify-between gap-2 w-full text-start px-3.5 py-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
-                                      isRightAnswer
-                                        ? "border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold"
-                                        : isWrongPick
-                                        ? "border-rose-400 bg-rose-50 text-rose-950"
-                                        : isPicked
-                                        ? "border-indigo-600 bg-indigo-50 text-indigo-950 font-semibold"
-                                        : "border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/30 text-slate-800"
-                                    }`}
-                                  >
-                                    <span>{opt}</span>
-                                    {isPicked && !detail && (
-                                      <span className="text-[11px] text-indigo-600 font-bold">●</span>
-                                    )}
-                                  </button>
-                                );
-                              })}
-                            </div>
-
-                            {fb && explanationText && (
-                              <div
-                                className={`text-xs px-3 py-2 rounded-lg border ${
-                                  detail?.correct
-                                    ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
-                                    : "bg-slate-50 border-slate-200 text-slate-700"
-                                }`}
-                              >
-                                <span className="font-semibold">{tr("Explication :", "Explanation:")} </span>
-                                {explanationText}
-                              </div>
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <button
+                          type="button"
+                          disabled={answeredCount < totalQ}
+                          onClick={() => submitQuiz(activeLesson.id, totalQ)}
+                          className="px-4 py-2.5 rounded-xl bg-[#0f766e] dark:bg-teal-500 hover:bg-teal-800 dark:hover:bg-teal-400 disabled:opacity-40 text-white dark:text-slate-950 text-xs font-bold cursor-pointer shadow-sm"
+                        >
+                          {tr("Valider mes réponses", "Submit answers")}
+                        </button>
+                        {answeredCount < totalQ && (
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {tr(
+                              "Répondez à toutes les questions pour valider.",
+                              "Answer all questions to submit."
                             )}
-                          </div>
-                        );
-                      })}
-                    </div>
+                          </span>
+                        )}
+                      </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <button
-                        type="button"
-                        disabled={answeredCount < totalQ}
-                        onClick={() => submitQuiz(activeLesson.id, totalQ)}
-                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer shadow-sm"
-                      >
-                        {tr("Valider mes réponses", "Submit answers")}
-                      </button>
-                      {answeredCount < totalQ && (
-                        <span className="text-[11px] text-slate-500">
-                          {tr(
-                            "Répondez à toutes les questions pour valider.",
-                            "Answer all questions to submit."
-                          )}
-                        </span>
+                      {fb && (
+                        <div
+                          className={`text-xs font-semibold px-3.5 py-2.5 rounded-xl ${
+                            fb.passed
+                              ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200"
+                              : "bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200"
+                          }`}
+                        >
+                          {fb.passed
+                            ? tr(
+                                `Bravo ! ${fb.correctCount}/${fb.totalQuestions} (${fb.score}%) — Révision planifiée dans ${fb.nextDays} j.`,
+                                `Great! ${fb.correctCount}/${fb.totalQuestions} (${fb.score}%) — Next review in ${fb.nextDays}d.`
+                              )
+                            : tr(
+                                `${fb.correctCount}/${fb.totalQuestions} (${fb.score}%) — Relisez les explications ci-dessus et réessayez.`,
+                                `${fb.correctCount}/${fb.totalQuestions} (${fb.score}%) — Review the explanations above and try again.`
+                              )}
+                        </div>
                       )}
                     </div>
+                  );
+                })()}
+              </div>
 
-                    {fb && (
-                      <div
-                        className={`text-xs font-semibold px-3.5 py-2.5 rounded-xl ${
-                          fb.passed
-                            ? "bg-emerald-100 text-emerald-900"
-                            : "bg-amber-100 text-amber-900"
-                        }`}
-                      >
-                        {fb.passed
-                          ? tr(
-                              `Bravo ! ${fb.correctCount}/${fb.totalQuestions} (${fb.score}%) — Révision planifiée dans ${fb.nextDays} j.`,
-                              `Great! ${fb.correctCount}/${fb.totalQuestions} (${fb.score}%) — Next review in ${fb.nextDays}d.`
-                            )
-                          : tr(
-                              `${fb.correctCount}/${fb.totalQuestions} (${fb.score}%) — Relisez les explications ci-dessus et réessayez.`,
-                              `${fb.correctCount}/${fb.totalQuestions} (${fb.score}%) — Review the explanations above and try again.`
-                            )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
                 <div className="flex flex-wrap items-center gap-4 text-xs">
                   <a
                     href={activeLesson.source_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-[#0f766e] dark:text-teal-400 hover:underline"
                   >
-                    {tr("Source", "Source")}: {activeLesson.source_name} <ExternalLink className="w-3.5 h-3.5" />
+                    {tr("Source officielle", "Official source")}: {activeLesson.source_name} <ExternalLink className="w-3.5 h-3.5" />
                   </a>
-                  {activeLesson.module_key === "simulation" ? (
+                  {activeLesson.module_href && (
+                    <Link
+                      href={activeLesson.module_href}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 font-bold text-[#0f766e] dark:text-teal-300 hover:bg-teal-100"
+                    >
+                      {tr("Pratiquer dans l'outil", "Practice in PrivacyGuard")} <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
+                  {activeLesson.module_key === "fraud_inspector" && (
                     <button
                       type="button"
                       onClick={() => {
                         setActiveLessonId(null);
-                        setSelectedModule("simulation");
+                        setSelectedModule("fraud_inspector");
                       }}
-                      className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 font-bold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
                     >
-                      {tr("Passer au simulateur de phishing", "Open phishing simulator")}{" "}
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      {tr("Simulateur Phishing", "Phishing Simulator Lab")} <ArrowRight className="w-3.5 h-3.5" />
                     </button>
-                  ) : (
-                    activeLesson.module_href && (
-                      <Link
-                        href={activeLesson.module_href}
-                        className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline"
-                      >
-                        {tr("Pratiquer dans le module", "Practice in module")} <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    )
                   )}
                 </div>
 
@@ -680,7 +727,7 @@ function TutorPage() {
                     type="button"
                     disabled={activeIndex <= 0}
                     onClick={() => activeIndex > 0 && setActiveLessonId(filteredLessons[activeIndex - 1].id)}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     ← {tr("Précédent", "Previous")}
                   </button>
@@ -692,7 +739,7 @@ function TutorPage() {
                       activeIndex < filteredLessons.length - 1 &&
                       setActiveLessonId(filteredLessons[activeIndex + 1].id)
                     }
-                    className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold disabled:opacity-40 hover:bg-slate-800 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-[#0f1722] dark:bg-teal-500 text-white dark:text-slate-950 text-xs font-bold disabled:opacity-40 hover:bg-[#0f766e] cursor-pointer"
                   >
                     {tr("Suivant", "Next")} →
                   </button>
@@ -701,218 +748,218 @@ function TutorPage() {
             </Card>
           ) : (
             <>
-              {/* Clean Single Filter Bar */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
-                <div className="flex flex-wrap gap-1.5">
+              {/* 4 Section-Aligned Learning Track Cards + Search */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    <Layers className="w-4 h-4 text-[#0f766e] dark:text-teal-400" />
+                    {tr("Choisissez un parcours", "Choose a Learning Track")}
+                  </div>
+                  <div className="relative shrink-0">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={tr("Rechercher un cours ou quiz...", "Search lessons or topics...")}
+                      className="ps-8 pe-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs w-60 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  {/* All Tracks card */}
                   <button
                     type="button"
                     onClick={() => setSelectedModule("all")}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                      selectedModule === "all" ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    className={`text-start p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                      selectedModule === "all"
+                        ? "border-[#0f766e] dark:border-teal-400 bg-teal-50/60 dark:bg-teal-950/40 shadow-sm"
+                        : "border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:border-slate-400"
                     }`}
                   >
-                    {tr("Tous les modules", "All modules")}
+                    <div className="space-y-1">
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white">
+                        {tr("Tous les parcours", "All Tracks")}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {tr("Vue complète des 24 cours & quiz", "All 24 curated lessons & quizzes")}
+                      </p>
+                    </div>
+                    <div className="text-[11px] font-bold text-[#0f766e] dark:text-teal-400">
+                      {data ? `${data.completed_count}/${data.total_lessons}` : "0/24"} {tr("validés", "completed")}
+                    </div>
                   </button>
-                  {data?.modules?.map((m) => (
-                    <button
-                      key={m.key}
-                      type="button"
-                      onClick={() => setSelectedModule(m.key)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                        selectedModule === m.key
-                          ? "bg-indigo-600 text-white"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
 
-                <div className="relative shrink-0">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={tr("Rechercher un cours...", "Search courses...")}
-                    className="ps-8 pe-3 py-1.5 rounded-xl border border-slate-200 text-xs w-52 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
+                  {data?.modules?.map((m) => {
+                    const modLessons = data.lessons.filter((l) => l.module_key === m.key);
+                    const modDone = modLessons.filter((l) => completedSet.has(l.id)).length;
+                    const active = selectedModule === m.key;
+                    const pct = modLessons.length ? Math.round((modDone / modLessons.length) * 100) : 0;
+                    return (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => setSelectedModule(m.key)}
+                        className={`text-start p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                          active
+                            ? "border-[#0f766e] dark:border-teal-400 bg-teal-50/60 dark:bg-teal-950/40 shadow-sm"
+                            : "border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827] hover:border-slate-400"
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            {TRACK_ICON_MAP[m.key]}
+                            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                              {modDone}/{modLessons.length}
+                            </span>
+                          </div>
+                          <div className="text-xs font-extrabold text-slate-900 dark:text-white leading-snug">
+                            {m.label}
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{m.description}</p>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full bg-[#0f766e] dark:bg-teal-400 rounded-full transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Contextual Module Guide (shown cleanly for Letters, Reports, or Legal modules) */}
-              {selectedModule === "letters" && (
-                <Card className="p-5 border-indigo-200 bg-indigo-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1.5 max-w-3xl">
-                    <div className="font-bold text-sm text-indigo-950 flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-indigo-600" />
-                      {tr("Mémo : Lettre RGPD & Délai légal de 30 jours", "Quick Guide: GDPR Letter & 30-Day Deadline")}
-                    </div>
-                    <p className="text-xs text-slate-700 leading-relaxed">
-                      {tr(
-                        "La lettre s'adresse directement au DPO du site (effacement Art. 17, accès, rectification, opposition ou Loi 2004-63). Dès l'envoi, le destinataire dispose de 30 jours pour traiter votre demande ; utilisez « Vérifier sur le site source » pour contrôler la page, et si le délai expire sans réponse, escaladez vers Signalements.",
-                        "The letter targets the website's DPO directly (erasure Art. 17, access, rectification, objection or Law 2004-63). Once sent, the recipient has 30 days to act; use 'Check source page' to verify the link, and escalate to Reports if it expires unanswered."
-                      )}
-                    </p>
-                  </div>
-                  <Link
-                    href="/letters"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0"
-                  >
-                    {tr("Ouvrir Lettres RGPD", "Open GDPR Letters")} <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </Card>
-              )}
-
-              {selectedModule === "reports" && (
-                <Card className="p-5 border-rose-200 bg-rose-50/40 space-y-4">
+              {/* Contextual Summary Banner when Letters/Reports track selected */}
+              {selectedModule === "letters_reports" && (
+                <Card className="p-5 border-teal-200 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/25 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <div className="font-bold text-sm text-rose-950 flex items-center gap-2">
-                        <FolderLock className="w-4 h-4 text-rose-600" />
-                        {tr("Mémo : Signalements, 6 Cas d'Usage & Envoi INPDP", "Quick Guide: Reports, 6 Cases & INPDP Submission")}
+                      <div className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                        <FolderLock className="w-4 h-4 text-[#0f766e] dark:text-teal-400" />
+                        {tr("Workflow Pratique : Lettre RGPD (30j) → Escalade Signalements INPDP", "Practical Flow: GDPR Letter (30d) → Official Report Escalation")}
                       </div>
-                      <p className="text-xs text-slate-700 mt-0.5">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                         {tr(
-                          "À utiliser en urgence directe ou après expiration des 30 jours d'une lettre. Copiez, téléchargez (.txt) ou envoyez par Email / Portail officiel.",
-                          "Use for urgent cases or after a letter's 30-day deadline expires. Copy, download (.txt), or send via Email / Official Portal."
+                          "1) Écrire au DPO du site (30 jours légaux) • 2) Contrôler l'URL source • 3) Escalader vers l'INPDP/CNIL/plateformes ou signaler directement une urgence.",
+                          "1) Write the site's DPO (30-day window) • 2) Verify source URL • 3) Escalate to INPDP/CNIL/platforms or report urgent abuse immediately."
                         )}
                       </p>
                     </div>
-                    <Link
-                      href="/reports"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0"
-                    >
-                      {tr("Ouvrir Signalements", "Open Reports")} <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs text-slate-700">
-                    <div className="p-2.5 rounded-xl bg-white/80 border border-rose-100">
-                      <strong>{tr("1. Escalade post-30j :", "1. Post-30d escalation:")}</strong> {tr("lettre expirée → INPDP / CNIL", "expired letter → INPDP / CNIL")}
+                    <div className="flex flex-wrap gap-2 shrink-0">
+                      <Link
+                        href="/letters"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0f766e] text-white text-xs font-bold"
+                      >
+                        {tr("Lettres RGPD", "GDPR Letters")} <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                      <Link
+                        href="/reports"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold"
+                      >
+                        {tr("Signalements", "Reports")} <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-white/80 border border-rose-100">
-                      <strong>{tr("2. Usurpation :", "2. Impersonation:")}</strong> {tr("faux profil → Meta / Google / Cybercriminalité", "fake profile → Meta / Google / Cybercrime")}
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-white/80 border border-rose-100">
-                      <strong>{tr("3. Contenu intime :", "3. Intimate content:")}</strong> {tr("retrait prioritaire immédiat", "immediate priority takedown")}
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-white/80 border border-rose-100">
-                      <strong>{tr("4. Cyberharcèlement :", "4. Harassment:")}</strong> {tr("noter URL & faits avant blocage", "note URL & facts before blocking")}
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-white/80 border border-rose-100">
-                      <strong>{tr("5. Fuite de données :", "5. Data breach:")}</strong> {tr("compromission → INPDP / TunCERT", "breach → INPDP / TunCERT")}
-                    </div>
-                    <div className="p-2.5 rounded-xl bg-white/80 border border-rose-100">
-                      <strong>{tr("6. Fraude / Phishing :", "6. Fraud / Phishing:")}</strong> {tr("escroquerie → TunCERT / Google", "scam → TunCERT / Google")}
-                    </div>
-                  </div>
-
-                  <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 p-3 text-xs text-slate-700">
-                    <strong className="text-emerald-950">
-                      {tr("Envoi réel à l'INPDP :", "Real submission to INPDP:")}
-                    </strong>{" "}
-                    {tr(
-                      "cliquez sur « Copier le texte », « Télécharger .txt » ou « Envoyer par Email » (contact@inpdp.nat.tn), ou utilisez « Ouvrir le portail officiel » (https://www.inpdp.nat.tn/).",
-                      "click 'Copy text', 'Download .txt', or 'Send via Email' (contact@inpdp.nat.tn), or use 'Open official portal' (https://www.inpdp.nat.tn/)."
-                    )}
                   </div>
                 </Card>
               )}
 
-              {selectedModule === "legal" && legalTraining && (
+              {/* Legal Mapping & DPIA inside Systems/Network/Legal track */}
+              {selectedModule === "systems_network_security" && legalTraining && (
                 <div id="legal-training">
                   <Card className="p-5 space-y-4">
-                  <button
-                    type="button"
-                    onClick={() => setShowDpiaTable(!showDpiaTable)}
-                    className="w-full flex items-center justify-between text-start cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Scale className="w-4 h-4 text-indigo-600" />
-                      <div>
-                        <h3 className="font-bold text-sm text-slate-900">
-                          {tr("Cartographie Légale & Registre de Traitements (DPIA)", "Legal Mapping & Processing Register (DPIA)")}
-                        </h3>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {tr("RGPD, Loi 2004-63, Décret-loi 2022-54 et durées de conservation par module.", "GDPR, Law 2004-63, Decree-Law 2022-54 and per-module retention.")}
-                        </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowDpiaTable(!showDpiaTable)}
+                      className="w-full flex items-center justify-between text-start cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Scale className="w-4 h-4 text-[#0f766e] dark:text-teal-400" />
+                        <div>
+                          <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                            {tr("Cartographie Légale & Registre de Traitements (DPIA)", "Legal Mapping & Processing Register (DPIA)")}
+                          </h3>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            {tr("RGPD, Loi 2004-63, Décret-loi 2022-54 et durées de conservation par module.", "GDPR, Law 2004-63, Decree-Law 2022-54 and per-module retention.")}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    {showDpiaTable ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
-                  </button>
+                      {showDpiaTable ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+                    </button>
 
-                  {showDpiaTable && (
-                    <div className="space-y-4 pt-2 border-t border-slate-100">
-                      <div className="grid md:grid-cols-2 gap-3">
-                        {legalTraining.legal_mapping.map((lm) => (
-                          <div key={lm.framework} className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                            <div className="flex items-center justify-between">
-                              <span className="font-bold text-xs text-slate-900">{lm.framework}</span>
-                              <Badge variant="emerald">{lm.status}</Badge>
+                    {showDpiaTable && (
+                      <div className="space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+                        <div className="grid md:grid-cols-2 gap-3">
+                          {legalTraining.legal_mapping.map((lm) => (
+                            <div key={lm.framework} className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/60">
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-xs text-slate-900 dark:text-white">{lm.framework}</span>
+                                <Badge variant="emerald">{lm.status}</Badge>
+                              </div>
+                              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{lm.articles}</p>
                             </div>
-                            <p className="text-xs text-slate-600 mt-1">{lm.articles}</p>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-xs text-start">
-                          <thead className="bg-slate-50 text-slate-600">
-                            <tr>
-                              <th className="p-2">{tr("Module", "Module")}</th>
-                              <th className="p-2">{tr("Finalité", "Purpose")}</th>
-                              <th className="p-2">{tr("Base légale", "Legal basis")}</th>
-                              <th className="p-2">{tr("Conservation", "Retention")}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {legalTraining.processing_register.map((row) => (
-                              <tr key={row.id}>
-                                <td className="p-2 font-semibold">{row.module}</td>
-                                <td className="p-2">{row.purpose}</td>
-                                <td className="p-2">{row.legal_basis}</td>
-                                <td className="p-2 text-slate-600">{row.retention}</td>
+                          ))}
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs text-start">
+                            <thead className="bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300">
+                              <tr>
+                                <th className="p-2">{tr("Module", "Module")}</th>
+                                <th className="p-2">{tr("Finalité", "Purpose")}</th>
+                                <th className="p-2">{tr("Base légale", "Legal basis")}</th>
+                                <th className="p-2">{tr("Conservation", "Retention")}</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                              {legalTraining.processing_register.map((row) => (
+                                <tr key={row.id}>
+                                  <td className="p-2 font-semibold">{row.module}</td>
+                                  <td className="p-2">{row.purpose}</td>
+                                  <td className="p-2">{row.legal_basis}</td>
+                                  <td className="p-2 text-slate-600 dark:text-slate-400">{row.retention}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
                   </Card>
                 </div>
               )}
 
-              {/* Spacious Summary Grid */}
+              {/* Courses Grid */}
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {filteredLessons.map((l) => {
                   const done = completedSet.has(l.id);
                   return (
                     <Card
                       key={l.id}
-                      className="p-5 flex flex-col justify-between gap-4 hover:border-indigo-300 transition-all"
+                      className="p-5 flex flex-col justify-between gap-4 hover:border-[#0f766e] dark:hover:border-teal-500 transition-all"
                     >
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           {l.module_label ? <Badge variant="slate">{l.module_label}</Badge> : <span />}
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                             <span>{l.duration_minutes} min</span>
-                            {done && <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-label={tr("Validé", "Completed")} />}
+                            {done && <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-label={tr("Validé", "Completed")} />}
                           </div>
                         </div>
-                        <h4 className="font-bold text-sm text-slate-900 leading-snug">{l.title}</h4>
-                        <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">{l.summary}</p>
+                        <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">{l.title}</h4>
+                        <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">{l.summary}</p>
                       </div>
 
-                      <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                        <span className="text-[11px] font-medium capitalize text-slate-500">{l.level}</span>
+                      <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <span className="text-[11px] font-medium capitalize text-slate-500 dark:text-slate-400">
+                          {l.level} • {l.quiz.length}Q
+                        </span>
                         <button
                           type="button"
                           onClick={() => setActiveLessonId(l.id)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-[#0f766e] dark:text-teal-400 hover:underline cursor-pointer"
                         >
-                          {done ? tr("Revoir le cours", "Review lesson") : tr("Lire & Quiz", "Read & Quiz")}{" "}
+                          {done ? tr("Revoir le cours", "Review course") : tr("Lire, Schéma & Quiz", "Lesson, Visual & Quiz")}{" "}
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -921,19 +968,19 @@ function TutorPage() {
                 })}
               </div>
 
-              {/* EMBEDDED PHISHING TRAINING LAB INSIDE ENTRAÎNEMENT PHISHING MODULE */}
-              {selectedModule === "simulation" && (
-                <div className="space-y-5 pt-4 border-t border-slate-200">
+              {/* EMBEDDED PHISHING TRAINING LAB INSIDE FRAUD INSPECTOR TRACK */}
+              {selectedModule === "fraud_inspector" && (
+                <div className="space-y-5 pt-5 border-t border-slate-200 dark:border-slate-800">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                        <MailWarning className="w-5 h-5 text-indigo-600" />
-                        {tr("Laboratoire pratique : simulateur d'hameçonnage", "Hands-on Lab: Phishing Simulator")}
+                      <h3 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
+                        <MailWarning className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+                        {tr("Atelier pratique : Simulateur d'Hameçonnage (8 scénarios)", "Hands-on Workshop: Phishing Simulator (8 scenarios)")}
                       </h3>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
                         {tr(
-                          "Mettez immédiatement en pratique les cours ci-dessus sur 8 scénarios réalistes (100 % sans risque, zéro donnée collectée).",
-                          "Apply the lessons above immediately across 8 realistic phishing scenarios (100% safe, zero data collected)."
+                          "Appliquez immédiatement les leçons sur des messages simulés (100 % sans danger, zéro donnée collectée).",
+                          "Practice your fraud detection skills on simulated messages (100% safe, zero data collected)."
                         )}
                       </p>
                     </div>
@@ -942,37 +989,37 @@ function TutorPage() {
                       <button
                         type="button"
                         onClick={() => setShowSimPrivacy(!showSimPrivacy)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
                       >
                         <SlidersHorizontal className="w-3.5 h-3.5" /> {tr("Confidentialité & Arrêt", "Privacy & Reset")}
                       </button>
                     )}
                   </div>
 
-                  {/* Compact Metrics */}
+                  {/* Metrics */}
                   <div className="grid grid-cols-3 gap-3 max-w-xl">
                     <Card className="p-3.5">
-                      <div className="text-[11px] font-semibold text-slate-500">{tr("Exercices", "Drills")}</div>
-                      <div className="text-xl font-extrabold text-slate-900">{simStats?.total ?? 0}</div>
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{tr("Exercices", "Drills")}</div>
+                      <div className="text-xl font-extrabold text-slate-900 dark:text-white">{simStats?.total ?? 0}</div>
                     </Card>
                     <Card className="p-3.5">
-                      <div className="text-[11px] font-semibold text-slate-500">{tr("Taux détection", "Detection rate")}</div>
-                      <div className="text-xl font-extrabold text-emerald-600">{simStats?.detection_rate ?? 0}%</div>
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{tr("Taux détection", "Detection rate")}</div>
+                      <div className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">{simStats?.detection_rate ?? 0}%</div>
                     </Card>
                     <Card className="p-3.5">
-                      <div className="text-[11px] font-semibold text-slate-500">{tr("Réflexe moyen", "Avg reaction")}</div>
-                      <div className="text-xl font-extrabold text-indigo-600">
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{tr("Réflexe moyen", "Avg reaction")}</div>
+                      <div className="text-xl font-extrabold text-[#0f766e] dark:text-teal-400">
                         {simStats?.avg_reaction_seconds ? `${simStats.avg_reaction_seconds}s` : "—"}
                       </div>
                     </Card>
                   </div>
 
                   {showSimPrivacy && simSettings && (
-                    <Card className="p-5 space-y-4 bg-slate-50/70">
+                    <Card className="p-5 space-y-4 bg-slate-50/70 dark:bg-slate-900/60">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                          <div className="text-sm font-bold text-slate-900">{tr("Contrôle de votre vie privée", "Your privacy controls")}</div>
-                          <p className="text-xs text-slate-600">
+                          <div className="text-sm font-bold text-slate-900 dark:text-white">{tr("Contrôle de votre vie privée", "Your privacy controls")}</div>
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
                             {tr("Choisissez quelles infos fictives peuvent apparaître dans les faux messages, ou effacez vos exercices.", "Choose which synthetic details may appear in drills, or erase your drills.")}
                           </p>
                         </div>
@@ -1003,7 +1050,9 @@ function TutorPage() {
                                 updateSimPatch({ allowed_attributes: next });
                               }}
                               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
-                                active ? "bg-indigo-600 text-white border-indigo-600" : "bg-white text-slate-600 border-slate-300"
+                                active
+                                  ? "bg-[#0f766e] dark:bg-teal-500 text-white dark:text-slate-950 border-[#0f766e]"
+                                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700"
                               }`}
                             >
                               {active ? "✓ " : ""}{attr.label}
@@ -1014,14 +1063,13 @@ function TutorPage() {
                     </Card>
                   )}
 
-                  {/* Onboarding / 1-click consent activation */}
                   {simSettings && (!simSettings.consent_granted || !simSettings.ethics_protocol_signed || simSettings.paused) ? (
-                    <Card className="p-6 border-indigo-200 bg-indigo-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <Card className="p-6 border-teal-200 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="space-y-1.5 max-w-2xl">
-                        <h4 className="font-bold text-base text-slate-900">
+                        <h4 className="font-bold text-base text-slate-900 dark:text-white">
                           {tr("Entraînement pratique anti-phishing (100 % sans risque)", "Hands-on Anti-Phishing Training (100% safe)")}
                         </h4>
-                        <p className="text-xs text-slate-700 leading-relaxed">
+                        <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                           {tr(
                             "Recevez des messages simulés réalistes (marques fictives), décidez de les signaler ou d'inspecter le lien, puis découvrez instantanément les indices pièges. Zéro donnée collectée.",
                             "Receive realistic simulated messages (fictional brands), decide whether to report or inspect, and get instant clue breakdowns. Zero data collected."
@@ -1031,94 +1079,52 @@ function TutorPage() {
                       <button
                         type="button"
                         onClick={activateTraining}
-                        className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm shrink-0 cursor-pointer"
+                        className="px-5 py-2.5 rounded-xl bg-[#0f766e] dark:bg-teal-500 hover:bg-teal-800 text-white dark:text-slate-950 text-xs font-bold shadow-sm shrink-0 cursor-pointer"
                       >
                         {tr("Activer l'entraînement (Je consens)", "Enable training (I consent)")}
                       </button>
                     </Card>
                   ) : (
                     <>
-                      {/* 8 Diverse Scenario Cards */}
                       <div className="space-y-2.5">
-                        <div className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                        <div className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           {tr("1. Choisissez un scénario à tester (8 cas pratiques)", "1. Pick a scenario to practice (8 real-world cases)")}
                         </div>
                         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                           {[
-                            {
-                              key: "urgent_delivery",
-                              title: tr("Colis bloqué en douane", "Urgent customs parcel"),
-                              sub: "ColisExpress Maghreb",
-                              hint: tr("SMS/Mail • Frais de 4,50 TND", "SMS/Email • 4.50 TND fee"),
-                            },
-                            {
-                              key: "bank_mfa_reset",
-                              title: tr("Alerte sécurité bancaire", "Bank security alert"),
-                              sub: "Banque Azur Méditerranée",
-                              hint: tr("MFA • Vol de code OTP", "MFA • OTP theft pretext"),
-                            },
-                            {
-                              key: "hr_policy_update",
-                              title: tr("Règlement RH urgent", "Urgent HR policy"),
-                              sub: "CloudDocs Atlas",
-                              hint: tr("Interne • Signature avant ce soir", "Workplace • Sign tonight"),
-                            },
-                            {
-                              key: "campus_scholarship",
-                              title: tr("Dossier bourse étudiant", "Campus scholarship"),
-                              sub: "Portail Campus Horizon",
-                              hint: tr("Étudiant • Ciblage établissement", "Student • Campus pretext"),
-                            },
-                            {
-                              key: "tax_refund_scam",
-                              title: tr("Remboursement fiscal / CNSS", "Tax / CNSS refund"),
-                              sub: "Portail e-Fiscalité & CNSS",
-                              hint: tr("Administration • RIB réclamé sous 48h", "Gov • Bank IBAN within 48h"),
-                            },
-                            {
-                              key: "social_copyright_strike",
-                              title: tr("Suspension réseau social", "Social media suspension"),
-                              sub: "Support Sécurité Réseaux",
-                              hint: tr("Réseaux • Faux appel droits d'auteur", "Social • Fake copyright appeal"),
-                            },
-                            {
-                              key: "cloud_storage_full",
-                              title: tr("Messagerie & Cloud saturés", "Cloud mailbox full"),
-                              sub: "Messagerie Cloud Pro",
-                              hint: tr("Cloud • Quota à 99 %, perte d'e-mails", "Cloud • 99% quota warning"),
-                            },
-                            {
-                              key: "ceo_giftcard_fraud",
-                              title: tr("Fraude au président (VIP)", "CEO / Executive urgency"),
-                              sub: "Direction Interne",
-                              hint: tr("BEC • Demande confidentielle urgente", "BEC • Urgent confidential transfer"),
-                            },
+                            { key: "urgent_delivery", title: tr("Colis bloqué en douane", "Urgent customs parcel"), sub: "ColisExpress Maghreb", hint: tr("SMS/Mail • Frais de 4,50 TND", "SMS/Email • 4.50 TND fee") },
+                            { key: "bank_mfa_reset", title: tr("Alerte sécurité bancaire", "Bank security alert"), sub: "Banque Azur Méditerranée", hint: tr("MFA • Vol de code OTP", "MFA • OTP theft pretext") },
+                            { key: "hr_policy_update", title: tr("Règlement RH urgent", "Urgent HR policy"), sub: "CloudDocs Atlas", hint: tr("Interne • Signature ce soir", "Workplace • Sign tonight") },
+                            { key: "campus_scholarship", title: tr("Dossier bourse étudiant", "Campus scholarship"), sub: "Portail Campus Horizon", hint: tr("Étudiant • Ciblage campus", "Student • Campus pretext") },
+                            { key: "tax_refund_scam", title: tr("Remboursement fiscal / CNSS", "Tax / CNSS refund"), sub: "Portail e-Fiscalité & CNSS", hint: tr("Admin • RIB sous 48h", "Gov • IBAN within 48h") },
+                            { key: "social_copyright_strike", title: tr("Suspension réseau social", "Social media suspension"), sub: "Support Sécurité Réseaux", hint: tr("Réseaux • Faux appel", "Social • Fake appeal") },
+                            { key: "cloud_storage_full", title: tr("Messagerie & Cloud saturés", "Cloud mailbox full"), sub: "Messagerie Cloud Pro", hint: tr("Cloud • Quota à 99 %", "Cloud • 99% quota warning") },
+                            { key: "ceo_giftcard_fraud", title: tr("Fraude au président (VIP)", "CEO / Executive urgency"), sub: "Direction Interne", hint: tr("BEC • Demande confidentielle", "BEC • Urgent transfer") },
                           ].map((sc) => (
                             <button
                               key={sc.key}
                               type="button"
                               disabled={launchingSim}
                               onClick={() => launchScenario(sc.key)}
-                              className="text-start p-4 rounded-2xl border border-slate-200 bg-white hover:border-indigo-400 hover:shadow-sm transition-all space-y-1 cursor-pointer disabled:opacity-50"
+                              className="text-start p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#111827] hover:border-[#0f766e] dark:hover:border-teal-400 hover:shadow-sm transition-all space-y-1 cursor-pointer disabled:opacity-50"
                             >
-                              <div className="font-bold text-xs text-slate-900">{sc.title}</div>
-                              <div className="text-[11px] font-medium text-indigo-600">{sc.sub}</div>
-                              <div className="text-[11px] text-slate-500">{sc.hint}</div>
+                              <div className="font-bold text-xs text-slate-900 dark:text-white">{sc.title}</div>
+                              <div className="text-[11px] font-semibold text-[#0f766e] dark:text-teal-400">{sc.sub}</div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">{sc.hint}</div>
                             </button>
                           ))}
                         </div>
                       </div>
 
-                      {/* 2. Active Exercise & Instant Educational Debrief */}
                       {activeSim && (
                         <Card className="p-6 space-y-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                             <div className="space-y-0.5">
-                              <div className="text-[11px] font-semibold text-slate-500 uppercase">
+                              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase">
                                 {tr("2. Analysez ce message reçu", "2. Inspect this received message")}
                               </div>
-                              <h4 className="font-bold text-base text-slate-900">{activeSim.subject}</h4>
-                              <div className="text-xs text-slate-500">
+                              <h4 className="font-bold text-base text-slate-900 dark:text-white">{activeSim.subject}</h4>
+                              <div className="text-xs text-slate-500 dark:text-slate-400">
                                 {tr("Expéditeur affiché :", "Displayed sender:")} <strong>{activeSim.fictional_brand}</strong>
                               </div>
                             </div>
@@ -1131,7 +1137,7 @@ function TutorPage() {
                             </Badge>
                           </div>
 
-                          <pre className="text-xs sm:text-sm whitespace-pre-wrap bg-slate-50 p-4 rounded-xl border border-slate-200 font-sans text-slate-800 leading-relaxed">
+                          <pre className="text-xs sm:text-sm whitespace-pre-wrap bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 font-sans text-slate-800 dark:text-slate-200 leading-relaxed">
                             {activeSim.body_text.replace("[PRIVACYGUARD-SIMULATION]\n", "").replace("[PRIVACYGUARD-SIMULATION]", "").trim()}
                           </pre>
 
@@ -1156,11 +1162,11 @@ function TutorPage() {
                             <div
                               className={`p-4 rounded-2xl border space-y-3 ${
                                 activeSim.status === "reported"
-                                  ? "bg-emerald-50 border-emerald-200"
-                                  : "bg-amber-50 border-amber-200"
+                                  ? "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
+                                  : "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800"
                               }`}
                             >
-                              <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+                              <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
                                 {activeSim.status === "reported" ? (
                                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                                 ) : (
@@ -1171,7 +1177,7 @@ function TutorPage() {
                                   : tr("Attention : vous avez cliqué sur un lien piégé. Voici les indices à retenir :", "Careful: you clicked a phishing link. Key clues to watch for:")}
                               </div>
 
-                              <ul className="space-y-1 text-xs text-slate-800">
+                              <ul className="space-y-1 text-xs text-slate-800 dark:text-slate-200">
                                 {activeSim.clues.map((clue, idx) => (
                                   <li key={idx}>• {clue}</li>
                                 ))}
@@ -1182,10 +1188,10 @@ function TutorPage() {
                                   type="button"
                                   onClick={() => {
                                     setTab("courses");
-                                    setSelectedModule("simulation");
+                                    setSelectedModule("fraud_inspector");
                                     setActiveLessonId(activeSim.status === "reported" ? "lesson-phishing-01" : "lesson-phishing-03");
                                   }}
-                                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-xs font-bold text-[#0f766e] dark:text-teal-400 hover:underline cursor-pointer"
                                 >
                                   {activeSim.status === "reported"
                                     ? tr("Approfondir avec le cours Phishing", "Review Phishing lesson")
@@ -1197,8 +1203,8 @@ function TutorPage() {
                           )}
 
                           {simInbox.length > 1 && (
-                            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
-                              <span className="font-semibold text-slate-500">{tr("Récents :", "Recent:")}</span>
+                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+                              <span className="font-semibold text-slate-500 dark:text-slate-400">{tr("Récents :", "Recent:")}</span>
                               {simInbox.slice(0, 5).map((item) => (
                                 <button
                                   key={item.id}
@@ -1206,8 +1212,8 @@ function TutorPage() {
                                   onClick={() => setActiveSimId(item.id)}
                                   className={`px-2.5 py-1 rounded-lg border cursor-pointer ${
                                     item.id === activeSim.id
-                                      ? "bg-slate-900 text-white border-slate-900"
-                                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                                      ? "bg-[#0f1722] dark:bg-teal-500 text-white dark:text-slate-950 border-slate-900"
+                                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                                   }`}
                                 >
                                   {item.fictional_brand}
@@ -1231,8 +1237,8 @@ function TutorPage() {
         <Card className="p-6 space-y-5 max-w-4xl">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-indigo-600" />
+              <h3 className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-[#0f766e] dark:text-teal-400" />
                 {tr("Assistant Tuteur Vie Privée", "Privacy Tutor Assistant")}
               </h3>
             </div>
@@ -1240,7 +1246,7 @@ function TutorPage() {
               <button
                 type="button"
                 onClick={() => setRagHistory([])}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
               >
                 {tr("Effacer l'historique", "Clear history")}
               </button>
@@ -1254,7 +1260,7 @@ function TutorPage() {
                 type="button"
                 disabled={asking}
                 onClick={() => askQuestion(sq)}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-xs font-medium text-slate-700 transition-colors cursor-pointer text-start disabled:opacity-50"
+                className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/60 hover:text-[#0f766e] dark:hover:text-teal-300 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer text-start disabled:opacity-50"
               >
                 {sq}
               </button>
@@ -1269,45 +1275,47 @@ function TutorPage() {
                 return (
                   <div key={item.id} className="space-y-2.5">
                     <div className="flex justify-end">
-                      <div className="bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-2xl rounded-ee-sm max-w-[85%]">
+                      <div className="bg-[#0f1722] dark:bg-teal-600 text-white text-xs sm:text-sm px-4 py-2.5 rounded-2xl rounded-ee-sm max-w-[85%]">
                         {item.question}
                       </div>
                     </div>
 
                     <div
                       className={`p-4 rounded-2xl rounded-ss-sm border text-sm space-y-3 ${
-                        ans.out_of_scope ? "bg-amber-50 border-amber-200" : "bg-indigo-50/70 border-indigo-200"
+                        ans.out_of_scope
+                          ? "bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800"
+                          : "bg-teal-50/60 dark:bg-teal-950/30 border-teal-200 dark:border-teal-800"
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <Badge variant={ans.out_of_scope ? "amber" : isOllama ? "emerald" : "indigo"}>
+                        <Badge variant={ans.out_of_scope ? "amber" : isOllama ? "emerald" : "slate"}>
                           {ans.out_of_scope
                             ? tr("Hors périmètre", "Out of scope")
                             : isOllama
-                            ? "RAG Ollama"
-                            : tr("RAG Vectoriel Local", "Local Vector RAG")}
+                            ? tr("Assistant IA sourcé", "Grounded AI Assistant")
+                            : tr("Base documentaire PrivacyGuard", "PrivacyGuard Knowledge Base")}
                         </Badge>
                         {typeof ans.confidence === "number" && !ans.out_of_scope && (
-                          <span className="font-semibold text-slate-500">
+                          <span className="font-semibold text-slate-500 dark:text-slate-400">
                             {tr("Pertinence", "Confidence")} : {Math.round(ans.confidence * 100)}%
                           </span>
                         )}
                       </div>
 
-                      <p className="whitespace-pre-wrap text-slate-800 leading-relaxed text-xs sm:text-sm">{ans.answer}</p>
+                      <p className="whitespace-pre-wrap text-slate-800 dark:text-slate-100 leading-relaxed text-xs sm:text-sm">{ans.answer}</p>
 
                       {ans.citations.length > 0 && (
-                        <div className="pt-2 border-t border-indigo-200/80 space-y-1.5">
-                          <div className="text-[11px] font-semibold text-slate-600">
+                        <div className="pt-2 border-t border-teal-200/80 dark:border-teal-800 space-y-1.5">
+                          <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                             {tr("Sources & cours associés :", "Sources & linked courses:")}
                           </div>
                           <div className="flex flex-wrap gap-2 text-xs">
                             {ans.citations.map((c) => (
                               <div
                                 key={c.title}
-                                className="inline-flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white border border-indigo-200"
+                                className="inline-flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-teal-200 dark:border-teal-800"
                               >
-                                <span className="font-semibold text-slate-800">{c.title}</span>
+                                <span className="font-semibold text-slate-800 dark:text-slate-100">{c.title}</span>
                                 {c.lesson_id && (
                                   <button
                                     type="button"
@@ -1316,7 +1324,7 @@ function TutorPage() {
                                       setSelectedModule("all");
                                       setActiveLessonId(c.lesson_id!);
                                     }}
-                                    className="text-indigo-600 hover:underline font-semibold cursor-pointer"
+                                    className="text-[#0f766e] dark:text-teal-400 hover:underline font-bold cursor-pointer"
                                   >
                                     {tr("Ouvrir la leçon", "Open lesson")}
                                   </button>
@@ -1325,7 +1333,7 @@ function TutorPage() {
                                   href={c.source_url}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-slate-500 hover:text-indigo-700 hover:underline"
+                                  className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 hover:text-[#0f766e] hover:underline"
                                 >
                                   {c.source_name} <ExternalLink className="w-3 h-3" />
                                 </a>
@@ -1341,64 +1349,63 @@ function TutorPage() {
             </div>
           )}
 
-          <form onSubmit={askTutor} className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100">
+          <form onSubmit={askTutor} className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <input
               type="text"
               required
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={tr("Posez votre question ici...", "Type your question here...")}
-              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm"
+              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
             />
             <button
               type="submit"
               disabled={asking}
-              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#0f766e] dark:bg-teal-500 hover:bg-teal-800 disabled:opacity-60 text-white dark:text-slate-950 text-sm font-bold cursor-pointer"
             >
-              {asking ? tr("Analyse RAG...", "Searching...") : tr("Demander", "Ask")}
+              {asking ? tr("Recherche...", "Searching...") : tr("Demander", "Ask")}
             </button>
           </form>
         </Card>
       )}
 
-      {/* TAB 3: CLEAN & SIMPLE PROGRESS DASHBOARD */}
+      {/* TAB 3: PROGRESS BY PRIVACYGUARD SECTION */}
       {tab === "progress" && data && (
         <div className="space-y-5">
-          {/* 3 Clean Summary KPI Cards */}
           <div className="grid md:grid-cols-3 gap-4">
             <Card className="p-5 space-y-3">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {tr("Avancement global", "Overall progress")}
               </div>
               <div className="flex items-baseline justify-between">
-                <span className="text-3xl font-extrabold text-slate-900">{progressPct}%</span>
-                <span className="text-xs font-medium text-slate-500">
+                <span className="text-3xl font-extrabold text-slate-900 dark:text-white">{progressPct}%</span>
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   {data.completed_count} / {data.total_lessons} {tr("leçons", "lessons")}
                 </span>
               </div>
-              <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                <div className="h-full bg-indigo-600 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
+              <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="h-full bg-[#0f766e] dark:bg-teal-400 rounded-full transition-all" style={{ width: `${progressPct}%` }} />
               </div>
             </Card>
 
             <Card className="p-5 space-y-3">
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 {tr("Certificat de maîtrise", "Mastery certificate")}
               </div>
               {data.certificate_eligible ? (
-                <div className="flex items-center gap-2 text-emerald-700 font-bold text-sm pt-1">
+                <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-sm pt-1">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                   {tr("Certificat débloqué !", "Certificate unlocked!")}
                 </div>
               ) : (
                 <>
-                  <div className="text-sm font-bold text-slate-900">
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">
                     {tr(
                       `Encore ${Math.max(0, 5 - data.completed_count)} quiz validé(s)`,
                       `${Math.max(0, 5 - data.completed_count)} more quiz(zes) needed`
                     )}
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {tr("Validez 5 leçons au total pour obtenir votre certificat.", "Complete 5 lessons overall to unlock your certificate.")}
                   </p>
                 </>
@@ -1406,12 +1413,12 @@ function TutorPage() {
             </Card>
 
             {nextLesson && (
-              <Card className="p-5 border-indigo-200 bg-indigo-50/40 flex flex-col justify-between gap-3">
+              <Card className="p-5 border-teal-200 dark:border-teal-800 bg-teal-50/40 dark:bg-teal-950/30 flex flex-col justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-[#0f766e] dark:text-teal-400">
                     {tr("Prochaine leçon conseillée", "Recommended next")}
                   </div>
-                  <div className="text-sm font-bold text-slate-900 line-clamp-2">{nextLesson.title}</div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white line-clamp-2">{nextLesson.title}</div>
                 </div>
                 <button
                   type="button"
@@ -1420,7 +1427,7 @@ function TutorPage() {
                     setSelectedModule("all");
                     setActiveLessonId(nextLesson.id);
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900 cursor-pointer w-fit"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0f766e] dark:text-teal-400 hover:underline cursor-pointer w-fit"
                 >
                   {tr("Reprendre ici", "Continue here")} <ArrowRight className="w-3.5 h-3.5" />
                 </button>
@@ -1428,11 +1435,10 @@ function TutorPage() {
             )}
           </div>
 
-          {/* Progression par module + Badges */}
           <div className="grid lg:grid-cols-3 gap-4">
             <Card className="lg:col-span-2 p-5 space-y-4">
-              <h3 className="font-bold text-sm text-slate-900">
-                {tr("Progression par module", "Progress by module")}
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                {tr("Progression par parcours applicatif", "Progress by App Track")}
               </h3>
               <div className="space-y-3">
                 {(data.modules || []).map((m) => {
@@ -1442,9 +1448,9 @@ function TutorPage() {
                   return (
                     <div key={m.key} className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-800">{m.label}</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-100">{m.label}</span>
                         <div className="flex items-center gap-3">
-                          <span className="text-slate-500">
+                          <span className="text-slate-500 dark:text-slate-400">
                             {modDone}/{modLessons.length}
                           </span>
                           <button
@@ -1454,15 +1460,15 @@ function TutorPage() {
                               setActiveLessonId(null);
                               setTab("courses");
                             }}
-                            className="text-indigo-600 hover:underline font-semibold cursor-pointer"
+                            className="text-[#0f766e] dark:text-teal-400 hover:underline font-bold cursor-pointer"
                           >
                             {tr("Voir", "Open")} →
                           </button>
                         </div>
                       </div>
-                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all ${pct === 100 ? "bg-emerald-500" : "bg-indigo-600"}`}
+                          className={`h-full rounded-full transition-all ${pct === 100 ? "bg-emerald-500" : "bg-[#0f766e] dark:bg-teal-400"}`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -1473,7 +1479,7 @@ function TutorPage() {
             </Card>
 
             <Card className="p-5 space-y-3">
-              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                 <Award className="w-4 h-4 text-amber-500" /> {tr("Mes badges", "My badges")}
               </h3>
               <div className="flex flex-wrap gap-2">
@@ -1484,10 +1490,10 @@ function TutorPage() {
                     </Badge>
                   ))
                 ) : (
-                  <p className="text-xs text-slate-500 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {tr(
-                      "Réussissez un premier quiz dans « Cours par module » pour débloquer vos badges.",
-                      "Pass your first quiz in 'Module Courses' to start earning badges."
+                      "Réussissez un premier quiz dans « Parcours & Cours » pour débloquer vos badges.",
+                      "Pass your first quiz in 'Tracks & Courses' to start earning badges."
                     )}
                   </p>
                 )}

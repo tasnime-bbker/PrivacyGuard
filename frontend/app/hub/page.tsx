@@ -65,7 +65,7 @@ function CommandCenterPage() {
   const cards = [
     {
       href: "/check",
-      tag: tr("Section 01 · Self-Search & Actions", "Section 01 · Self-Search & Actions"),
+      tag: tr("Self-Search & Actions", "Self-Search & Actions"),
       title: tr("Recherche perso, Mot de passe & Scraping", "Personal Search, Password & Scraping"),
       desc: tr(
         "Analysez votre exposition web, vérifiez vos mots de passe (k-anonymat), scrapez vos profils confirmés puis agissez.",
@@ -98,7 +98,7 @@ function CommandCenterPage() {
     },
     {
       href: "/fraud",
-      tag: tr("Section 02 · Agent Anti-Fraude", "Section 02 · Fraud Agent"),
+      tag: tr("Inspecteur Anti-Fraude", "Fraud Inspector"),
       title: tr("Inspecteur de Fraude (Email / Msg / Formulaire)", "Fraud Inspector (Email / Msg / Form)"),
       desc: tr(
         "Détecte les parties suspectes (objet, émetteur, corps, liens, champs) et identifie le type d'attaque avec score.",
@@ -109,7 +109,7 @@ function CommandCenterPage() {
     },
     {
       href: "/tutor",
-      tag: tr("Section 03 · Apprentissage", "Section 03 · Learning"),
+      tag: tr("Apprentissage", "Learning"),
       title: tr("Tuteur Vie Privée & Lab Phishing", "Privacy Tutor & Phishing Lab"),
       desc: tr(
         "24 leçons, quiz diversifiés, assistant IA interactif et 8 scénarios de simulation phishing intégrés.",
@@ -120,7 +120,7 @@ function CommandCenterPage() {
     },
     {
       href: "/account",
-      tag: tr("Section 04 · Mon Compte", "Section 04 · Account"),
+      tag: tr("Mon Compte", "Account"),
       title: tr("Gestion des données personnelles", "Personal Account & Security"),
       desc: tr(
         "Modifiez vos coordonnées, identifiants utilisés pour vos démarches, sécurité MFA, exports et suppression.",

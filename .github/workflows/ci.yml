@@ -20,6 +20,9 @@ jobs:
   changes:
     name: Détection des changements
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       projects: ${{ steps.services.outputs.changes }}
       backend: ${{ steps.backend.outputs.backend }}

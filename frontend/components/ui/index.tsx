@@ -1,7 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useState } from "react";
-import { CheckCircle2, AlertTriangle, Info, ShieldCheck, Copy, Check } from "lucide-react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { CheckCircle2, AlertTriangle, Info, ShieldCheck, Copy, Check, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 /* ---------------- Toast Notification System ---------------- */
@@ -61,6 +61,130 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
 export function useToast() {
   return useContext(ToastCtx);
+}
+
+/* ---------------- Themed Confirmation Modal System ---------------- */
+export interface ConfirmOptions {
+  title?: string;
+  message: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: "danger" | "primary";
+}
+
+type ConfirmFn = (options: ConfirmOptions | string) => Promise<boolean>;
+
+const ConfirmCtx = createContext<ConfirmFn>(async () => false);
+
+export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+  const { tr } = useI18n();
+  const [active, setActive] = useState<ConfirmOptions | null>(null);
+  const resolverRef = useRef<((value: boolean) => void) | null>(null);
+
+  const settle = useCallback((result: boolean) => {
+    const resolve = resolverRef.current;
+    resolverRef.current = null;
+    setActive(null);
+    if (resolve) resolve(result);
+  }, []);
+
+  const confirm = useCallback<ConfirmFn>((opts) => {
+    if (resolverRef.current) {
+      resolverRef.current(false);
+    }
+    const normalized: ConfirmOptions = typeof opts === "string" ? { message: opts } : opts;
+    setActive(normalized);
+    return new Promise<boolean>((resolve) => {
+      resolverRef.current = resolve;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") settle(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, settle]);
+
+  const isDanger = (active?.tone ?? "danger") === "danger";
+
+  return (
+    <ConfirmCtx.Provider value={confirm}>
+      {children}
+      {active && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm animate-fade-in"
+          onClick={() => settle(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border-2 border-slate-900 dark:border-slate-600 bg-white dark:bg-[#111827] text-slate-900 dark:text-slate-100 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.65)] overflow-hidden transition-all"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 space-y-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3.5">
+                  <div
+                    className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border-2 ${
+                      isDanger
+                        ? "bg-rose-50 dark:bg-rose-950/70 border-rose-200 dark:border-rose-700 text-rose-600 dark:text-rose-400"
+                        : "bg-emerald-50 dark:bg-emerald-950/70 border-emerald-200 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400"
+                    }`}
+                  >
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-base font-extrabold leading-snug text-slate-900 dark:text-white">
+                      {active.title ?? tr("Confirmer l'action", "Confirm Action")}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                      {active.message}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => settle(false)}
+                  aria-label={tr("Fermer", "Close")}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => settle(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  {active.cancelLabel ?? tr("Annuler", "Cancel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => settle(true)}
+                  className={`text-sm font-bold px-4 py-2 rounded-xl transition-all cursor-pointer shadow-sm ${
+                    isDanger
+                      ? "bg-rose-600 hover:bg-rose-700 text-white"
+                      : "bg-[#0f766e] hover:bg-teal-800 dark:bg-teal-500 dark:hover:bg-teal-400 text-white dark:text-slate-950"
+                  }`}
+                >
+                  {active.confirmLabel ?? (isDanger ? tr("Supprimer", "Delete") : tr("Confirmer", "Confirm"))}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </ConfirmCtx.Provider>
+  );
+}
+
+export function useConfirm() {
+  return useContext(ConfirmCtx);
 }
 
 /* ---------------- Card & Badges ---------------- */

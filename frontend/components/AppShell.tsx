@@ -14,7 +14,6 @@ import {
   Lock,
   Sun,
   Moon,
-  LayoutDashboard,
 } from "lucide-react";
 import { apiClient, getStoredToken, setStoredToken, type UserProfile } from "@/lib/api-client";
 import { useI18n } from "@/lib/i18n";
@@ -130,12 +129,6 @@ export function AppShell({
       icon: GraduationCap,
     },
     {
-      href: "/espace/tableau-de-bord",
-      label: tr("Mon espace d'analyse", "My analysis"),
-      active: pathname.startsWith("/espace"),
-      icon: LayoutDashboard,
-    },
-    {
       href: "/account",
       label: tr("Mon Compte", "My Account"),
       active: inAccount,
@@ -149,11 +142,6 @@ export function AppShell({
     { href: "/results", label: tr("3. Résultats", "3. Results") },
     { href: "/letters", label: tr("4. Lettres RGPD", "4. GDPR Letters") },
     { href: "/reports", label: tr("5. Signalements", "5. Reports") },
-  ];
-
-  const fraudSubTabs = [
-    { href: "/fraud", label: tr("Email / Message / Lien / Capture", "Email / Message / Link / Capture") },
-    { href: "/forms", label: tr("Inspecteur de Formulaires", "Form Inspector") },
   ];
 
   return (
@@ -266,32 +254,6 @@ export function AppShell({
                     }`}
                   >
                     {step.label}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {inFraud && (
-          <div className="subnav-bar">
-            <div className="max-w-[1220px] mx-auto flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">
-                {tr("Analyseur Multi-Supports :", "Multi-Surface Inspector:")}
-              </span>
-              {fraudSubTabs.map((tab) => {
-                const isCurrent = pathname.startsWith(tab.href);
-                return (
-                  <Link
-                    key={tab.href}
-                    href={tab.href}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
-                      isCurrent
-                        ? "bg-rose-600 text-white border-rose-600"
-                        : "bg-white text-slate-700 border-slate-200 hover:border-slate-900"
-                    }`}
-                  >
-                    {tab.label}
                   </Link>
                 );
               })}
