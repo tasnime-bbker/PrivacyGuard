@@ -123,6 +123,9 @@ def executer(entree: dict[str, Any], *, masquer: Masqueur, classer: Classeur,
             "fetched_at": t.fetched_at.isoformat(),
             "publiee_le": t.publiee_le.isoformat() if t.publiee_le else None,
             "identifiants": list(t.identifiants),
+            "rubrique": t.rubrique,
+            "regle": t.regle,
+            "homonyme_probable": t.homonyme_probable,
         } for t in resultat.trouvailles],
         "bilan": asdict(resultat.bilan),
     }
@@ -139,6 +142,9 @@ def lire_sortie(sortie: dict[str, Any]) -> ResultatAnalyse:
             fetched_at=datetime.fromisoformat(b["fetched_at"]),
             publiee_le=datetime.fromisoformat(b["publiee_le"]) if b["publiee_le"] else None,
             identifiants=tuple(int(i) for i in b["identifiants"]),
+            rubrique=str(b.get("rubrique") or "autre"),
+            regle=str(b["regle"]) if b.get("regle") else None,
+            homonyme_probable=bool(b.get("homonyme_probable", False)),
         ) for b in brutes]
         bilan = Bilan(**{k: int(v) for k, v in sortie["bilan"].items()})
     except (KeyError, TypeError, AttributeError) as erreur:

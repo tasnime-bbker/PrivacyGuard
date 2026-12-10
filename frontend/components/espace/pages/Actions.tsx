@@ -9,7 +9,7 @@ import { Carte } from "../Carte";
 import { EnTetePage } from "../EnTete";
 import { Requete, enErreurApi, useRequete } from "../Etats";
 import styles from "../espace.module.css";
-import { nombre, nomSite } from "../format";
+import { nombre, nomSource } from "../format";
 import { libelle } from "../libelles";
 
 async function charger() {
@@ -47,7 +47,7 @@ function Plan({ session, initial, trouvailles: liste }: { session: string; initi
   const [annonce, setAnnonce] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
-  const domaines = new Map(liste.map((t) => [t.id, nomSite(t.domaine)]));
+  const domaines = new Map(liste.map((t) => [t.id, nomSource(t)]));
   const actions = [...r.evaluation.actions].sort((a, b) => a.rang - b.rang);
   const score = r.evaluation.score;
   const sources = (a: Action) => [...new Set(a.trouvailles.map((id) => domaines.get(id)).filter(Boolean))].join(", ");

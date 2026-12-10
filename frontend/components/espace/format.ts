@@ -31,5 +31,17 @@ export function pluriel(n: number, singulier: string, pluriel = `${singulier}s`)
 
 /** Nom d'un site tel qu'affiché : un domaine que le serveur n'a pas pu montrer devient lisible. */
 export function nomSite(domaine: string): string {
-  return domaine === "site_non_classe" ? "Site non identifié" : domaine;
+  if (domaine === "site_non_classe") return "Site non identifié";
+  if (!domaine || domaine === "inconnu.local") return "Source non identifiée";
+  return domaine;
+}
+
+const SANS_NOM = new Set(["", "inconnu.local", "site_non_classe"]);
+
+/**
+ * Nom de la source d'une trouvaille, partout où un domaine est affiché : le domaine,
+ * ou l'agent qui l'a trouvée quand le domaine est inconnu ou masqué.
+ */
+export function nomSource(t: { domaine: string; agent?: string }): string {
+  return SANS_NOM.has(t.domaine) && t.agent ? t.agent : nomSite(t.domaine);
 }

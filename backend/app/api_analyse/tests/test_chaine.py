@@ -79,7 +79,8 @@ def test_decouverte_sans_rapport_ecartee_par_l_identite(instantane, identifiants
     resultat = _analyser(instantane, identifiants, classeur)
     assert all(t.finding.source.domain != "blog.example" for t in resultat.trouvailles)
     assert resultat.bilan.ecartees_identite >= 1
-    assert len(classeur.recus) == resultat.bilan.classees
+    # Les captures classées par une règle ne partent pas vers le modèle.
+    assert len(classeur.recus) == resultat.bilan.classees - resultat.bilan.regles
 
 
 def test_contenu_sans_donnee_de_l_utilisateur_ne_part_nulle_part(identifiants) -> None:
@@ -133,8 +134,9 @@ def test_document_mal_masque_bloque_avant_le_modele(instantane, identifiants) ->
 def test_repli_du_classement_compte(instantane, identifiants) -> None:
     resultat = _analyser(instantane, identifiants, FauxClasseur(repli=True))
     assert resultat.trouvailles
-    assert resultat.bilan.replis == resultat.bilan.classees
-    assert all(t.finding.category is FindingCategory.other for t in resultat.trouvailles)
+    assert resultat.bilan.replis == resultat.bilan.classees - resultat.bilan.regles
+    assert all(t.finding.category is FindingCategory.other
+               for t in resultat.trouvailles if t.regle is None)
 
 
 def test_identifiants_retrouves_transmis(instantane, identifiants) -> None:

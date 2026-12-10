@@ -5,17 +5,17 @@ import {
   CATEGORIES, type Action, type AttributFiche, type Categorie, type Fiche, type Mode, type Niveau, type Risque,
   type Trouvaille,
 } from "../../../src/api/analyseTypes";
-import { nomSite, pluriel } from "../format";
-import { libelle } from "../libelles";
+import { nomSite, nomSource, pluriel } from "../format";
+import { libelle, libelleCategorie } from "../libelles";
 
 /** Style du tampon : la forme du cadre change avec la gravité (pas seulement la couleur). */
 export type StyleTampon = "high" | "medium" | "low" | "info";
 
 export type Detail =
   | { type: "trouvaille"; trouvaille: Trouvaille; points: number; actions: Action[] }
-  | { type: "attribut"; attribut: AttributFiche }
+  | { type: "attribut"; attribut: AttributFiche; sources: string[] }
   | { type: "scenario"; scenario: Fiche["scenarios"][number] }
-  | { type: "source"; domaine: string; modes: Mode[]; trouvailles: string[] };
+  | { type: "source"; source: string; modes: Mode[]; trouvailles: string[] };
 
 export type CarteTableau = {
   id: string;
@@ -89,12 +89,12 @@ export function construireTableau({ trouvailles, fiche, risque }: {
       cle: `categorie-${categorie}`, titre, couleur: COULEURS[categorie],
       cartes: liste.map((t) => ({
         id: `trouvaille-${t.id}`,
-        titre: nomSite(t.domaine),
+        titre: nomSource(t),
         resume: raccourcir(t.extrait),
         tampon: GRAVITE[t.gravite],
         aVerifier: t.statut !== "confirmed",
         gravite: t.gravite,
-        recherche: minuscules(nomSite(t.domaine), t.extrait, titre, libelle("mode", t.mode), GRAVITE[t.gravite].texte,
+        recherche: minuscules(nomSource(t), t.extrait, libelleCategorie(t), titre, libelle("mode", t.mode), GRAVITE[t.gravite].texte,
           libelle("statutTrouvaille", t.statut)),
         detail: {
           type: "trouvaille", trouvaille: t, points: Math.round(points.get(t.id) ?? 0),
@@ -104,16 +104,24 @@ export function construireTableau({ trouvailles, fiche, risque }: {
     });
   }
 
+  // Sources d'un attribut : celles de ses trouvailles (agent si le domaine est inconnu).
+  const sourceDe = new Map(trouvailles.map((t) => [t.id, nomSource(t)]));
+  const sourcesAttribut = (a: AttributFiche) => {
+    const parTrouvaille = a.trouvailles.map((id) => sourceDe.get(id)).filter((s): s is string => !!s);
+    return [...new Set(parTrouvaille.length ? parTrouvaille : a.domaines.map(nomSite))];
+  };
+
   if (fiche && fiche.attributs.length > 0) {
     dossiers.push({
       cle: "fiche", titre: "Ce que la fiche en déduit", couleur: COULEURS.fiche,
       cartes: fiche.attributs.map((a, i) => {
         const titre = libelleAttribut(a);
-        const resume = a.domaines.length ? `Trouvé sur ${a.domaines.map(nomSite).join(", ")}` : "Source non précisée";
+        const sources = sourcesAttribut(a);
+        const resume = sources.length ? `Trouvé sur ${sources.join(", ")}` : "Source non précisée";
         return {
           id: `attribut-${i}`, titre, resume,
           tampon: { texte: `sûr à ${Math.round(a.confiance * 100)} %`, style: "info" as const },
-          aVerifier: false, gravite: null, recherche: minuscules(titre, resume), detail: { type: "attribut" as const, attribut: a },
+          aVerifier: false, gravite: null, recherche: minuscules(titre, resume), detail: { type: "attribut" as const, attribut: a, sources },
         };
       }),
     });
@@ -133,18 +141,18 @@ export function construireTableau({ trouvailles, fiche, risque }: {
     });
   }
 
-  const parDomaine = new Map<string, Trouvaille[]>();
-  for (const t of epinglees) parDomaine.set(t.domaine, [...(parDomaine.get(t.domaine) ?? []), t]);
-  if (parDomaine.size > 0) {
+  const parSource = new Map<string, Trouvaille[]>();
+  for (const t of epinglees) parSource.set(nomSource(t), [...(parSource.get(nomSource(t)) ?? []), t]);
+  if (parSource.size > 0) {
     dossiers.push({
       cle: "sources", titre: "Comment c'est trouvé", couleur: COULEURS.sources,
-      cartes: [...parDomaine.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([domaine, liste]) => {
+      cartes: [...parSource.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([source, liste]) => {
         const modes = [...new Set(liste.map((t) => t.mode))];
         const resume = `${pluriel(liste.length, "trouvaille")} · ${modes.map((m) => libelle("mode", m)).join(", ")}`;
         return {
-          id: `source-${domaine}`, titre: nomSite(domaine), resume, tampon: null, aVerifier: false, gravite: null,
-          recherche: minuscules(nomSite(domaine), resume),
-          detail: { type: "source" as const, domaine, modes, trouvailles: liste.map((t) => `trouvaille-${t.id}`) },
+          id: `source-${source}`, titre: source, resume, tampon: null, aVerifier: false, gravite: null,
+          recherche: minuscules(source, resume),
+          detail: { type: "source" as const, source, modes, trouvailles: liste.map((t) => `trouvaille-${t.id}`) },
         };
       }),
     });

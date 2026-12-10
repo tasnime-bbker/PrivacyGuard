@@ -7,6 +7,7 @@ Les erreurs suivent la forme de A (voir `erreurs.py`).
 
 from __future__ import annotations
 
+import secrets
 from typing import Literal
 
 from fastapi import APIRouter
@@ -27,6 +28,7 @@ from .dependances import (
 )
 from .erreurs import erreur
 from .etat import Analyse, EtatAnalyse
+from .origines import relations_visibles, textes_d_origine
 from .profil import identifiants_session
 from .recalcul import (
     changer_statut,
@@ -115,8 +117,17 @@ def lancer(session_id: str, services: Services):
             return
         trouvailles = appliquer_journal(resultat.trouvailles, services.journal, user_id=user_id)
         try:
+            # Relevés ici, dans l'instantané analysé : la route ne relit jamais la collecte.
+            origines_texte = textes_d_origine(instantane, trouvailles, user_id=user_id)
+            relations = relations_visibles(instantane, trouvailles, identifiants,
+                                           sel=secrets.token_bytes(16))
+        except Exception:  # noqa: BLE001 - l'affichage en clair est facultatif
+            origines_texte, relations = {}, []
+        try:
             with analyse.verrou:
                 analyse.trouvailles = list(trouvailles)
+                analyse.origines = origines_texte
+                analyse.relations = relations
                 recalculer(analyse, cles=cles, horloge=services.horloge)
                 analyse.terminer(trouvailles, resultat.bilan)
         except Exception:  # noqa: BLE001 - aucun détail ne sort
@@ -170,6 +181,36 @@ def decider(session_id: str, finding_id: str, corps: CorpsDecision,
             horodatage=services.horloge()))
         recalculer(analyse, cles=cles, horloge=services.horloge)
         return vue_trouvaille(cible)
+
+
+# --- Texte d'origine (affichage seulement) ----------------------------------------------
+@router.get("/api/analyse/{session_id}/origines")
+def origines(session_id: str, services: Services):
+    """Texte d'origine des trouvailles, pour l'affichage au propriétaire de la session.
+
+    Rien n'est journalisé ni envoyé au modèle ; la réponse n'est pas mise en cache. Les
+    textes viennent de l'instantané analysé, relevés à la fin de l'analyse (`origines.py`) :
+    la collecte de A n'est jamais relue ici.
+    """
+    analyse = _analyse_terminee(services, session_id)
+    if isinstance(analyse, JSONResponse):
+        return analyse
+    session = services.sessions.session(session_id) or {}
+    with analyse.verrou:
+        rendues = {}
+        for t in analyse.trouvailles:
+            origine = analyse.origines.get(t.finding.id)
+            if origine is not None:
+                rendues[t.finding.id] = {**origine, "identifiants": list(t.identifiants)}
+        identifiants = [{"type": i.kind.value, "valeur": i.value}
+                        for i in analyse.identifiants]
+        relations = list(analyse.relations)
+    comptes = [{"plateforme": c.get("platform"), "url": c.get("profile"),
+                "nom": c.get("display_name")}
+               for c in session.get("selected_candidates") or [] if isinstance(c, dict)]
+    return JSONResponse({"origines": rendues, "identifiants": identifiants,
+                         "comptes": comptes, "relations": relations},
+                        headers={"Cache-Control": "no-store"})
 
 
 # --- Fiche ------------------------------------------------------------------------------

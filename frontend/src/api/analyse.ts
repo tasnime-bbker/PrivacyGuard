@@ -124,6 +124,7 @@ function lireBilan(v: unknown): T.Bilan {
     classees: nombre(o.classees, "bilan"),
     replis: nombre(o.replis, "bilan"),
     nomSeul: nombre(o.nom_seul, "bilan"),
+    ...(o.regles !== undefined ? { regles: nombre(o.regles, "bilan") } : {}),
   };
 }
 
@@ -157,6 +158,46 @@ function lireTrouvaille(v: unknown): T.Trouvaille {
     observeeLe: texte(o.observee_le, "date d'observation"),
     publieeLe: texteOuNull(o.publiee_le, "date de publication"),
     ...(o.nom_seul !== undefined && booleen(o.nom_seul, "nom seul") ? { nomSeul: true as const } : {}),
+    ...(typeof o.agent === "string" && o.agent ? { agent: o.agent } : {}),
+    ...(o.rubrique !== undefined && o.rubrique !== null ? { rubrique: unDe(o.rubrique, T.RUBRIQUES, "rubrique") } : {}),
+    ...(typeof o.regle === "string" && o.regle ? { regle: o.regle } : {}),
+    ...(o.homonyme_probable !== undefined && booleen(o.homonyme_probable, "homonyme probable")
+      ? { homonymeProbable: true as const } : {}),
+  };
+}
+
+function lireOrigines(v: unknown): T.Origines {
+  const o = objet(v, "origines");
+  const brutes = objet(o.origines, "origines");
+  const origines: Record<string, T.OrigineTrouvaille> = {};
+  for (const [id, valeur] of Object.entries(brutes)) {
+    const x = objet(valeur, "origine");
+    origines[id] = {
+      texte: texte(x.texte, "texte d'origine"),
+      url: texte(x.url, "url"),
+      titre: typeof x.titre === "string" ? x.titre : "",
+      identifiants: liste(x.identifiants, "identifiants", (i) => nombre(i, "identifiant")),
+    };
+  }
+  return {
+    origines,
+    identifiants: liste(o.identifiants, "identifiants", (i) => {
+      const x = objet(i, "identifiant");
+      return { type: unDe(x.type, T.TYPES_IDENTIFIANT, "type"), valeur: texte(x.valeur, "valeur") };
+    }),
+    comptes: liste(o.comptes, "comptes", (c) => {
+      const x = objet(c, "compte");
+      const ou = (v: unknown) => (typeof v === "string" && v ? v : null);
+      return { plateforme: ou(x.plateforme), url: ou(x.url), nom: ou(x.nom) };
+    }),
+    relations: o.relations === undefined ? [] : liste(o.relations, "relations", (r) => {
+      const x = objet(r, "relation");
+      return {
+        plateforme: texte(x.plateforme, "plateforme"),
+        contexte: unDe(x.contexte, T.CONTEXTES_RELATION, "contexte"),
+        personne: texte(x.personne, "personne"),
+      };
+    }),
   };
 }
 
@@ -320,6 +361,11 @@ export async function etatAnalyse(session: string): Promise<T.EtatAnalyse> {
 export async function trouvailles(session: string): Promise<T.Trouvaille[]> {
   const o = objet(await requete(`/analyse/${seg(session)}/trouvailles`), "réponse");
   return liste(o.trouvailles, "trouvailles", lireTrouvaille);
+}
+
+/** Texte d'origine, pour l'affichage au propriétaire seulement : jamais mis en cache ni gardé. */
+export async function origines(session: string): Promise<T.Origines> {
+  return lireOrigines(await requete(`/analyse/${seg(session)}/origines`));
 }
 
 export async function decider(session: string, trouvaille: string, decision: T.Decision): Promise<T.Trouvaille> {

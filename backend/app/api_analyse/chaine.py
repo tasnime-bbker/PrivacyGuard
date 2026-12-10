@@ -8,11 +8,13 @@ Pour chaque capture, dans cet ordre :
    `nom_seul`, le masqueur dédié traite aussi chaque mot du nom ;
 4. contrôle `MaskedDocument` : un texte encore en clair est bloqué avant le modèle ;
    pour `nom_seul`, un mot du nom resté en clair l'est aussi (garde-fou) ;
-5. classement (modèle local, repli déterministe sur `other`) ;
+5. classement : d'abord les règles déterministes (`regles.py`), sans appel au modèle ;
+   sinon le modèle (repli déterministe sur `other`) ;
 6. gravité (`scorer_risque`), puis `Finding` du contrat.
 
 Bilan : vides + ecartees_identite + sans_donnee_utilisateur + bloquees + classees
-= captures ; `nom_seul` compte, parmi les classées, celles qui ne portent que le nom.
+= captures ; `nom_seul` compte, parmi les classées, celles qui ne portent que le nom ;
+`regles`, celles classées par une règle (sans modèle).
 
 Le masqueur et le classeur sont injectés : les tests tournent sans Presidio ni modèle.
 Le chemin d'URL n'est jamais gardé dans la trouvaille (minimisation) : seule la racine
@@ -48,6 +50,8 @@ from app.integration import (
 )
 from app.risk import scorer_risque
 
+from .regles import ClasseurParRegles, classer_par_regles, homonyme_probable, rubrique_par_defaut
+
 LONGUEUR_EXTRAIT = 280
 _JETON_COUPE = re.compile(r"<[A-Z0-9_]*$")
 
@@ -77,6 +81,9 @@ class TrouvailleAnalysee:
     fetched_at: datetime
     publiee_le: datetime | None
     identifiants: tuple[int, ...]  # indices dans la liste des identifiants vérifiés
+    rubrique: str = "autre"        # rubrique de l'espace (voir regles.RUBRIQUES)
+    regle: str | None = None       # code de la règle qui a classé, None : le modèle
+    homonyme_probable: bool = False
 
 
 @dataclass(frozen=True)
@@ -91,6 +98,7 @@ class Bilan:
     classees: int = 0
     replis: int = 0
     nom_seul: int = 0
+    regles: int = 0
 
 
 @dataclass(frozen=True)
@@ -138,19 +146,21 @@ def analyser(
     classer: Classeur,
     progression: Progression | None = None,
     masquer_nom_seul: Masqueur | None = None,
+    regles: ClasseurParRegles | None = classer_par_regles,
 ) -> ResultatAnalyse:
     """Applique la chaîne à toutes les captures ; rend les trouvailles et le bilan.
 
     `masquer_nom_seul` masque les captures `nom_seul` (chaque mot du nom en plus) ; à
-    défaut, `masquer` sert pour toutes.
+    défaut, `masquer` sert pour toutes. `regles` classe avant le modèle (None : aucune).
     """
     compte = {"vides": 0, "ecartees_identite": 0, "sans_donnee_utilisateur": 0,
-              "bloquees": 0, "classees": 0, "replis": 0, "nom_seul": 0}
+              "bloquees": 0, "classees": 0, "replis": 0, "nom_seul": 0, "regles": 0}
     masqueurs = (masquer, masquer_nom_seul or masquer)
     trouvailles: list[TrouvailleAnalysee] = []
     total = len(captures)
     for indice, amont in enumerate(captures, start=1):
-        trouvaille = _traiter(amont, identifiants, profil, user_id, masqueurs, classer, compte)
+        trouvaille = _traiter(amont, identifiants, profil, user_id, masqueurs, classer, compte,
+                              regles)
         if trouvaille is not None:
             trouvailles.append(trouvaille)
         if progression is not None:
@@ -162,7 +172,8 @@ def analyser(
 
 def _traiter(amont: CaptureAmont, identifiants: Sequence[VerifiedIdentifier],
              profil: ProfilUtilisateur, user_id: str, masqueurs: tuple[Masqueur, Masqueur],
-             classer: Classeur, compte: dict[str, int]) -> TrouvailleAnalysee | None:
+             classer: Classeur, compte: dict[str, int],
+             regles: ClasseurParRegles | None = None) -> TrouvailleAnalysee | None:
     capture = amont.capture
     if not capture.raw_text.strip():
         compte["vides"] += 1
@@ -185,7 +196,12 @@ def _traiter(amont: CaptureAmont, identifiants: Sequence[VerifiedIdentifier],
     except ValidationError:
         compte["bloquees"] += 1
         return None
-    classement = classer(document)
+    regle = regles(amont) if regles is not None else None
+    if regle is not None:  # la règle suffit : rien ne part vers le modèle
+        classement = ResultatClassification(categorie=regle.categorie, confiance=0.9,
+                                            repli=False, raison=f"regle : {regle.code}")
+    else:
+        classement = classer(document)
     page_active = capture.http_status == 200 and capture.source.mode.value == "public_page"
     risque = scorer_risque(classement.categorie, classement.confiance, entite,
                            source_fuite=amont.alimente_source_fuite, page_active=page_active)
@@ -213,9 +229,16 @@ def _traiter(amont: CaptureAmont, identifiants: Sequence[VerifiedIdentifier],
     compte["classees"] += 1  # une seule fois, la trouvaille construite
     compte["replis"] += classement.repli
     compte["nom_seul"] += nom_seul
-    return TrouvailleAnalysee(finding=finding, fetched_at=capture.fetched_at,
-                              publiee_le=amont.published_at,
-                              identifiants=tuple(sorted(set(masque.retrouves))))
+    compte["regles"] += regle is not None
+    retrouves = tuple(sorted(set(masque.retrouves)))
+    types = {identifiants[i].kind for i in retrouves if 0 <= i < len(identifiants)}
+    return TrouvailleAnalysee(
+        finding=finding, fetched_at=capture.fetched_at, publiee_le=amont.published_at,
+        identifiants=retrouves,
+        rubrique=regle.rubrique if regle else rubrique_par_defaut(classement.categorie,
+                                                                  masque.texte),
+        regle=regle.code if regle else None,
+        homonyme_probable=homonyme_probable(amont, nom_seul=nom_seul, types_retrouves=types))
 
 
 def appliquer_journal(trouvailles: Sequence[TrouvailleAnalysee], journal: JournalDecisions,

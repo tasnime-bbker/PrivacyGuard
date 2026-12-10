@@ -86,7 +86,7 @@ describe("Ce qu'un escroc sait", () => {
   it("fiche maigre : une seule carte pleine largeur, qui explique et renvoie aux trouvailles", async () => {
     m.fiche.mockResolvedValue(FICHE_MAIGRE);
     render(<Escroc />);
-    const carte = await screen.findByRole("region", { name: "Votre fiche (vue masquée)" });
+    const carte = await screen.findByRole("region", { name: "Votre fiche" });
     expect(screen.queryByRole("region", { name: "Carte des liens" })).toBeNull();
     expect(within(carte).getByText(/encore peu d'informations confirmées/)).toBeTruthy();
     expect(within(carte).getByRole("link", { name: "Confirmer mes trouvailles" }).getAttribute("href"))
