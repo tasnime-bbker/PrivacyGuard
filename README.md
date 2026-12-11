@@ -1,8 +1,6 @@
 # PrivacyGuard
 
-**Boîte à outils unifiée de protection des données personnelles, d'audit d'exposition numérique et de sensibilisation anti-fraude** — application bilingue (**FR / EN**, thème clair/sombre) conçue dans le respect du **RGPD** et de la **loi tunisienne n° 2004-63** sur la protection des données personnelles, avec priorité au traitement local.
-
-> **Point d'entrée de l'application :** l'application web active repose sur [`frontend/`](frontend/) (**Next.js 15**) et [`backend/`](backend/) (**FastAPI**). Les autres répertoires (`services/`, `contracts/`, `apps/extension/`, `eval/`, `fixtures/`, `infra/`, `supabase/`, `docs/`) regroupent les contrats de données, l'extension navigateur, les suites d'évaluation, les migrations, les scripts CI et la documentation d'architecture.
+**Boîte à outils unifiée de protection des données personnelles, d'audit d'exposition numérique et de sensibilisation anti-fraude** 
 
 ---
 
