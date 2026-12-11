@@ -1,142 +1,119 @@
 # PrivacyGuard
 
-**Boîte à outils unifiée de protection des données personnelles, d'audit d'exposition numérique et de sensibilisation anti-fraude** 
+**Boîte à outils de protection des données personnelles : mesurer son exposition en ligne, exercer ses droits et se former contre la fraude.**
+
+PrivacyGuard aide chacun à voir ce qui est public à son sujet, à agir pour le faire retirer et à reconnaître les arnaques. L'utilisateur garde le contrôle : il consent à chaque traitement, confirme ses propres profils et peut supprimer ses données à tout moment.
 
 ---
 
-## Fonctionnalités principales
+## Fonctionnalités
 
-### 1. Self-Search, Audit d'Exposition & Scoring (`/check`, `/candidates`, `/results`)
-- **Découverte multi-sources encadrée** : recherche d'empreinte publique (requêtes Google / Serper + détection de profils via IDCrawl), collecte ciblée sur plateformes sociales après confirmation explicite de l'utilisateur (Facebook, Instagram, LinkedIn via Playwright / Apify), et vérification d'exposition d'e-mail / fuites de mots de passe.
-- **Évaluation du risque & Fiche Persona** (dans `/results`) : intégration du pipeline d'analyse (`backend/app/integration` -> `er` -> `persona` -> `risk`, exposé via `backend/app/api_analyse` et `session_risk_pipeline.py`) produisant un score d'exposition (0–99), le graphe de relations et la fiche *« Ce qu'un attaquant peut déduire »* strictement limitée aux constats confirmés par l'utilisateur (*« C'est moi »*).
+### Audit d'exposition numérique
+- Recherche de l'empreinte publique à partir d'un nom et d'un e-mail, avec découverte de profils candidats.
+- Collecte ciblée sur Facebook, Instagram et LinkedIn, uniquement pour les profils confirmés par l'utilisateur.
+- Vérification de l'exposition de l'e-mail et des mots de passe.
+- Score d'exposition et fiche « Ce qu'un attaquant peut déduire », limitée aux constats que l'utilisateur a confirmés.
+- Résultats exportables (JSON, Excel, images).
 
-### 2. Conformité RGPD / Loi 2004-63 & Signalements (`/letters`, `/reports`)
-- **Lettres juridiques déterministes (Jinja2)** : génération locale de requêtes (accès art. 15, rectification art. 16, effacement art. 17, opposition art. 21, déréférencement et loi tunisienne n° 2004-63) à partir de modèles figés et de champs bornés (aucune IA générative dans le texte juridique).
-- **Suivi des délais (30 jours) & revérification** : gestion des états (`draft`, `ready`, `sent`, `replied`, `resolved`, `escalated`), détection automatique d'échéance dépassée (`overdue`), revérification de l'URL cible (`/recheck`), export `.txt`, ouverture `mailto:` / Gmail Web et envoi SMTP serveur restreint à une liste blanche avec confirmation explicite journalisée.
-- **Preuves numériques & Escalade** : calcul d'empreinte **SHA-256** sur chaque constat, validation humaine obligatoire avant soumission (`human_validated`), annuaire d'organismes vérifiés et datés (INPDP, CNIL, ANSI/TunCERT, plateformes), export `.txt` / `mailto:` et chronologie d'escalade.
+### Droits RGPD et signalements
+- Lettres juridiques prêtes à l'envoi : accès, rectification, effacement, opposition, déréférencement et loi tunisienne n° 2004-63.
+- Modèles figés : aucune IA générative dans le texte juridique.
+- Suivi de chaque demande avec rappel du délai légal de 30 jours.
+- Escalade vers les organismes officiels (INPDP, CNIL, TunCERT, plateformes) avec dossier de preuves horodaté.
+- Aucun envoi sans confirmation explicite de l'utilisateur.
 
-### 3. Inspecteur de Fraude Multi-Surfaces (`/fraud`, `/tools`)
-- **Analyse multi-canaux** : e-mails (texte brut, `.eml`, `.msg` ou captures d'écran lues par OCR), SMS / messages, liens et formulaires web (HTML, URL, capture ou extension Chrome MV3 dans [`apps/extension/`](apps/extension/)).
-- **Contrôles techniques & hybrides** : analyse des en-têtes MIME (`From`, `Reply-To`, `SPF`/`DKIM`/`DMARC`), vérification **DNS en direct** (`MX` / `SPF` / `DMARC` via `dnspython`), inspection *zero-click* avec neutralisation automatique des liens (`hxxp://` / `hxxps://`), et scoring hybride combinant heuristiques et LLM local (Ollama) sur texte préalablement masqué (PII). Fonctionne par défaut en mode éphémère (*Do not keep*).
-- **Audit de formulaires (RGPD art. 5)** : analyse uniquement la structure HTML, les libellés, les champs cachés suspects et les *dark patterns* — **jamais les valeurs saisies par l'utilisateur**.
+### Inspecteur de fraude
+- Analyse d'e-mails, de SMS, de liens et de formulaires web (texte collé, fichier ou capture).
+- Vérification de l'expéditeur (SPF, DKIM, DMARC), détection des liens trompeurs et du langage de pression.
+- Résultat clair : score de risque, zones suspectes expliquées et mesures de protection immédiates.
+- Analyse éphémère par défaut. Pour les formulaires, jamais les valeurs saisies.
 
-### 4. Tuteur Vie Privée, Assistant RAG & Simulateur Phishing (`/tutor`, `/simulation`)
-- **Parcours pédagogiques & quiz bilingues (FR / EN)** : leçons structurées autour du Self-Search, des droits RGPD / INPDP, de l'analyse de fraude/formulaires et de la sécurité des systèmes & réseaux.
-- **Assistant Q&A ancré (RAG)** : répond uniquement à partir des contenus de cours vérifiés de la plateforme et signale explicitement les questions hors périmètre.
-- **Simulateur de phishing (12 scénarios)** : mise en pratique mêlant e-mails/SMS frauduleux et communications légitimes.
+### Tuteur, assistant et simulateur
+- Parcours de cours et quiz bilingues (FR/EN) avec suivi de progression, badges et certificat.
+- Assistant qui répond uniquement à partir des cours validés et le dit quand il ne sait pas.
+- Simulateur de phishing de 12 scénarios mêlant arnaques et messages légitimes.
 
-### 5. Authentification & Espace Compte (`/account`, `/auth`)
-- Connexion via **Supabase Auth** (e-mail / mot de passe, confirmation par lien, réinitialisation, **Google OAuth**) et gestion du profil, des consentements et de l'export de compte, avec mode local de développement configurable (`AUTH_ENABLED=false`).
+### Compte et confidentialité
+- Inscription et connexion par e-mail ou Google.
+- Gestion des consentements, export et suppression du compte et des données.
 
 ---
 
-## Pile technique
+## Principes
+
+- **Consentement d'abord** : chaque traitement est autorisé par l'utilisateur.
+- **Ses propres données uniquement** : la collecte est limitée aux profils confirmés.
+- **Humain dans la boucle** : toute lettre ou tout signalement est relu et validé avant envoi.
+- **Minimisation** : analyses éphémères, données personnelles masquées avant tout appel à l'IA.
+- **Données de test synthétiques** : aucune donnée personnelle réelle dans le dépôt.
+
+---
+
+## Technologies
 
 | Couche | Technologies |
 |---|---|
-| **Frontend** | Next.js 15, React 19, TypeScript, Tailwind CSS, Lucide Icons, Fluent UI, Supabase SSR |
-| **Backend API** | FastAPI (Python 3.11 / 3.13), Pydantic v2, SQLAlchemy Async (`aiosqlite` / `asyncpg`), Jinja2, `dnspython`, BeautifulSoup4 |
-| **Collecte & OCR** | Playwright (collecte sociale contrôlée), Tesseract OCR (`INSPECT_TESSERACT`), `extract-msg`, `openpyxl` |
-| **IA & Masquage** | Ollama en local (`qwen2.5`, etc.) ; passerelle externe optionnelle compatible OpenAI sur texte masqué (`ADR-0014`) |
-| **Auth, Stockage & Infra** | Supabase (Auth + PostgreSQL / Storage), Docker Compose, GitHub Actions (`ruff`, `pytest`, `tsc`, `Semgrep`, `gitleaks`) |
+| Frontend | Next.js, React, TypeScript, Tailwind CSS |
+| Backend | FastAPI (Python), Pydantic, SQLAlchemy |
+| Collecte et OCR | Playwright, Tesseract |
+| IA | Ollama (modèles locaux) |
+| Authentification et stockage | Supabase |
+| Infrastructure et qualité | Docker Compose, GitHub Actions (tests, analyse statique, détection de secrets) |
 
 ---
 
-## Organisation du dépôt
+## Structure du dépôt
 
 ```text
 PrivacyGuard/
-├── frontend/             # Application web Next.js 15 (interface utilisateur principale)
-├── backend/              # API FastAPI unifiée (c_modules, api_analyse, er/persona/risk, agents, services, tests)
-├── docker-compose.yml    # Orchestration locale conteneurisée (frontend + backend)
-├── .env.example          # Modèle complet des variables d'environnement (ne jamais committer .env)
-│
-├── contracts/            # Schémas JSON / OpenAPI / protocoles partagés (ex. raw_capture.v1/v2, finding.v1)
-├── services/             # Micro-services modulaires & modules Python vérifiés par la CI (dont safe_inspect)
-├── apps/                 # Extension navigateur MV3 (apps/extension/) & espace web historique
-├── packages/             # Paquets partagés (ui, api-client)
-├── eval/                 # Jeux d'évaluation et métriques IA (fraude, injection, classification)
-├── fixtures/             # Données exclusivement synthétiques pour les tests (contrôlées en CI)
-├── supabase/             # Schémas SQL, politiques RLS et seed Supabase
-├── migrations/           # Scripts de migration SQL / Alembic (a, b, c)
-├── infra/                # Scripts CI (check_fixtures_pii.py), Dockerfiles et configuration infra
-├── tools/                # Utilitaires de traçabilité (build_traceability.py)
-├── docs/                 # Guide d'exécution (platform-run-guide.md), ADR, sécurité, conformité
-└── .github/              # Workflows CI (ci.yml, platform.yml), CODEOWNERS et gabarits PR/Issues
+├── frontend/     Application web
+├── backend/      API et modules métier
+├── contracts/    Schémas de données partagés
+├── services/     Services modulaires
+├── packages/     Composants et client d'API partagés
+├── eval/         Jeux d'évaluation de l'IA
+├── fixtures/     Données de test synthétiques
+├── supabase/     Schémas et politiques d'accès
+├── migrations/   Migrations de base de données
+├── infra/        Configuration et scripts CI
+├── tools/        Utilitaires
+└── docs/         Guides, décisions d'architecture, conformité
 ```
 
 ---
 
 ## Démarrage rapide
 
-### 1. Configuration de l'environnement
-
-Copiez `.env.example` vers `.env` à la racine du dépôt et adaptez les valeurs locales (ne jamais committer `.env`) :
-
 ```bash
-cp .env.example .env
+cp .env.example .env          # puis adapter les valeurs (ne jamais committer .env)
+docker compose up --build     # application sur http://127.0.0.1:3000
 ```
 
-Variables utiles en développement local :
-- `APP_ENV=local`, `AUTH_ENABLED=false` (ou `true` avec `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`).
-- `SCAN_ARCHIVE_MODE=mock`, `EMAIL_CHECK_MODE=mock`, `PUBLIC_SEARCH_MODE=auto` (bascule automatiquement en mock si `SEARCH_API_KEY` est absent).
-- `OLLAMA_BASE_URL=http://localhost:11434` et `OLLAMA_MODEL=qwen2.5:7b` pour l'enrichissement IA local.
-- `ANALYSE_ENCRYPTION_KEY` et `PERSONA_HMAC_KEY` : clés base64 URL-safe de 32 octets requises pour le chiffrement de la fiche Persona et du scoring (voir `.env.example`).
-
-Pour les configurations avancées (HTTPS local, Supabase Auth / Google OAuth, Facebook Ownership Verification, OCR Tesseract, LLM externe), consultez [`docs/platform-run-guide.md`](docs/platform-run-guide.md).
-
-### 2. Lancement en local (Backend + Frontend)
-
-**Backend (FastAPI — port `8000`) :**
-```bash
-cd backend
-python -m venv .venv
-# Windows PowerShell : .venv\Scripts\Activate.ps1
-# Linux / macOS      : source .venv/bin/activate
-pip install -r requirements.txt
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
-```
-
-**Frontend (Next.js — port `3000`) :**
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-Ouvrez ensuite <http://127.0.0.1:3000>.
-
-### 3. Lancement via Docker Compose
-
-```bash
-docker compose up --build
-```
-
-Docker Compose expose l'application sur <http://127.0.0.1:3000> et isole les volumes locaux (`local-results`, `application-state`).
+Pour lancer le backend et le frontend séparément, ou configurer l'authentification, l'OCR et le modèle local, consultez le [guide d'exécution](docs/platform-run-guide.md).
 
 ---
 
-## Vérification, Tests & CI
+## Tests et intégration continue
 
-### Vérifications locales
 ```bash
-# Vérification TypeScript frontend
-cd frontend
-npx tsc --noEmit
-
-# Tests backend (modules C, analyse, passerelle LLM et plateforme)
-cd ../backend
-pytest tests/test_member_c_c0_to_c8.py app/api_analyse/tests app/llm_gateway/tests
+cd backend && pytest
+cd frontend && npx tsc --noEmit
 ```
 
-### Intégration continue (GitHub Actions)
-- [`.github/workflows/platform.yml`](.github/workflows/platform.yml) : vérifie `backend` (`ruff`, `pytest --cov`, `pip-audit`) et `frontend` (`tsc --noEmit`, `npm audit`).
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) : exécute `ruff` + `pytest` sur les modules modifiés, analyse statique **Semgrep**, détection de secrets **gitleaks** et validation PII sur `fixtures/` (`infra/ci/check_fixtures_pii.py`).
+Chaque modification passe par GitHub Actions : tests, analyse statique, détection de secrets et contrôle des données de test.
 
 ---
 
-## Règles de confidentialité & sécurité du dépôt
+## Sécurité du dépôt
 
-1. **Aucun secret ni artefact personnel versionné** : les fichiers `.env`, clés (`*.key`, `*.pem`), bases SQLite locales (`*.db`), cookies et profils Chrome (`fb_cookies.json`, `ig_cookies.json`, `fb_chrome_profile/`, `ig_chrome_profile/`), ainsi que les résultats de scans (`fb_output/`, `.privacyguard/`) sont exclus via [`.gitignore`](.gitignore).
-2. **Données synthétiques uniquement dans `fixtures/`** : contrôlé automatiquement par la CI (`check_fixtures_pii.py`).
-3. **Masquage PII avant tout appel LLM** : les textes envoyés vers Ollama ou une API externe optionnelle sont préalablement pseudonymisés.
+- Aucun secret, base locale, cookie ni profil de navigateur n'est versionné (voir `.gitignore`).
+- `fixtures/` ne contient que des données synthétiques, vérifiées automatiquement.
+- Les textes envoyés à un modèle de langage sont préalablement masqués.
+
+---
+
+## Équipe
+
+- **Partie A** : Ilef Msaddak, plateforme, confiance et collecte
+- **Partie B** : Sahar Bougares, IA et pipeline de confidentialité
+- **Partie C** : Tasnime Benboubaker, produit, sensibilisation et conformité
