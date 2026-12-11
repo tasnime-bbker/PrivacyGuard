@@ -2,7 +2,7 @@
 
 **Boîte à outils de protection des données personnelles : mesurer son exposition en ligne, exercer ses droits et se former contre la fraude.**
 
-PrivacyGuard aide chacun à voir ce qui est public à son sujet, à agir pour le faire retirer et à reconnaître les arnaques. L'utilisateur garde le contrôle : il consent à chaque traitement, confirme ses propres profils et peut supprimer ses données à tout moment.
+PrivacyGuard vous montre ce qui est public à votre sujet, vous aide à le faire retirer grâce à des démarches juridiques prêtes à l'emploi, et vous apprend à repérer les arnaques grâce à l'analyse de messages et formulaires suspects, à des cours guidés par un assistant IA et à un simulateur de phishing. Vous gardez le contrôle : chaque traitement requiert votre consentement, seuls vos profils confirmés sont analysés et vos données restent supprimables à tout moment.
 
 ---
 
@@ -13,24 +13,20 @@ PrivacyGuard aide chacun à voir ce qui est public à son sujet, à agir pour le
 - Collecte ciblée sur Facebook, Instagram et LinkedIn, uniquement pour les profils confirmés par l'utilisateur.
 - Vérification de l'exposition de l'e-mail et des mots de passe.
 - Score d'exposition et fiche « Ce qu'un attaquant peut déduire », limitée aux constats que l'utilisateur a confirmés.
-- Résultats exportables (JSON, Excel, images).
 
 ### Droits RGPD et signalements
 - Lettres juridiques prêtes à l'envoi : accès, rectification, effacement, opposition, déréférencement et loi tunisienne n° 2004-63.
-- Modèles figés : aucune IA générative dans le texte juridique.
 - Suivi de chaque demande avec rappel du délai légal de 30 jours.
 - Escalade vers les organismes officiels (INPDP, CNIL, TunCERT, plateformes) avec dossier de preuves horodaté.
-- Aucun envoi sans confirmation explicite de l'utilisateur.
 
 ### Inspecteur de fraude
-- Analyse d'e-mails, de SMS, de liens et de formulaires web (texte collé, fichier ou capture).
+- Analyse d'e-mails, de SMS, de liens et de formulaires web.
 - Vérification de l'expéditeur (SPF, DKIM, DMARC), détection des liens trompeurs et du langage de pression.
-- Résultat clair : score de risque, zones suspectes expliquées et mesures de protection immédiates.
-- Analyse éphémère par défaut. Pour les formulaires, jamais les valeurs saisies.
+- Score de risque, zones suspectes expliquées et mesures de protection immédiates.
 
 ### Tuteur, assistant et simulateur
 - Parcours de cours et quiz bilingues (FR/EN) avec suivi de progression, badges et certificat.
-- Assistant qui répond uniquement à partir des cours validés et le dit quand il ne sait pas.
+- Assistant RAG qui guide l'utilisateur dans son parcours d'apprentissage.
 - Simulateur de phishing de 12 scénarios mêlant arnaques et messages légitimes.
 
 ### Compte et confidentialité
@@ -100,20 +96,6 @@ cd backend && pytest
 cd frontend && npx tsc --noEmit
 ```
 
-Chaque modification passe par GitHub Actions : tests, analyse statique, détection de secrets et contrôle des données de test.
-
 ---
 
-## Sécurité du dépôt
 
-- Aucun secret, base locale, cookie ni profil de navigateur n'est versionné (voir `.gitignore`).
-- `fixtures/` ne contient que des données synthétiques, vérifiées automatiquement.
-- Les textes envoyés à un modèle de langage sont préalablement masqués.
-
----
-
-## Équipe
-
-- **Partie A** : Ilef Msaddak, plateforme, confiance et collecte
-- **Partie B** : Sahar Bougares, IA et pipeline de confidentialité
-- **Partie C** : Tasnime Benboubaker, produit, sensibilisation et conformité
