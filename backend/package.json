@@ -6,6 +6,6 @@
     "apify:login": "node scripts/apify-ui-run.js --login"
   },
   "dependencies": {
-    "playwright": "^1.61.1"
+    "playwright": "^1.66.1"
   }
 }
